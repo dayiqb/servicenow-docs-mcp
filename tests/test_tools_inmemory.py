@@ -78,6 +78,7 @@ def test_surface_tools_annotations_prompt_and_instructions(ready) -> None:
         "snow_docs_sdk_status",
         "snow_docs_search",
         "snow_docs_status",
+        "snow_docs_summary",
     ]
     for tool in tools.tools:
         hints = tool.annotations.model_dump(exclude_none=True)

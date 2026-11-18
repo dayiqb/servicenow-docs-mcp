@@ -31,6 +31,8 @@ export type Book = {
   figures: Figure[]
   /** Which one the pane shows. */
   at: number
+  /** Pages the browser pane could not open: drawn as links that open outside. Absent: none. */
+  outside?: string[]
 }
 
 // ---- the ServiceNow SDK panel (panes/sdk-panel) --------------------------------------------------

@@ -198,6 +198,7 @@ def test_clean_stdio_handshake() -> None:
         "snow_docs_sdk_status",
         "snow_docs_search",
         "snow_docs_status",
+        "snow_docs_summary",
     ], f"the three tools must be advertised over the wire, got {tools['result']['tools']!r}"
 
     assert call["result"]["isError"] is False, f"tools/call reported an error: {call!r}"

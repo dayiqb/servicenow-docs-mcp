@@ -106,6 +106,12 @@ from snow_docs_mcp.results import (
     SearchResult,
     SectionDiff,
     StatusResult,
+    SummaryFact,
+    SummaryFactIn,
+    SummaryResult,
+    SummarySource,
+    SummaryStep,
+    SummaryStepIn,
 )
 from snow_docs_mcp.search import ID_SEPARATOR, make_id, parse_id, run_search, snippet, strip_blurb
 
@@ -149,7 +155,10 @@ When answering a ServiceNow question with them:
    relate, what happens over time), draw one if the client gives you a way to show a figure
    (in Claude Code, the show_figure tool of the docs figures pane): at most one per answer,
    everything in it from the docs you read, with those pages as its sources. Keep the answer
-   itself short; the figure adds to it and does not repeat it."""
+   itself short; the figure adds to it and does not repeat it.
+12. End an answer that names tables, roles, properties, plugins, fields or modules, or gives
+   setup steps, with snow_docs_summary: once, after the answer, with those names and steps as
+   the docs write them and the id of each one's passage. Not after a search or a read."""
 
 # The upgrade review recipe: the `upgrade_review` prompt, manifest.json and the
 # servicenow-upgrade-review skill carry this text word for word (tests keep them in step).
@@ -1601,6 +1610,136 @@ def snow_docs_open(id: str) -> OpenResult:
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_open failed")
         return OpenResult(ok=False, message=f"Open failed: {e}")
+
+
+SUMMARY_KINDS = ("table", "role", "property", "plugin", "field", "module")
+SUMMARY_MAX = 12
+
+
+@mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
+def snow_docs_summary(
+    title: str, facts: list[SummaryFactIn] | None = None, steps: list[SummaryStepIn] | None = None
+) -> SummaryResult:
+    """Show the user one card that sums up an answer from the docs: call it once, at the end of an answer that names tables, roles, properties, plugins, fields or modules, or gives setup steps.
+
+    Not for searches, reads or browsing along the way, and not when the answer names nothing
+    to look up or do. The card holds what prose hands over badly: the exact names someone
+    types into an instance, the steps to follow, and the page each came from. Take every fact
+    and step from passages the docs tools returned in this conversation, and give each the id
+    of its passage as `source`; the server checks the ids and adds each page's title and link.
+    Write the title, notes and steps in the user's language; names and menu paths exactly as the
+    docs write them. At most 12 facts and 12 steps.
+
+    Args:
+        title: What the answer is about, in a few words ("SLA calculation").
+        facts: Names as the docs write them, each with its kind: table, role, property,
+            plugin, field or module; a property can carry its value, any fact a short note.
+        steps: Setup steps in order, each with the menu path the docs give, if any.
+    """
+    try:
+        facts, steps = list(facts or []), list(steps or [])
+        if not facts and not steps:
+            return SummaryResult(ok=False, message="Nothing to summarize: give facts or steps.")
+        if len(facts) > SUMMARY_MAX or len(steps) > SUMMARY_MAX:
+            return SummaryResult(
+                ok=False,
+                message=f"A card holds at most {SUMMARY_MAX} facts and {SUMMARY_MAX} steps.",
+            )
+        for fact in facts:
+            if fact.kind not in SUMMARY_KINDS:
+                return SummaryResult(
+                    ok=False,
+                    message=f"'{fact.kind}' is not a kind the card shows: use one of "
+                    + ", ".join(SUMMARY_KINDS)
+                    + ".",
+                )
+        cited = [item.source.strip() for item in (*facts, *steps)]
+        if any(not c for c in cited):
+            return SummaryResult(
+                ok=False, message="Every fact and step needs a source: the id of its passage."
+            )
+        numbers: dict[str, int] = {}
+        sources: list[SummarySource] = []
+        for doc_id in cited:
+            if doc_id in numbers:
+                continue
+            source = _summary_source(doc_id, len(sources) + 1)
+            if isinstance(source, str):
+                return SummaryResult(ok=False, message=source)
+            numbers[doc_id] = source.n
+            sources.append(source)
+        releases = {s.release for s in sources}
+        out = SummaryResult(
+            ok=True,
+            message="",
+            title=title.strip(),
+            release=releases.pop() if len(releases) == 1 else "",
+            facts=[
+                SummaryFact(
+                    kind=f.kind,
+                    name=f.name.strip(),
+                    value=f.value.strip(),
+                    note=f.note.strip(),
+                    source=numbers[f.source.strip()],
+                )
+                for f in facts
+            ],
+            steps=[
+                SummaryStep(
+                    text=s.text.strip(), path=s.path.strip(), source=numbers[s.source.strip()]
+                )
+                for s in steps
+            ],
+            sources=sources,
+        )
+        out.message = _summary_text(out)
+        return out
+    except Exception as e:  # tools report errors, never raise
+        logger.exception("snow_docs_summary failed")
+        return SummaryResult(ok=False, message=f"Summary failed: {e}")
+
+
+def _summary_source(doc_id: str, n: int) -> SummarySource | str:
+    """The page and section a cited id names, or why it cannot be shown."""
+    parsed = parse_id(doc_id)
+    if parsed is None:
+        return f"'{doc_id}' is not a passage id from the docs tools."
+    rel_raw, file_path, heading_path, occurrence = parsed
+    rel = config.normalize_release(rel_raw)
+    if rel is None:
+        return _unknown_release(str(rel_raw))
+    db = setup.active_index(rel)
+    if db is None:
+        setup.request(rel)
+        return _not_ready(rel)
+    found = read_section(db, rel, file_path, heading_path, occurrence, 200)
+    if not found.ok:
+        return f"The docs have no passage '{doc_id}': cite only ids the docs tools returned."
+    title = found.title or file_path.rsplit("/", 1)[-1]
+    section = heading_path.split(" > ")[-1] if heading_path else ""
+    return SummarySource(
+        n=n,
+        id=doc_id,
+        title=title,
+        section="" if section == title else section,
+        url=found.url,
+        release=rel,
+    )
+
+
+def _summary_text(card: SummaryResult) -> str:
+    """The card in a few lines, for a client that shows no panel."""
+    lines = [f"Showing the card '{card.title}' to the user."]
+    for f in card.facts:
+        value = f" = {f.value}" if f.value else ""
+        lines.append(f"- {f.kind} {f.name}{value} [{f.source}]")
+    for i, s in enumerate(card.steps, 1):
+        lines.append(f"{i}. {s.text}" + (f" ({s.path})" if s.path else "") + f" [{s.source}]")
+    lines += [
+        f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
+        for s in card.sources
+    ]
+    return "\n".join(lines)
 
 
 @mcp.tool(name="snow_docs_status", annotations=READ_ONLY)

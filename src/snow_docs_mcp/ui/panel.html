@@ -154,6 +154,38 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .toc li { font-size: var(--secondary); line-height: 1.4; } .toc li + li { margin-top: var(--s2); } .toc li.sub { padding-left: var(--s3); }
 .toc a { color: var(--ink-2); text-decoration: none; } .toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
+/* Card: one per answer. What someone types into an instance, set as names to copy, grouped by
+   kind with the kind said once; the small numeral at the end of a row is its page, as a
+   footnote, so a fact and its source stay tied without the long id. Setup and Sources start
+   closed, as every tree row here does. */
+.facts { margin-top: var(--s2); }
+.fact-group { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); column-gap: var(--s4); padding: var(--s1) 0; border-bottom: 1px solid var(--line); }
+.facts dt { padding: var(--s1) 0; color: var(--ink-2); font: 500 var(--secondary)/1.5rem var(--sans); }
+.facts dd { margin: 0; }
+.fact { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s3); padding: var(--s1) 0; }
+.fact-name { margin-left: calc(var(--s1) * -1); padding: 0 var(--s1); border-radius: 4px; font: 400 var(--secondary)/1.5rem var(--mono); overflow-wrap: anywhere; }
+.fact-name:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.fact-value { color: var(--ink-2); font: 400 var(--secondary)/1.5rem var(--mono); }
+.fact-note, .copied { flex: 1 1 12rem; min-width: 0; color: var(--ink-2); font: 400 var(--secondary)/1.5rem var(--sans); }
+.copied { color: var(--ink); }
+.ref { flex: none; margin-left: auto; min-width: 24px; min-height: 24px; border-radius: var(--radius-sm); color: var(--ink-2);
+  font: 500 var(--meta)/24px var(--sans); font-variant-numeric: tabular-nums; text-align: center; }
+.ref:hover { color: var(--ink); background: var(--bg-quiet); }
+.card-tree { margin-top: var(--s2); }
+.steps { list-style: decimal; padding-left: var(--s6); max-width: var(--prose); }
+.steps li { padding-left: var(--s1); }
+.steps li + li { margin-top: var(--s3); }
+.step { display: flex; align-items: baseline; gap: var(--s3); }
+.step-text { flex: 1 1 auto; min-width: 0; }
+.path { display: block; margin-top: var(--s1); color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
+.sources li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s3); padding: var(--s2) 0; }
+.sources li + li { border-top: 1px solid var(--line); }
+.source-n { flex: none; min-width: 1.5rem; color: var(--ink-2); font: 500 var(--meta)/1.5rem var(--sans); font-variant-numeric: tabular-nums; }
+.source-text { flex: 1 1 14rem; min-width: 0; }
+.source-title { font: 500 var(--secondary)/1.5rem var(--sans); }
+.source-section { display: block; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.sources .act { margin-left: auto; }
+
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }
 .state strong { display: block; color: var(--ink); font-size: var(--body); font-weight: 600; margin-bottom: var(--s1); }
@@ -162,10 +194,15 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (max-width: 44rem) { .doc.with-toc { display: block; } .doc.with-toc .toc { max-height: 12rem; margin-bottom: var(--s6); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); } }
 @media (max-width: 30rem) { body { padding: var(--s3) var(--s4) var(--s4); }
+  .fact-group { grid-template-columns: minmax(0, 1fr); } .facts dt { padding-bottom: 0; }
+  /* Narrow: the name and its source on one line, what it is for under it. */
+  .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
+  .fact-name { justify-self: start; } .fact > .ref { grid-column: 2; grid-row: 1; } .fact > :not(.fact-name):not(.ref) { grid-column: 1; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
+  .fact-name:hover, .ref:hover { outline: 1px solid CanvasText; }
 }
 </style>
 </head>
@@ -196,6 +233,12 @@ const WORDS = {
     readIn: (r) => "Read in " + r, hideIn: (r) => "Hide " + r + " section",
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
+    makingCard: "Making the card…", stoppedSummary: "The card was stopped",
+    fromBoth: "from the Australia and Brazil docs",
+    kinds: { table: "Tables", role: "Roles", property: "Properties", plugin: "Plugins", field: "Fields", module: "Modules" },
+    setup: "Setup", nSteps: (n) => (n === 1 ? "1 step" : n + " steps"), sources: "Sources", openPage: "Open page",
+    sourceN: (n, title) => "Source " + n + ": " + title, copy: (name) => "Copy " + name, copied: "Copied",
+    copyFailed: "Could not copy. Select the name to copy it.",
   },
   nb: {
     comparing: "Sammenligner Australia og Brazil…", reading: "Leser…", loadingPage: "Åpner siden…",
@@ -213,6 +256,12 @@ const WORDS = {
     readIn: (r) => "Les i " + r, hideIn: (r) => "Skjul seksjonen fra " + r,
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
+    makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
+    fromBoth: "fra dokumentasjonen for Australia og Brazil",
+    kinds: { table: "Tabeller", role: "Roller", property: "Egenskaper", plugin: "Plugins", field: "Felt", module: "Moduler" },
+    setup: "Oppsett", nSteps: (n) => (n === 1 ? "1 trinn" : n + " trinn"), sources: "Kilder", openPage: "Åpne siden",
+    sourceN: (n, title) => "Kilde " + n + ": " + title, copy: (name) => "Kopier " + name, copied: "Kopiert",
+    copyFailed: "Kunne ikke kopiere. Marker navnet for å kopiere det.",
   },
 };
 let lang = "en";
@@ -270,7 +319,8 @@ async function callTool(name, args) {
 
 const state = { args: {}, tool: "", turn: 0 };
 // What the tool call is for: it picks the words for "busy" and "stopped".
-const purpose = () => (state.tool === "snow_docs_compare" || "page" in state.args ? "Compare" : "Open");
+const purpose = () => (state.tool === "snow_docs_summary" || "facts" in state.args || "steps" in state.args ? "Summary"
+  : state.tool === "snow_docs_compare" || "page" in state.args ? "Compare" : "Open");
 const fromHost = {
   "ui/notifications/tool-input": (p) => { state.args = (p && p.arguments) || {}; busy(); },
   "ui/notifications/tool-result": (p) => show(unwrap(p)),
@@ -313,7 +363,7 @@ function useContext(context) {
 
 // ---- states ------------------------------------------------------------------------------
 function busy() {
-  const text = purpose() === "Compare" ? t("comparing") : t("loadingPage");
+  const text = { Compare: t("comparing"), Summary: t("makingCard"), Open: t("loadingPage") }[purpose()];
   app.replaceChildren(el("p", { class: "state" }, el("span", { class: "pulse", "aria-hidden": "true" }), text));
   say(text);
 }
@@ -758,6 +808,78 @@ function showCompare(result) {
   say(t("whatChanged"));
 }
 
+// ---- the card: one per answer -----------------------------------------------------------------
+const KIND_ORDER = ["table", "role", "property", "plugin", "field", "module"];
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the frame may not allow it */ }
+  const area = el("textarea", { class: "sr", "aria-hidden": "true" });
+  area.value = text; document.body.append(area); area.select();
+  let done = false;
+  try { done = document.execCommand("copy"); } catch { done = false; }
+  area.remove();
+  return done;
+}
+function factRow(fact, refTo) {
+  // A name someone types into an instance: pressing it copies it, and "Copied" stands in for
+  // the note for two seconds. The numeral at the end opens its page in Sources.
+  const name = el("button", { class: "fact-name", type: "button", text: fact.name, "aria-label": t("copy", fact.name) });
+  const note = fact.note ? el("span", { class: "fact-note", text: fact.note }) : null;
+  const row = el("li", { class: "fact" }, name, fact.value ? el("span", { class: "fact-value" }, el("span", { "aria-hidden": "true", text: "= " }), el("span", { class: "fact-value-text", text: fact.value })) : null, note, refTo(fact.source));
+  name.addEventListener("click", async () => {
+    const ok = await copyText(fact.value ? fact.name + "=" + fact.value : fact.name);
+    if (!ok) { row.append(el("p", { class: "notice", role: "alert", text: t("copyFailed") })); return; }
+    const mark = el("span", { class: "copied", text: t("copied") });
+    if (note) note.hidden = true;
+    name.after(mark);
+    say(t("copied"));
+    setTimeout(() => { mark.remove(); if (note) note.hidden = false; }, 2000);
+  });
+  return row;
+}
+function showSummary(result) {
+  const facts = result.facts || [], steps = result.steps || [], sources = result.sources || [];
+  const byN = new Map(sources.map((s) => [s.n, s]));
+  const from = result.release && NAME[result.release] ? t("fromDocs", NAME[result.release]) : t("fromBoth");
+  const head = el("header", { class: "head" },
+    el("div", { class: "head-text" }, title(sentence(result.title) || t("sources")), el("p", { class: "count", text: sentence(from) })));
+  // Sources first, so a footnote can open it; it is placed last.
+  const list = el("ol", { class: "sources" }, sources.map((s) => el("li", { "data-n": String(s.n), tabindex: "-1" },
+    el("span", { class: "source-n", text: String(s.n) }),
+    el("span", { class: "source-text" }, el("span", { class: "source-title", text: s.title || s.id }), s.section ? el("span", { class: "source-section", text: s.section }) : null),
+    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)));
+  const sourcesBody = el("div", { class: "fold-body" }, list);
+  const sourcesRow = branch("h2", [rowText(t("sources")), " ", el("span", { class: "fold-count", text: String(sources.length) })], sourcesBody, false);
+  const refTo = (n) => {
+    const source = byN.get(n);
+    if (!source) return null;
+    return el("button", { class: "ref", type: "button", text: String(n), "aria-label": t("sourceN", n, source.title || source.id), onclick: () => {
+      const button = sourcesRow.querySelector("button.fold");
+      if (sourcesBody.hidden) button.click();
+      const target = list.querySelector('[data-n="' + n + '"]');
+      if (target) target.focus();
+    } });
+  };
+  const parts = [head];
+  if (facts.length) {
+    const groups = KIND_ORDER.map((kind) => [kind, facts.filter((f) => f.kind === kind)]).filter(([, of]) => of.length);
+    // A dl may hold its pairs in divs: one per kind, so the line under a group runs unbroken.
+    parts.push(el("dl", { class: "facts" }, groups.map(([kind, of]) => el("div", { class: "fact-group" },
+      el("dt", { text: (t("kinds") || {})[kind] || kind }),
+      el("dd", {}, el("ul", {}, of.map((f) => factRow(f, refTo))))))));
+  }
+  const rows = [];
+  if (steps.length) {
+    const ol = el("ol", { class: "steps" }, steps.map((s) => el("li", {},
+      el("div", { class: "step" }, el("span", { class: "step-text", text: s.text }), refTo(s.source)),
+      s.path ? el("span", { class: "path", text: crumbsOf(s.path).join(" › ") }) : null)));
+    rows.push(branch("h2", [rowText(t("setup")), " ", el("span", { class: "fold-count", text: t("nSteps", steps.length) })], el("div", { class: "fold-body" }, ol), false));
+  }
+  if (sources.length) rows.push(sourcesRow);
+  parts.push(el("ul", { class: "tree card-tree" }, rows));
+  app.replaceChildren(...parts);
+  say(sentence(result.title) || t("sources"));
+}
+
 // ---- svg: the arrow of a row that opens -----------------------------------------------------
 const SVG = "http://www.w3.org/2000/svg";
 function svg(tag, attrs, ...kids) {
@@ -823,6 +945,7 @@ function show(result) {
   if (!result || result.ok === false) return message(t("failed"), (result && result.message) || "");
   if (Array.isArray(result.headings) && "focus" in result) return showDocument(result);
   if ("changed_pages" in result || "release_notes" in result) return showCompare(result);
+  if (Array.isArray(result.facts) && Array.isArray(result.sources)) return showSummary(result);
   message(t("failed"));
 }
 

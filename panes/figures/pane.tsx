@@ -16,6 +16,8 @@ const NARROW_BELOW = 68
 
 // Change the tag when a figure's fields change: it declines what an earlier
 // version stored, which outlives a reload.
+/** The browser pane of Claude Desktop, as its tools are named (mcp__Claude_Browser__navigate). */
+const BROWSER = 'Claude_Browser'
 const book = atom({ plugin: 'servicenow-docs', key: 'book' } as const, { figures: [], at: 0 }, { shape: 'book-1' })
 
 const ARROW =
@@ -221,7 +223,20 @@ export const register: Register = on => {
       drawing = <Svg source={source} alt={figure.alt} />
     }
     const turn = (to: number) => () =>
-      update($, book, (now): Book => ({ figures: newestOfEach(now.figures), at: to }))
+      update($, book, (now): Book => ({ ...now, figures: newestOfEach(now.figures), at: to }))
+    // In Claude Desktop a page opens in the browser pane beside the chat. Where that cannot
+    // be done (no browser pane, a refused site) the source becomes a link, opened outside.
+    const outside = new Set(held.outside ?? [])
+    const inPane = e.surface === 'desktop'
+    const openInPane = (url: string) => async () => {
+      let opened = false
+      try {
+        opened = !(await $.mcp.call(BROWSER, 'navigate', { url })).isError
+      } catch {
+        opened = false
+      }
+      if (!opened) await update($, book, (now): Book => ({ ...now, outside: [...(now.outside ?? []), url] }))
+    }
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -230,9 +245,13 @@ export const register: Register = on => {
         {figure.caption !== '' && <Text dimColor>{figure.caption}</Text>}
         {figure.sources.length > 0 && (
           <Box flexDirection="column">
-            {figure.sources.map(source => (
-              <Link href={source.url} label={source.title} />
-            ))}
+            {figure.sources.map((source, i) =>
+              inPane && !outside.has(source.url) ? (
+                <Button key={`source-${i}`} label={source.title} onPress={openInPane(source.url)} />
+              ) : (
+                <Link href={source.url} label={source.title} />
+              ),
+            )}
           </Box>
         )}
         {figures.length > 1 && (

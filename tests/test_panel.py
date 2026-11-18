@@ -44,7 +44,7 @@ def test_only_the_tools_that_show_something_point_at_the_panel():
     with_ui = {
         t.name for t in tools if (t.meta or {}).get("ui", {}).get("resourceUri") == PANEL_URI
     }
-    assert with_ui == {"snow_docs_compare", "snow_docs_open"}
+    assert with_ui == {"snow_docs_compare", "snow_docs_open", "snow_docs_summary"}
 
 
 def test_the_panel_address_follows_what_the_panel_holds():
@@ -409,7 +409,7 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\bt\(\s*["'](\w+)["']\s*[,)]""", html))
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "added", "removed", "changed"}
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed"}
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -657,3 +657,88 @@ def test_the_other_release_is_one_button_on_the_line_that_names_the_release():
     assert _text(_switch(brazil)) == "Switch to Australia"
     # nothing leads back to a listing: the page is all the panel was asked to show
     assert [_text(b) for b in root.iter("button")] == ["Switch to Brazil"]
+
+
+# ---- the answer card: one per answer, what someone types into an instance and where it is from
+
+
+_CARD = {
+    "ok": True, "message": "", "title": "SLA calculation", "release": "australia",
+    "facts": [
+        {"kind": "table", "name": "task_sla", "value": "", "note": "one row per SLA timer", "source": 1},
+        {"kind": "table", "name": "contract_sla", "value": "", "note": "", "source": 2},
+        {"kind": "role", "name": "sla_admin", "value": "", "note": "manages SLA definitions", "source": 2},
+        {"kind": "property", "name": "com.snc.sla.always_populate_business_fields", "value": "true", "note": "", "source": 1},
+    ],
+    "steps": [
+        {"text": "Open the SLA definitions.", "path": "All > Service Level Management > SLA Definitions", "source": 2},
+        {"text": "Set the schedule.", "path": "", "source": 1},
+    ],
+    "sources": [
+        {"n": 1, "id": "australia:markdown/slm/r_Elapsed.md::Elapsed", "title": "Elapsed time counting", "section": "Actual and business elapsed times", "url": "https://www.servicenow.com/docs/x", "release": "australia"},
+        {"n": 2, "id": "australia:markdown/slm/t_Create.md::Create", "title": "Create an SLA definition", "section": "", "url": "https://www.servicenow.com/docs/y", "release": "australia"},
+    ],
+}  # fmt: skip
+
+
+def _by_class(root: ET.Element, name: str) -> list[ET.Element]:
+    return [n for n in root.iter() if name in (n.get("class") or "").split()]
+
+
+@needs_node
+def test_the_card_shows_the_facts_by_kind_each_kind_named_once():
+    root = _show(_CARD, {"title": "SLA calculation"})
+    assert _text(root.find(".//h1")) == "SLA calculation"
+    assert "Australia" in _text(_by_class(root, "count")[0])
+    groups = [_text(dt) for dt in root.iter("dt")]
+    assert groups == ["Tables", "Roles", "Properties"]
+    names = [_text(n) for n in _by_class(root, "fact-name")]
+    assert names == ["task_sla", "contract_sla", "sla_admin", "com.snc.sla.always_populate_business_fields"]
+    assert [_text(v) for v in _by_class(root, "fact-value-text")] == ["true"]
+    assert [_text(n) for n in _by_class(root, "fact-note")] == ["one row per SLA timer", "manages SLA definitions"]
+
+
+@needs_node
+def test_each_fact_points_at_its_numbered_source():
+    root = _show(_CARD)
+    refs = _by_class(root, "ref")
+    assert [_text(r) for r in refs[:4]] == ["1", "2", "2", "1"]
+    assert refs[0].get("aria-label") == "Source 1: Elapsed time counting"
+
+
+@needs_node
+def test_a_name_is_a_button_that_copies_it():
+    root = _show(_CARD)
+    (first, *_) = _by_class(root, "fact-name")
+    assert first.tag == "button"
+    assert first.get("aria-label") == "Copy task_sla"
+
+
+@needs_node
+def test_setup_and_sources_start_closed_and_say_how_many():
+    root = _show(_CARD)
+    folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
+    assert folds == ["Setup 2 steps", "Sources 2"]
+    assert all(b.get("aria-expanded") == "false" for b in root.iter("button") if b.get("class") == "fold")
+
+
+@needs_node
+def test_setup_opens_to_the_steps_in_order_with_their_menu_paths():
+    root = _show(_CARD, open=[0])
+    (steps,) = _by_class(root, "steps")
+    assert steps.tag == "ol"
+    items = steps.findall("li")
+    assert _text(items[0].find(".//*[@class='step-text']")) == "Open the SLA definitions."
+    assert _text(items[0].find(".//*[@class='path']")) == "All › Service Level Management › SLA Definitions"
+    assert items[1].find(".//*[@class='path']") is None
+
+
+@needs_node
+def test_sources_open_to_numbered_pages_with_a_way_to_open_each():
+    root = _show(_CARD, open=[1])
+    (sources,) = _by_class(root, "sources")
+    assert sources.tag == "ol"
+    first = sources.findall("li")[0]
+    assert _text(first.find(".//*[@class='source-title']")) == "Elapsed time counting"
+    assert _text(first.find(".//*[@class='source-section']")) == "Actual and business elapsed times"
+    assert any(_text(b) == "Open page" for b in first.iter("button"))

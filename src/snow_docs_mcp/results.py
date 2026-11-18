@@ -222,6 +222,55 @@ class OpenResult(BaseModel):
     headings: list[str] = []
 
 
+class SummaryFactIn(BaseModel):
+    kind: str = Field(description="table, role, property, plugin, field or module")
+    name: str = Field(description="Exactly as the docs write it: task_sla, sla_admin, com.snc.…")
+    value: str = Field("", description="For a property, the value the docs give; else empty.")
+    note: str = Field("", description="What it is for, in a few words.")
+    source: str = Field(
+        description="The id of the passage that says it, as the docs tools gave it."
+    )
+
+
+class SummaryStepIn(BaseModel):
+    text: str = Field(description="The step, in a short sentence.")
+    path: str = Field("", description="The menu path as the docs give it: All > … > …")
+    source: str = Field(description="The id of the passage that says it.")
+
+
+class SummaryFact(BaseModel):
+    kind: str
+    name: str
+    value: str = ""
+    note: str = ""
+    source: int = Field(description="The number of its row in sources.")
+
+
+class SummaryStep(BaseModel):
+    text: str
+    path: str = ""
+    source: int
+
+
+class SummarySource(BaseModel):
+    n: int
+    id: str
+    title: str
+    section: str = ""
+    url: str = ""
+    release: str = ""
+
+
+class SummaryResult(BaseModel):
+    ok: bool
+    message: str
+    title: str = ""
+    release: str = Field("", description="The release of every source; empty when they differ.")
+    facts: list[SummaryFact] = []
+    steps: list[SummaryStep] = []
+    sources: list[SummarySource] = []
+
+
 class ScriptFinding(BaseModel):
     kind: str = Field(description="method or table")
     name: str = Field(description='"GlideRecord.addEncodedQuerry", or a table name')

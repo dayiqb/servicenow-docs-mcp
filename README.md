@@ -4,7 +4,7 @@ Ask Claude questions about ServiceNow and get answers taken from the **official 
 documentation**, for the **Australia** and **Brazil** releases, each claim with a citation you can
 open.
 
-It adds ten read-only tools to Claude:
+It adds eleven read-only tools to Claude:
 
 | Tool | What it does |
 |---|---|
@@ -17,6 +17,7 @@ It adds ten read-only tools to Claude:
 | `snow_docs_sdk_status` | Shows whether the ServiceNow SDK is installed, its version and the instances it is set up for |
 | `snow_docs_sdk_explain` | Reads the ServiceNow SDK's own documentation (Fluent) for the installed version |
 | `snow_docs_open` | Shows a page to you as a readable document, in a panel |
+| `snow_docs_summary` | Ends an answer with one card: the tables, roles and properties it names, the setup steps, and their pages |
 | `snow_docs_status` | Shows download/update progress and which docs snapshot is loaded |
 
 Claude writes the answer from the passages and cites them. The server itself runs no AI model
@@ -28,7 +29,7 @@ Works on **Windows 10/11 (x64)**, **macOS 14 or later on Apple silicon**, and **
 
 Two downloads. The second is optional and builds on the first:
 
-1. **The ServiceNow Docs extension** for Claude Desktop: the ten docs tools and the panel, in
+1. **The ServiceNow Docs extension** for Claude Desktop: the eleven docs tools and the panel, in
    chat, in Cowork and in the Code tab.
 2. **The Claude Code plugin**: what only Claude Code has. The figures pane, the ServiceNow SDK
    panel, three hooks, the commands and the docs researcher. It starts no server of its own:
@@ -183,15 +184,21 @@ the same check itself with the `snow_docs_check_script` tool.
 
 ## The panel in Claude Desktop
 
-In Claude Desktop, a panel appears in the conversation when you ask to see something: a page,
-or what changed between two releases. Claude's own searching and browsing draw nothing; you
-get the answer. The panel follows Claude's light or dark theme and your language
+In Claude Desktop, a panel appears in the conversation when you ask to see something (a page,
+or what changed between two releases) and once at the end of an answer that names things to
+look up or do. Claude's own searching and browsing along the way draw nothing. The panel follows Claude's light or dark theme and your language
 (English or Norwegian), works with the keyboard, and needs no network: it is one page inside
 the extension. Long text scrolls inside the panel.
 
 - **A page as a document.** Ask *"show me that page"*: the page is laid out for reading, with
   its sections listed beside it, notes set apart, and tables and code as they should be.
   *Switch to Brazil* shows the same page in the other release.
+- **The answer as one card.** When an answer names tables, roles, properties, plugins, fields
+  or modules, or gives setup steps, Claude ends it with one card: the names grouped by kind,
+  each with what it is for and a small number for the page it comes from. Pressing a name
+  copies it. *Setup* opens to the steps with their menu paths, and *Sources* to the pages, each
+  with *Open page*. The server checks every page the card cites, so it only shows pages the
+  docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says
   how many of its sections changed; it opens to those sections, and a section opens to the two
   releases side by side, with the words that differ marked.
@@ -218,7 +225,7 @@ The plugin adds a few things that only Claude Code has:
 - **A figures pane.** When a picture explains a concept better than text (a lifecycle, how
   records relate, what happens over time), Claude draws it in a pane beside the chat, from the
   docs it has read, with links to the pages. The figure follows the width of the pane, and the
-  answer itself stays short. `/docs-figures` opens the pane again.
+  answer itself stays short. In Claude Desktop the pages it is taken from open in the browser pane beside the chat (outside, where that cannot be done). `/docs-figures` opens the pane again.
 - **A ServiceNow SDK panel.** `/sdk-panel` opens a pane for the ServiceNow SDK command line
   (`now-sdk`): whether it is set up, the instances it can reach, every command with what it
   touches, the SDK's own documentation, and AIUX projects. Reading

@@ -56,11 +56,56 @@ test('a figure Claude shows is drawn in the pane, with what it says and where it
   const drawing = await ui.find({ type: 'Svg' })
   expect(drawing?.props.alt).toBe(SLA.alt)
   expect((await ui.find({ type: 'Text', text: /Breached/ }))?.text).toBe(SLA.caption)
+  // In Claude Desktop a source is a button that opens the page in the browser pane beside the chat
+  const source = await ui.find({ key: 'source-0' })
+  expect(source?.type).toBe('Button')
+  expect(source?.props.label).toBe('Create an SLA definition')
+  // one figure: nothing to page through
+  expect(await ui.find({ key: 'previous' })).toBe(undefined)
+  expect(await ui.find({ key: 'next' })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('a source opens in the browser pane beside the chat', async ($, on) => {
+  engine(on)
+  const calls: any[] = []
+  on('mcp.call', (_: unknown, e: any) => {
+    calls.push(e)
+
+    return { value: { content: [{ type: 'text', text: 'navigated' }], isError: false } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await show($, SLA)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'source-0' })
+  expect(calls.map(c => [c.server, c.tool, c.args.url])).toEqual([['Claude_Browser', 'navigate', SLA.sources[0]!.url]])
+  expect(await ui.find({ type: 'Link' })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('where the browser pane cannot open it, the source becomes a link to open it outside', async ($, on) => {
+  engine(on)
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'no such server' }], isError: true } }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await show($, SLA)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'source-0' })
   const link = await ui.find({ type: 'Link' })
   expect(link?.props.href).toBe(SLA.sources[0]!.url)
   expect(link?.props.label).toBe('Create an SLA definition')
-  // one figure: nothing to page through
-  expect(await ui.find({ type: 'Button' })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('in a terminal a source is a link, as the terminal opens links itself', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await show($, SLA)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe(SLA.sources[0]!.url)
+  expect(await ui.find({ key: 'source-0' })).toBe(undefined)
   await ui.unmount()
 })
 

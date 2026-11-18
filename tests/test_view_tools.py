@@ -45,6 +45,7 @@ def test_the_view_tools_point_at_the_panel_and_the_finding_tools_do_not(docs):
     assert {n for n, uri in ui.items() if uri == PANEL_URI} == {
         "snow_docs_compare",
         "snow_docs_open",
+        "snow_docs_summary",
     }
     assert "snow_docs_diagram" not in ui  # figures are Claude's to draw, not this server's
     # Claude's own finding and reading: many calls for one answer, and no panel for any of them
