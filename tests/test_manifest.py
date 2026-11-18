@@ -31,6 +31,22 @@ def test_manifest_lists_exactly_the_registered_tools_and_prompts() -> None:
     assert [p["name"] for p in MANIFEST["prompts"]] == [p.name for p in prompts.prompts]
 
 
+def test_the_search_tool_says_to_search_before_answering_from_memory() -> None:
+    """In Claude Desktop chat, Claude decides whether to call a tool, often from its first
+    sentence alone. "Use this for any question" left it answering from memory, uncited."""
+
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_search")
+    listed = next(t for t in MANIFEST["tools"] if t["name"] == "snow_docs_search")
+    for text in (tool.description.split("\n\n")[0], listed["description"]):
+        assert "before answering any question about ServiceNow" in text, text
+        assert "from memory" in text, text  # also one Claude thinks it knows
+        assert "release" in text, text  # why: the answer is for the user's release
+
+
 def test_manifest_prompt_text_is_the_servers_answer_rules() -> None:
     prompt = next(p for p in MANIFEST["prompts"] if p["name"] == "answer")
     assert prompt["arguments"] == ["question"]
@@ -209,12 +225,12 @@ def test_the_plugins_hooks_avoid_desktop_reserved_env_names() -> None:
             assert not upper.startswith(DESKTOP_RESERVED_PREFIXES), name
 
 
-def test_version_is_2_5_7_everywhere() -> None:
+def test_version_is_2_5_8_everywhere() -> None:
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     versions = {__version__, MANIFEST["version"], plugin["version"]}
     versions |= {p["version"] for p in market["plugins"]}
-    assert versions == {"2.5.7"}
+    assert versions == {"2.5.8"}
 
 
 def test_instructions_and_readme_name_the_compare_tool() -> None:

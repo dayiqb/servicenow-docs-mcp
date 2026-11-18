@@ -542,10 +542,10 @@ def _unknown_release(value: str) -> str:
 def snow_docs_search(
     query: str, limit: int = 5, product: str | None = None, release: str | None = None
 ) -> SearchResult:
-    """Search the official ServiceNow product documentation.
+    """Search the official ServiceNow product documentation: call it before answering any question about ServiceNow, also one you could answer from memory, so the answer is cited and holds for the release the user runs.
 
-    Use this for any question about how ServiceNow works, how to configure it, or what a
-    feature does. Returns the most relevant documentation passages, best first (a section
+    That covers how ServiceNow works, how to configure it and what a feature, field, role or
+    API does. Returns the most relevant documentation passages, best first (a section
     whose own heading names a method or other code name from the query comes first even when
     its score is a little lower). Each hit's `id` can be passed to snow_docs_read for the full
     section, and should be cited as [id].
