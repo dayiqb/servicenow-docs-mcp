@@ -31,7 +31,7 @@ Two downloads. The second is optional and builds on the first:
 1. **The ServiceNow Docs extension** for Claude Desktop: the ten docs tools and the panel, in
    chat, in Cowork and in the Code tab.
 2. **The Claude Code plugin**: what only Claude Code has. The figures pane, the ServiceNow SDK
-   panel, the two hooks, the commands and the docs researcher. It starts no server of its own:
+   panel, three hooks, the commands and the docs researcher. It starts no server of its own:
    it uses the docs tools of the extension, so every tool is there once.
 
 ### 1. Install uv (once)
@@ -143,6 +143,19 @@ together. Other messages are left alone. The hook never blocks a message; turn i
 the environment variable `SNOW_DOCS_PROMPT_HOOK=off`. (The hook comes with the plugin, in
 Claude Code; in Claude Desktop the extension's built-in instructions do the same job.)
 
+**Answers from the docs, enforced.** A reminder can be passed over: Claude may still answer
+a question it thinks it knows from memory. So a third hook looks at the answer as Claude is
+about to finish. When you asked about ServiceNow, Claude called no tool at all in that turn,
+and the answer cites no passage the docs tools returned earlier in the conversation, Claude
+is sent back once to search the docs and answer from them with citations. An answer that
+cites what an earlier search returned is fine as it is; a turn that did other work (ran a
+build, edited a file) is left alone, and so is everything the app wrote itself (skills,
+summaries, other sessions' messages). It never sends back twice in a row, does nothing when
+the docs are not installed, and can be turned off with `SNOW_DOCS_STOP_HOOK=off`. Like every
+hook it works in Claude Code only: in a Claude Desktop chat, Claude decides itself whether
+to search; there, a line in your Claude settings such as *"Use the ServiceNow Docs tools for
+every ServiceNow question"* makes it do so.
+
 **Script check, automatically.** A second hook runs after Claude writes or edits a file with
 ServiceNow script code (JavaScript, TypeScript, exported XML, widget HTML). It looks up every
 method call on an object whose class it can tell, and every table opened by name, and tells
@@ -200,8 +213,8 @@ The plugin adds a few things that only Claude Code has:
   several searches and full sections read, and reports back a short, cited answer, so the
   search results stay out of your main conversation. Claude uses it on its own for larger
   questions; you can also ask for it by name.
-- **Two hooks**, described above: docs first for ServiceNow questions, and the script check
-  after Claude writes ServiceNow code.
+- **Three hooks**, described above: docs first for ServiceNow questions, answers from the
+  docs enforced, and the script check after Claude writes ServiceNow code.
 - **A figures pane.** When a picture explains a concept better than text (a lifecycle, how
   records relate, what happens over time), Claude draws it in a pane beside the chat, from the
   docs it has read, with links to the pages. The figure follows the width of the pane, and the

@@ -35,7 +35,7 @@ def test_one_plugin_is_offered_and_it_loads_one_hooks_module() -> None:
     assert [p["name"] for p in MARKET["plugins"]] == ["servicenow-docs"]
     hooks = json.loads(_read(ROOT / "hooks" / "hooks.json"))
     assert hooks["modules"] == ["./register.tsx"]
-    assert set(hooks["hooks"]) == {"UserPromptSubmit", "PostToolUse"}  # the two command hooks stay
+    assert set(hooks["hooks"]) == {"UserPromptSubmit", "PostToolUse", "Stop"}  # the command hooks stay
     assert PLUGIN["types"] == "./types/index.d.ts"
     assert not (ROOT / "mods").exists()
 

@@ -224,7 +224,7 @@ def test_the_hooks_never_install_anything():
     builds it; until then the hooks say nothing."""
     events = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     commands = [hook for groups in events.values() for group in groups for hook in group["hooks"]]
-    assert len(commands) == 2
+    assert len(commands) == 3
     for hook in commands:
         assert (
             hook["command"] == "uv" and "--no-sync" in hook["args"] and "--frozen" in hook["args"]

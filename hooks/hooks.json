@@ -45,6 +45,27 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--frozen",
+              "--no-sync",
+              "--quiet",
+              "--directory",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "python",
+              "hooks/servicenow_stop.py"
+            ],
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }
