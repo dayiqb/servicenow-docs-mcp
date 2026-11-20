@@ -108,11 +108,11 @@ def test_sources_are_numbered_in_the_order_they_are_first_cited(docs):
     assert r["tech"][1] == {"name": "glide.incident.x", "value": "true", "note": "", "source": 2}
 
 
-def test_the_cards_own_words_follow_the_answers_language(docs):
-    assert call(**{**CARD, "language": "nb"})["language"] == "nb"
-    assert call(**{**CARD, "language": "Norsk bokmål"})["language"] == "nb"
-    assert call(**{**CARD, "language": "no"})["language"] == "nb"
-    assert call(**{**CARD, "language": "de"})["language"] == "en"  # words the panel has
+def test_the_card_is_always_in_english_whatever_the_answer_is_in(docs):
+    """The card is what someone takes to the instance: in the docs' own English, so a translated
+    term never sends them looking for the wrong label. The answer in the chat is translated."""
+    for language in ("en", "nb", "Norsk bokmål", "de"):
+        assert call(**{**CARD, "language": language})["language"] == "en"
 
 
 def test_a_source_the_docs_never_gave_is_refused_by_name(docs):
@@ -163,7 +163,8 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     first = tool.description.split("\n\n")[0]
     assert "once" in first and "end of an answer" in first
     assert "not for" in tool.description.lower() and "search" in tool.description.lower()
-    assert "in the user's language" in tool.description
+    assert "in English" in tool.description and "the docs' own words" in tool.description
+    assert "in the user's language" not in tool.description
     assert "as the form shows them" in tool.description
     # an example in the field reads as something to type: examples go in the hint
     assert "leave the value empty" in tool.description and "example" in tool.description

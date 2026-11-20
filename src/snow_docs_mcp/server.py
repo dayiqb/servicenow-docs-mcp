@@ -1617,7 +1617,6 @@ def snow_docs_open(id: str) -> OpenResult:
 
 
 SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_MAX_ROWS, SUMMARY_NAME_MAX = 12, 8, 8, 20
-_NORWEGIAN = re.compile(r"^(nb|nn|no)\b|norsk|norwegian|bokm", re.IGNORECASE)
 
 
 @mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
@@ -1637,16 +1636,16 @@ def snow_docs_summary(
     means. Under it: the tables and properties involved, and the pages it rests on. Take every
     step, field and row from passages the docs tools returned in this conversation and give
     each step and row the id of its passage as `source`; the server checks the ids and adds
-    each page's title and link. Write the title, step names, step texts and hints
-    in the user's language, and give that language; labels, values, menu paths and names
-    exactly as the docs write them. A field's value is only what the docs say to pick or
+    each page's title and link. Write the whole card in English, in the docs' own words: the
+    title, step names, step texts and hints as well as labels, values, menu paths and names,
+    so they match what the instance shows; the answer in the chat is where you translate. A field's value is only what the docs say to pick or
     type: where they give none, leave the value empty and put an example in the hint. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
     procedure into phases), 8 fields a step and 8 rows.
 
     Args:
         title: The task, in a few words ("Create an SLA definition").
-        language: The language of the answer: "en", "nb" or its name.
+        language: Not used: the card is in English. Kept for older callers.
         where: The menu path as the docs give it: "All > Service Level Management > SLA".
         role: The role the docs say the task needs, if any.
         steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
@@ -1694,7 +1693,7 @@ def snow_docs_summary(
             ok=True,
             message="",
             title=title.strip(),
-            language="nb" if _NORWEGIAN.search(language.strip()) else "en",
+            language="en",  # the card keeps the docs' language
             release=releases.pop() if len(releases) == 1 else "",
             where=[c.strip() for c in where.split(">") if c.strip()],
             role=role.strip(),

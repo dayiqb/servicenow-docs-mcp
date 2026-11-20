@@ -888,8 +888,10 @@ function copyButton(text, label, T) {
 }
 const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 function showSummary(result) {
-  // The card speaks the answer's language from first draw to last, whatever the host says later.
-  const cardLang = result.language === "nb" ? "nb" : "en";
+  // The card keeps the docs' language, English, in every host and from first draw to last: it
+  // is what someone takes to the instance, and a translated label sends them looking for the
+  // wrong one. The answer in the chat is where the translation is.
+  const cardLang = "en";
   const T = (key, ...args) => { const w = WORDS[cardLang][key] ?? WORDS.en[key]; return typeof w === "function" ? w(...args) : w; };
   document.documentElement.lang = cardLang;
   const steps = result.steps || [], tech = result.tech || [], sources = result.sources || [];

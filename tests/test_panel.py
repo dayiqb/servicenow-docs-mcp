@@ -676,19 +676,19 @@ def test_the_other_release_is_one_button_on_the_line_that_names_the_release():
 
 
 _CARD = {
-    "ok": True, "message": "", "title": "Opprett en SLA-definisjon", "language": "nb", "release": "australia",
+    "ok": True, "message": "", "title": "Create an SLA definition", "language": "en", "release": "australia",
     "where": ["All", "Service Level Management", "SLA", "SLA Definitions"], "role": "admin",
     "steps": [
-        {"name": "Åpne", "text": "Åpne SLA Definitions og velg New.", "source": 1, "fields": []},
-        {"name": "Fyll ut", "text": "Fyll ut skjemaet.", "source": 1, "fields": [
+        {"name": "Open", "text": "Open SLA Definitions and select New.", "source": 1, "fields": []},
+        {"name": "Fill in", "text": "Fill in the form.", "source": 1, "fields": [
             {"label": "Name", "value": "", "choice": False, "required": True, "hint": ""},
             {"label": "Duration type", "value": "User specified duration", "choice": True, "required": False,
-             "hint": "En fast tid. Relative duration regnes med et skript."},
+             "hint": "A fixed time. A relative duration is calculated by a script."},
         ]},
-        {"name": "Betingelser", "text": "Sett når SLA-en starter, pauser og stopper.", "source": 2, "fields": []},
+        {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": 2, "fields": []},
     ],
     "tech": [
-        {"name": "task_sla", "value": "", "note": "én post per SLA-tidtaker", "source": 1},
+        {"name": "task_sla", "value": "", "note": "one record per SLA timer on a task", "source": 1},
         {"name": "com.snc.sla.workflow.run_for_breached", "value": "true", "note": "", "source": 2},
     ],
     "sources": [
@@ -717,11 +717,11 @@ def _steps(root: ET.Element) -> list[ET.Element]:
 @needs_node
 def test_the_card_heads_with_the_task_where_and_who():
     root = _card()
-    assert _text(root.find(".//h1")) == "Opprett en SLA-definisjon"
+    assert _text(root.find(".//h1")) == "Create an SLA definition"
     assert _text(_by_class(root, "rel")[0]) == "Australia"
     assert [_text(c) for c in _by_class(root, "c")] == ["All", "Service Level Management", "SLA", "SLA Definitions"]
-    assert _text(_by_class(root, "who")[0]) == "Rolle: admin"
-    assert [b for b in root.iter("button") if b.get("aria-label") == "Kopier menystien"]
+    assert _text(_by_class(root, "who")[0]) == "Role: admin"
+    assert [b for b in root.iter("button") if b.get("aria-label") == "Copy menu path"]
 
 
 @needs_node
@@ -733,11 +733,11 @@ def test_the_steps_are_one_list_down_the_card_the_first_open():
     assert ol.tag == "ol"
     heads = _steps(root)
     assert [_text(_by_class(h, "dot")[0]) for h in heads] == ["1", "2", "3"]
-    assert [_text(_by_class(h, "step-name")[0]) for h in heads] == ["Åpne", "Fyll ut", "Betingelser"]
+    assert [_text(_by_class(h, "step-name")[0]) for h in heads] == ["Open", "Fill in", "Conditions"]
     assert [h.get("aria-expanded") for h in heads] == ["true", "false", "false"]
     bodies = _by_class(root, "step-body")
-    assert len(bodies) == 1 and "Åpne SLA Definitions og velg New." in _text(bodies[0])
-    assert "Fra Create an SLA definition, Procedure" in _text(bodies[0])
+    assert len(bodies) == 1 and "Open SLA Definitions and select New." in _text(bodies[0])
+    assert "From Create an SLA definition, Procedure" in _text(bodies[0])
 
 
 @needs_node
@@ -750,7 +750,7 @@ def test_opening_a_step_closes_the_one_before_and_marks_it_done():
 
 @needs_node
 def test_fifteen_steps_stay_one_line_each():
-    many = [{**_CARD["steps"][0], "name": f"Steg {i}"} for i in range(1, 16)]
+    many = [{**_CARD["steps"][0], "name": f"Step {i}"} for i in range(1, 16)]
     root = _card(steps=many)
     assert len(_steps(root)) == 15 and len(_by_class(root, "step-body")) == 1
 
@@ -761,18 +761,18 @@ def test_a_step_that_fills_a_form_shows_each_label_above_its_field():
     (form,) = _by_class(root, "form")
     labels = list(form.iter("label"))
     assert [lb[-1].tail if len(lb) else lb.text for lb in labels] == ["Name", "Duration type"]
-    assert _text(_by_class(labels[0], "sr")[0]) == "påkrevd"
+    assert _text(_by_class(labels[0], "sr")[0]) == "required"
     fields = _by_class(root, "fld")
     assert _text(fields[1]) == "User specified duration" and "pick" in fields[1].get("class")
     assert _text(fields[0]) == "" and "pick" not in fields[0].get("class")
-    assert _text(_by_class(root, "hint")[0]).startswith("En fast tid")
+    assert _text(_by_class(root, "hint")[0]).startswith("A fixed time")
 
 
 @needs_node
 def test_the_next_step_is_one_press_away():
     root = _card()
     (nxt,) = _by_class(root, "next")
-    assert _text(nxt) == "Neste: Fyll ut"
+    assert _text(nxt) == "Next: Fill in"
     assert not _by_class(_card(press=[["button.step-head", 2]]), "next")
 
 
@@ -780,8 +780,8 @@ def test_the_next_step_is_one_press_away():
 def test_tables_and_sources_start_closed_with_the_arrow_at_the_end():
     root = _card()
     secs = _by_class(root, "sec-head")
-    assert [_text(_by_class(b, "sec-name")[0]) for b in secs] == ["Tabeller og egenskaper", "Kilder"]
-    assert [_text(_by_class(b, "sec-count")[0]) for b in secs] == ["2", "2 sider, Australia"]
+    assert [_text(_by_class(b, "sec-name")[0]) for b in secs] == ["Tables and properties", "Sources"]
+    assert [_text(_by_class(b, "sec-count")[0]) for b in secs] == ["2", "2 pages, Australia"]
     assert [b.get("aria-expanded") for b in secs] == ["false", "false"]
     opened = _card(press=[["button.sec-head", 0], ["button.sec-head", 1]])
     names = [_text(n) for n in _by_class(opened, "nm")]
@@ -790,20 +790,14 @@ def test_tables_and_sources_start_closed_with_the_arrow_at_the_end():
 
 
 @needs_node
-def test_the_cards_words_follow_its_language_not_the_hosts():
-    root = _card(language="en")
+def test_the_cards_words_are_english_whatever_the_host_speaks():
+    """The card keeps the docs' language: its own words are English in any host, and stay so
+    when the host's context arrives after the first draw."""
+    root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
     assert _text(_by_class(root, "who")[0]) == "Role: admin"
     assert [_text(_by_class(b, "sec-name")[0]) for b in _by_class(root, "sec-head")] == ["Tables and properties", "Sources"]
-
-
-@needs_node
-def test_the_card_keeps_its_language_when_the_host_speaks_another():
-    """The source line said "From ... Open page" in a Norwegian card: the host's English
-    context arrived after the card was drawn, and a step opened later used it."""
-    root = _card(context={"locale": "en-US"}, press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
-    assert "Fra Create an SLA definition" in _text(body) and "From" not in _text(body)
-    assert "Åpne siden" in _text(body)
+    assert "From Create an SLA definition" in _text(body) and "Open page" in _text(body)
 
 
 @needs_node
@@ -815,7 +809,7 @@ def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
     items = opts.findall("li")
     assert [_text(i) for i in items] == ["SLA", "OLA", "Underpinning contract"]
     assert [("on" in (i.get("class") or "").split()) for i in items] == [True, False, False]
-    assert opts.get("aria-label") == "Valg"
+    assert opts.get("aria-label") == "Options"
 
 
 @needs_node
@@ -825,7 +819,7 @@ def test_technical_names_stand_in_code_frames():
     root = _card(press=[["button.sec-head", 0]])
     chips = [c for c in root.iter("code") if "chip" in (c.get("class") or "").split()]
     assert [_text(c) for c in chips] == ["admin", "task_sla", "com.snc.sla.workflow.run_for_breached = true"]
-    assert _text(_by_class(root, "who")[0]) == "Rolle: admin"
+    assert _text(_by_class(root, "who")[0]) == "Role: admin"
 
 
 @needs_node

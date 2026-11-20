@@ -199,8 +199,8 @@ the extension. Long text scrolls inside the panel.
   with the step on screen below them; a step that fills a form shows the form as the
   instance does, the value to pick marked and what it means under it, and names the page it
   comes from. Under it, closed rows for the tables and properties and for the pages, each to
-  open. The card speaks the answer's language; names, labels and menu paths stay as
-  ServiceNow writes them. The server checks every page the card cites, so it only shows
+  open. The card is always in English, in the docs' own words, so every label and term
+  matches what the instance shows; the answer in the chat is in your language. The server checks every page the card cites, so it only shows
   pages the docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says
   how many of its sections changed; it opens to those sections, and a section opens to the two
