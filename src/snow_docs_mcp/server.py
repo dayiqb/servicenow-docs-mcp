@@ -1616,7 +1616,7 @@ def snow_docs_open(id: str) -> OpenResult:
         return OpenResult(ok=False, message=f"Open failed: {e}")
 
 
-SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_MAX_ROWS, SUMMARY_NAME_MAX = 6, 8, 8, 20
+SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_MAX_ROWS, SUMMARY_NAME_MAX = 12, 8, 8, 20
 _NORWEGIAN = re.compile(r"^(nb|nn|no)\b|norsk|norwegian|bokm", re.IGNORECASE)
 
 
@@ -1639,8 +1639,10 @@ def snow_docs_summary(
     each step and row the id of its passage as `source`; the server checks the ids and adds
     each page's title and link. Write the title, step names, step texts and hints
     in the user's language, and give that language; labels, values, menu paths and names
-    exactly as the docs write them. Do not repeat the steps in the answer: the card holds them. At most
-    6 steps, 8 fields a step and 8 rows.
+    exactly as the docs write them. A field's value is only what the docs say to pick or
+    type: where they give none, leave the value empty and put an example in the hint. Do not
+    repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
+    procedure into phases), 8 fields a step and 8 rows.
 
     Args:
         title: The task, in a few words ("Create an SLA definition").

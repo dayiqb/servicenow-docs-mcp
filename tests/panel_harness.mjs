@@ -120,8 +120,8 @@ const page = readFileSync(process.argv[2], "utf8");
 const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
 const tail = /\bstart\(\);\s*\}\)\(\);\s*$/;
 if (!tail.test(script)) throw new Error("the panel's script no longer ends with start(); })();");
-(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS }; })();"));
-const { markdown, inline, plainText, documentBody, show, state, WORDS } = globalThis.panel;
+(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext }; })();"));
+const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext } = globalThis.panel;
 
 const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-hidden", "for", "type", "tabindex", "id"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -146,6 +146,7 @@ const run = {
   plain: (c) => plainText(c.text),
   show: (c) => {
     state.args = c.args || {}; show(c.result);
+    if (c.context) useContext(c.context); // the host says something after the card is drawn
     for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
     for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
     return html(byId.app);

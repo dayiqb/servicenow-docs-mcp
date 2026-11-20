@@ -135,7 +135,10 @@ def test_a_step_has_a_short_name_for_its_tab(docs):
 
 
 def test_a_card_is_a_summary_not_a_dump(docs):
-    assert not call(**{**CARD, "steps": [STEPS[0]] * 7})["ok"]
+    assert call(**{**CARD, "steps": [STEPS[0]] * 12})[
+        "ok"
+    ]  # the card lists steps down, so a dozen fit
+    assert not call(**{**CARD, "steps": [STEPS[0]] * 13})["ok"]
     many = [{"label": f"F{i}"} for i in range(9)]
     assert not call(**{**CARD, "steps": [{**STEPS[1], "fields": many}]})["ok"]
     assert not call(**{**CARD, "tech": [TECH[0]] * 9})["ok"]
@@ -162,6 +165,8 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     assert "not for" in tool.description.lower() and "search" in tool.description.lower()
     assert "in the user's language" in tool.description
     assert "as the form shows them" in tool.description
+    # an example in the field reads as something to type: examples go in the hint
+    assert "leave the value empty" in tool.description and "example" in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True
 
 
@@ -196,7 +201,9 @@ def test_options_given_as_choice_are_taken_as_options(docs):
     r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
     assert r["ok"], r["message"]
     (got,) = r["steps"][0]["fields"]
-    assert got["options"] == ["User specified duration", "Relative duration"] and got["choice"] is True
+    assert (
+        got["options"] == ["User specified duration", "Relative duration"] and got["choice"] is True
+    )
 
 
 def test_the_text_result_names_the_options(docs):

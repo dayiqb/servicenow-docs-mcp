@@ -406,7 +406,7 @@ def test_every_string_exists_in_english_and_norwegian():
     html = panel_html()
     (words,) = _render({"op": "words"})
     assert set(words["en"]) == set(words["nb"]) and len(words["en"]) > 25
-    used = set(re.findall(r"""\bt\(\s*["'](\w+)["']\s*[,)]""", html))
+    used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
     made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed"}
@@ -689,9 +689,16 @@ def _by_class(root: ET.Element, name: str) -> list[ET.Element]:
     return [n for n in root.iter() if name in (n.get("class") or "").split()]
 
 
-def _card(press: list | None = None, open: list[int] | None = None, **changes) -> ET.Element:
-    (markup,) = _render({"op": "show", "result": {**_CARD, **changes}, "args": {}, "open": open or [], "press": press or []})
+def _card(press: list | None = None, context: dict | None = None, **changes) -> ET.Element:
+    case = {"op": "show", "result": {**_CARD, **changes}, "args": {}, "open": [], "press": press or []}
+    if context:
+        case["context"] = context
+    (markup,) = _render(case)
     return _dom(markup)
+
+
+def _steps(root: ET.Element) -> list[ET.Element]:
+    return _by_class(root, "step-head")
 
 
 @needs_node
@@ -701,38 +708,51 @@ def test_the_card_heads_with_the_task_where_and_who():
     assert _text(_by_class(root, "rel")[0]) == "Australia"
     assert [_text(c) for c in _by_class(root, "c")] == ["All", "Service Level Management", "SLA", "SLA Definitions"]
     assert _text(_by_class(root, "who")[0]) == "Rolle: admin"
-    copy = [b for b in root.iter("button") if b.get("aria-label") == "Kopier menystien"]
-    assert len(copy) == 1
+    assert [b for b in root.iter("button") if b.get("aria-label") == "Kopier menystien"]
 
 
 @needs_node
-def test_the_steps_are_tabs_and_the_first_is_shown():
+def test_the_steps_are_one_list_down_the_card_the_first_open():
+    """Tabs in one row broke at six steps: names wrapped in narrow columns. A list down the card
+    keeps every name on one line however many steps there are."""
     root = _card()
-    tabs = _by_class(root, "stage")
-    assert [t.get("role") for t in tabs] == ["tab"] * 3
-    assert [_text(_by_class(t, "dot")[0]) for t in tabs] == ["1", "2", "3"]
-    assert [_text(_by_class(t, "stage-name")[0]) for t in tabs] == ["Åpne", "Fyll ut", "Betingelser"]
-    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
-    (panel,) = [n for n in root.iter() if n.get("role") == "tabpanel"]
-    assert "Åpne SLA Definitions og velg New." in _text(panel)
-    assert "Fra Create an SLA definition, Procedure" in _text(panel)
+    (ol,) = _by_class(root, "steps")
+    assert ol.tag == "ol"
+    heads = _steps(root)
+    assert [_text(_by_class(h, "dot")[0]) for h in heads] == ["1", "2", "3"]
+    assert [_text(_by_class(h, "step-name")[0]) for h in heads] == ["Åpne", "Fyll ut", "Betingelser"]
+    assert [h.get("aria-expanded") for h in heads] == ["true", "false", "false"]
+    bodies = _by_class(root, "step-body")
+    assert len(bodies) == 1 and "Åpne SLA Definitions og velg New." in _text(bodies[0])
+    assert "Fra Create an SLA definition, Procedure" in _text(bodies[0])
 
 
 @needs_node
-def test_a_step_that_fills_a_form_shows_the_form():
-    root = _card(press=[["button.stage", 1]])
-    labels = list(root.iter("label"))
+def test_opening_a_step_closes_the_one_before_and_marks_it_done():
+    root = _card(press=[["button.step-head", 1]])
+    heads = _steps(root)
+    assert [h.get("aria-expanded") for h in heads] == ["false", "true", "false"]
+    assert "done" in (heads[0].get("class") or "").split()
+
+
+@needs_node
+def test_fifteen_steps_stay_one_line_each():
+    many = [{**_CARD["steps"][0], "name": f"Steg {i}"} for i in range(1, 16)]
+    root = _card(steps=many)
+    assert len(_steps(root)) == 15 and len(_by_class(root, "step-body")) == 1
+
+
+@needs_node
+def test_a_step_that_fills_a_form_shows_each_label_above_its_field():
+    root = _card(press=[["button.step-head", 1]])
+    (form,) = _by_class(root, "form")
+    labels = list(form.iter("label"))
     assert [lb[-1].tail if len(lb) else lb.text for lb in labels] == ["Name", "Duration type"]
-    assert _text(_by_class(labels[0], "sr")[0]) == "påkrevd"  # said, not only starred
+    assert _text(_by_class(labels[0], "sr")[0]) == "påkrevd"
     fields = _by_class(root, "fld")
     assert _text(fields[1]) == "User specified duration" and "pick" in fields[1].get("class")
     assert _text(fields[0]) == "" and "pick" not in fields[0].get("class")
-    # a list with nothing to pick is not marked: the mark means "pick this"
-    empty = _card(press=[["button.stage", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [{**_CARD["steps"][1]["fields"][1], "value": ""}]}])
-    assert "pick" not in _by_class(empty, "fld")[0].get("class") and _by_class(empty, "caret")
-    assert _by_class(root, "req") and _text(_by_class(root, "hint")[0]).startswith("En fast tid")
-    done = _by_class(root, "stage")[0]
-    assert "done" in done.get("class").split()  # the step before is done
+    assert _text(_by_class(root, "hint")[0]).startswith("En fast tid")
 
 
 @needs_node
@@ -740,16 +760,17 @@ def test_the_next_step_is_one_press_away():
     root = _card()
     (nxt,) = _by_class(root, "next")
     assert _text(nxt) == "Neste: Fyll ut"
-    last = _card(press=[["button.stage", 2]])
-    assert not _by_class(last, "next")
+    assert not _by_class(_card(press=[["button.step-head", 2]]), "next")
 
 
 @needs_node
-def test_tables_and_sources_start_closed_and_say_how_many():
+def test_tables_and_sources_start_closed_with_the_arrow_at_the_end():
     root = _card()
-    folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
-    assert folds == ["Tabeller og egenskaper 2", "Kilder 2 sider, Australia"]
-    opened = _card(open=[0, 1])
+    secs = _by_class(root, "sec-head")
+    assert [_text(_by_class(b, "sec-name")[0]) for b in secs] == ["Tabeller og egenskaper", "Kilder"]
+    assert [_text(_by_class(b, "sec-count")[0]) for b in secs] == ["2", "2 sider, Australia"]
+    assert [b.get("aria-expanded") for b in secs] == ["false", "false"]
+    opened = _card(press=[["button.sec-head", 0], ["button.sec-head", 1]])
     names = [_text(n) for n in _by_class(opened, "nm")]
     assert names == ["task_sla", "com.snc.sla.workflow.run_for_breached = true"]
     assert [_text(t) for t in _by_class(opened, "src-title")] == ["Create an SLA definition", "SLA conditions"]
@@ -759,15 +780,24 @@ def test_tables_and_sources_start_closed_and_say_how_many():
 def test_the_cards_words_follow_its_language_not_the_hosts():
     root = _card(language="en")
     assert _text(_by_class(root, "who")[0]) == "Role: admin"
-    folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
-    assert folds == ["Tables and properties 2", "Sources 2 pages, Australia"]
+    assert [_text(_by_class(b, "sec-name")[0]) for b in _by_class(root, "sec-head")] == ["Tables and properties", "Sources"]
+
+
+@needs_node
+def test_the_card_keeps_its_language_when_the_host_speaks_another():
+    """The source line said "From ... Open page" in a Norwegian card: the host's English
+    context arrived after the card was drawn, and a step opened later used it."""
+    root = _card(context={"locale": "en-US"}, press=[["button.step-head", 1]])
+    (body,) = _by_class(root, "step-body")
+    assert "Fra Create an SLA definition" in _text(body) and "From" not in _text(body)
+    assert "Åpne siden" in _text(body)
 
 
 @needs_node
 def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
     field = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA", "Underpinning contract"],
              "required": False, "hint": ""}  # fmt: skip
-    root = _card(press=[["button.stage", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [field]}])
+    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [field]}])
     (opts,) = _by_class(root, "opts")
     items = opts.findall("li")
     assert [_text(i) for i in items] == ["SLA", "OLA", "Underpinning contract"]

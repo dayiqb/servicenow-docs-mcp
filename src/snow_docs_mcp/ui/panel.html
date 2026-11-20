@@ -157,60 +157,76 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .toc li { font-size: var(--secondary); line-height: 1.4; } .toc li + li { margin-top: var(--s2); } .toc li.sub { padding-left: var(--s3); }
 .toc a { color: var(--ink-2); text-decoration: none; } .toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
-/* The task card: one per answer. The task, where and who; the steps as tabs, the step on
-   screen below them; a step that fills a form shows the form as the instance does, the label
-   at the end of its line and the value to pick marked. Under it, closed rows for the tables
-   and properties and for the pages. Every line of it starts at the panel's own edge. */
-.task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4); }
+/* The task card: one per answer. Two lines carry everything: the panel's own edge (the head,
+   the step numbers, the section names and their rows) and the step's text column, 36px in,
+   for what the open step says. The steps are one list down the card, so any number of them
+   keeps each name on one line; only the open step shows its body. A form shows each label
+   above its field, as the instance's own forms read on a narrow screen. */
+.task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4);
+  margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
-.rel { color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); white-space: nowrap; }
-.where { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s1); color: var(--ink-2); }
+.rel { color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); white-space: nowrap; }
+.where { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--ink-2); }
 .path { font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
 .path .c { white-space: nowrap; } .path .s { color: var(--ink-2); padding: 0 var(--s1); }
 .who { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
+.ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: calc(var(--s1) * -2); border-radius: var(--radius-sm); color: var(--ink-2); }
 .ib:hover { background: var(--bg-quiet); color: var(--ink); }
 .ib svg { width: 16px; height: 16px; }
 .ib.ok { color: var(--done); }
-.stages { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0 calc(var(--pad) * -1); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.stage { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: 56px; padding: var(--s2) var(--s3); color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); }
-.stage:first-child { padding-left: var(--pad); }
-.stage + .stage { border-left: 1px solid var(--line); }
-.stage:hover { background: var(--bg-quiet); }
-.stage[aria-selected="true"] { color: var(--ink); font-weight: 500; }
-.stage[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); }
-.dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
+
+.steps { margin-top: var(--s2); }
+.step { position: relative; }
+/* The line from one number to the next, through the open step. */
+.step:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 40px; bottom: -4px; width: 2px; background: var(--line); }
+.step-head { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 48px; padding: var(--s3) 0; }
+.dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
+  color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dot svg { width: 12px; height: 12px; }
-.stage[aria-selected="true"] .dot { border-color: var(--ink); }
-.stage.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
-.stage-name { min-width: 0; overflow-wrap: anywhere; }
-.stage-body { padding: var(--s4) 0 var(--s6); }
+.step-name { min-width: 0; color: var(--ink-2); font: 500 var(--body)/1.5 var(--sans); }
+.step-head:hover .step-name { color: var(--ink); }
+.step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
+.step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
+.step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
+.step-body { padding: 0 0 var(--s6) calc(24px + var(--s3)); }
 .say { max-width: var(--prose); }
-.form { display: grid; grid-template-columns: minmax(7rem, 32%) minmax(0, 1fr); gap: var(--s2) var(--s4); align-items: start; margin-top: var(--s4); }
-.form label { justify-self: end; text-align: right; font-size: var(--secondary); line-height: 36px; }
+.form { display: grid; gap: var(--s4); max-width: 36rem; margin-top: var(--s4); }
+.form-item label { display: block; margin-bottom: var(--s1); font: 500 var(--secondary)/1.4 var(--sans); }
 .form .req { color: var(--req); margin-right: var(--s1); }
-.fld { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--secondary); line-height: 1.4; }
+.fld { display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--secondary); line-height: 1.4; }
 .fld.pick { border-color: var(--field); background: var(--field-wash); }
-.fld .caret { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--ink-2); }
-.hint, .opts-row { grid-column: 2; margin-top: calc(var(--s1) * -1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-/* A list's options as the docs list them, the one to pick in the ink colour: plain words, not
-   buttons, since nothing here can be picked. */
+.fld .caret { flex: none; display: flex; margin-left: auto; color: var(--ink-2); }
+.fld .caret svg { width: 16px; height: 16px; }
+.hint, .opts-row { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
 .opts { display: inline; } .opts li { display: inline; } .opts li:not(:last-child)::after { content: ", "; color: var(--ink-2); font-weight: 400; }
 .opts li.on { color: var(--ink); font-weight: 500; }
-.from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.from svg { width: 16px; height: 16px; flex: none; }
+.from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
+.from > svg { width: 16px; height: 1.25rem; }
+.from .switch { margin-left: var(--s2); }
 .from b { font-weight: 500; color: var(--ink); }
-.next-row { display: flex; justify-content: flex-end; margin-top: var(--s4); }
-.task-tree { margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
-.task-tree > li:first-child { border-top: 0; }
-.task-rows > li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s2) 0; }
+.next-row { margin-top: var(--s4); }
+
+/* Sections under the steps: the name at the panel's edge, the count and the arrow at the end,
+   and the rows on the same edge as the name. */
+.secs { margin: var(--s2) calc(var(--pad) * -1) 0; border-top: 1px solid var(--line); }
+.sec { border-bottom: 1px solid var(--line); }
+.sec:last-child { border-bottom: 0; }
+.sec-head { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 48px; padding: var(--s3) var(--pad); }
+.sec-head:hover { background: var(--bg-quiet); }
+.sec-name { font: 600 var(--body)/1.5 var(--sans); }
+.sec-count { margin-left: auto; color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.sec-head .chev { width: 16px; height: 16px; flex: none; color: var(--ink-2); transition: transform 0.16s ease; }
+.sec-head[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.sec-body { padding: 0 var(--pad) var(--s3); }
+.task-rows > li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; }
 .task-rows > li + li { border-top: 1px solid var(--line); }
-.task-rows .row-text { flex: 1 1 auto; min-width: 0; font-size: var(--secondary); line-height: 1.4; color: var(--ink-2); }
+.row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
 .nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
 .nm .eq { color: var(--done); }
 .src-title { display: block; color: var(--ink); font-weight: 500; }
 .task-rows .act { flex: none; }
 
+/* States */
 /* States */
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }
@@ -220,18 +236,13 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (max-width: 44rem) { .doc.with-toc { display: block; } .doc.with-toc .toc { max-height: 12rem; margin-bottom: var(--s6); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); } }
 @media (max-width: 30rem) { body { --pad: var(--s4); padding: var(--s3) var(--pad) var(--s4); }
-  /* Narrow: the steps two to a row, the form's label above its field. */
-  .stages { grid-template-columns: 1fr 1fr; }
-  .stage:nth-child(odd) { border-left: 0; padding-left: var(--pad); }
-  .stage:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .form { grid-template-columns: minmax(0, 1fr); }
-  .form label { justify-self: start; text-align: left; line-height: 1.4; margin-top: var(--s1); }
-  .hint, .opts-row { grid-column: 1; margin-top: 0; }
+  /* Narrow: the release under the title. */
+  .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
-  .fld, .stage[aria-selected="true"]::after { border-color: CanvasText; } .stage.done .dot { forced-color-adjust: none; }
+  .fld, .dot { border-color: CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
 }
 </style>
 </head>
@@ -851,20 +862,22 @@ async function copyText(text) {
   area.remove();
   return done;
 }
-function copyButton(text, label) {
+function copyButton(text, label, T) {
   // A small button beside what it copies; it turns into a check for a moment once copied.
   const button = el("button", { class: "ib", type: "button", "aria-label": label, title: label }, icon("copy"));
   button.addEventListener("click", async () => {
-    if (!(await copyText(text))) { say(t("failed")); return; }
-    button.replaceChildren(icon("check")); button.classList.add("ok"); say(t("copied"));
+    if (!(await copyText(text))) { say(T("failed")); return; }
+    button.replaceChildren(icon("check")); button.classList.add("ok"); say(T("copied"));
     setTimeout(() => { button.replaceChildren(icon("copy")); button.classList.remove("ok"); }, 1600);
   });
   return button;
 }
 const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 function showSummary(result) {
-  lang = result.language === "nb" ? "nb" : "en"; // the card speaks the answer's language
-  document.documentElement.lang = lang;
+  // The card speaks the answer's language from first draw to last, whatever the host says later.
+  const cardLang = result.language === "nb" ? "nb" : "en";
+  const T = (key, ...args) => { const w = WORDS[cardLang][key] ?? WORDS.en[key]; return typeof w === "function" ? w(...args) : w; };
+  document.documentElement.lang = cardLang;
   const steps = result.steps || [], tech = result.tech || [], sources = result.sources || [];
   const byN = new Map(sources.map((s) => [s.n, s]));
   const where = result.where || [];
@@ -873,66 +886,69 @@ function showSummary(result) {
   const head = el("header", { class: "task-head" }, title(result.title || ""), release ? el("span", { class: "rel", text: release }) : null);
   if (where.length) head.append(el("div", { class: "where" },
     el("span", { class: "path" }, where.map((c, i) => [i ? el("span", { class: "s", "aria-hidden": "true", text: "›" }) : null, el("span", { class: "c", text: c })])),
-    copyButton(where.join(" > "), t("copyPath"))));
-  if (result.role) head.append(el("p", { class: "who", text: t("role", result.role) }));
+    copyButton(where.join(" > "), T("copyPath"), T)));
+  if (result.role) head.append(el("p", { class: "who", text: T("role", result.role) }));
   const parts = [head];
 
   if (steps.length) {
-    // The steps as tabs; the steps before the one on screen count as done.
-    const tabs = el("div", { class: "stages", role: "tablist", "aria-label": t("steps"), style: "--n:" + steps.length });
-    const panel = el("div", { class: "stage-body", role: "tabpanel", tabindex: "0" });
+    // One list down the card; the open step shows its body, the steps above it count as done.
+    const list = el("ol", { class: "steps", "aria-label": T("steps") });
     let at = 0;
     const from = (n) => {
       const s = byN.get(n);
       if (!s) return null;
-      return el("p", { class: "from" }, icon("page"), el("span", {}, t("fromPage") + " ", el("b", { text: s.title }), s.section ? ", " + s.section : ""),
-        WEB.test(String(s.url || "")) ? el("button", { class: "switch", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null);
+      return el("p", { class: "from" }, icon("page"), el("span", {}, T("fromPage") + " ", el("b", { text: s.title }), s.section ? ", " + s.section : "",
+        WEB.test(String(s.url || "")) ? el("button", { class: "switch", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null));
     };
-    const go = (i, focus) => { at = i; draw(); if (focus) tabs.children[i].focus(); };
-    function draw() {
-      tabs.replaceChildren(...steps.map((step, i) => {
-        const tab = el("button", { class: "stage" + (i < at ? " done" : ""), role: "tab", type: "button", id: "tab-" + i, "aria-selected": String(i === at),
-          "aria-controls": "step-panel", tabindex: i === at ? "0" : "-1" },
-          el("span", { class: "dot" }, i < at ? icon("check") : String(i + 1)), el("span", { class: "stage-name", text: step.name }));
-        tab.addEventListener("click", () => go(i));
-        tab.addEventListener("keydown", (e) => {
-          const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: steps.length - 1 }[e.key];
-          if (to == null) return;
-          e.preventDefault(); go((to + steps.length) % steps.length, true);
-        });
-        return tab;
-      }));
-      const step = steps[at];
-      panel.id = "step-panel"; panel.setAttribute("aria-labelledby", "tab-" + at);
-      const body = [el("p", { class: "say", text: step.text })];
-      if ((step.fields || []).length) body.push(el("div", { class: "form" }, step.fields.map((f, j) => {
-        const id = "field-" + at + "-" + j;
-        return [el("label", { for: id }, f.required ? [el("span", { class: "req", "aria-hidden": "true", text: "*" }), el("span", { class: "sr", text: t("required") + " " })] : null, f.label),
+    const body = (step, i) => {
+      const inside = [el("p", { class: "say", text: step.text })];
+      if ((step.fields || []).length) inside.push(el("div", { class: "form" }, step.fields.map((f, j) => {
+        const id = "field-" + i + "-" + j;
+        return el("div", { class: "form-item" },
+          el("label", { for: id }, f.required ? [el("span", { class: "req", "aria-hidden": "true", text: "*" }), el("span", { class: "sr", text: T("required") + " " })] : null, f.label),
           el("output", { class: "fld" + (f.choice && f.value ? " pick" : ""), id }, f.value || "", f.choice ? el("span", { class: "caret" }, icon("caret")) : null),
-          (f.options || []).length ? el("p", { class: "opts-row" }, t("options") + ": ",
-            el("ul", { class: "opts", "aria-label": t("options") }, f.options.map((o) => el("li", { class: o === f.value ? "on" : null, text: o })))) : null,
-          f.hint ? el("p", { class: "hint", text: f.hint }) : null];
+          (f.options || []).length ? el("p", { class: "opts-row" }, T("options") + ": ",
+            el("ul", { class: "opts", "aria-label": T("options") }, f.options.map((o) => el("li", { class: o === f.value ? "on" : null, text: o })))) : null,
+          f.hint ? el("p", { class: "hint", text: f.hint }) : null);
       })));
-      body.push(from(step.source));
-      if (at < steps.length - 1) body.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: t("next", steps[at + 1].name), onclick: () => go(at + 1, true) })));
-      panel.replaceChildren(...body);
+      inside.push(from(step.source));
+      if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
+      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
+    };
+    const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
+    function draw() {
+      list.replaceChildren(...steps.map((step, i) => {
+        const open = i === at;
+        const headButton = el("button", { class: "step-head" + (i < at ? " done" : ""), type: "button", id: "step-head-" + i, "aria-expanded": String(open), "aria-controls": open ? "step-" + i : null },
+          el("span", { class: "dot", "aria-hidden": "true" }, i < at ? icon("check") : String(i + 1)), el("span", { class: "step-name", text: step.name }));
+        headButton.addEventListener("click", () => go(i));
+        return el("li", { class: "step" }, headButton, open ? body(step, i) : null);
+      }));
     }
     draw();
-    parts.push(tabs, panel);
+    parts.push(list);
   }
 
-  const rows = [];
-  if (tech.length) rows.push(branch("h2", [rowText(t("tech")), " ", el("span", { class: "fold-count", text: String(tech.length) })],
-    el("div", { class: "fold-body" }, el("ul", { class: "task-rows" }, tech.map((r) => el("li", {},
-      el("span", { class: "row-text" }, el("span", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note || null),
-      copyButton(r.value ? r.name + "=" + r.value : r.name, t("copy", r.name)))))), false));
-  if (sources.length) rows.push(branch("h2", [rowText(t("sources")), " ", el("span", { class: "fold-count", text: t("pages", sources.length, release) })],
-    el("div", { class: "fold-body" }, el("ul", { class: "task-rows" }, sources.map((s) => el("li", {},
-      el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section || null),
-      WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)))), false));
-  if (rows.length) parts.push(el("ul", { class: "tree task-tree" }, rows));
+  // Closed sections under the steps.
+  const section = (name, count, inside) => {
+    const id = "sec-" + ++folds;
+    const box = el("div", { class: "sec-body", id, hidden: true }, inside);
+    const button = el("button", { class: "sec-head", type: "button", "aria-expanded": "false", "aria-controls": id },
+      el("span", { class: "sec-name", text: name }), el("span", { class: "sec-count", text: count }), svg("svg", { class: "chev", viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
+        svg("path", { d: "M4 6l4 4 4-4", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" })));
+    button.addEventListener("click", () => { box.hidden = !box.hidden; button.setAttribute("aria-expanded", String(!box.hidden)); });
+    return el("section", { class: "sec" }, el("h2", {}, button), box);
+  };
+  const secs = [];
+  if (tech.length) secs.push(section(T("tech"), String(tech.length), el("ul", { class: "task-rows" }, tech.map((r) => el("li", {},
+    el("span", { class: "row-text" }, el("span", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note || null),
+    copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T))))));
+  if (sources.length) secs.push(section(T("sources"), T("pages", sources.length, release), el("ul", { class: "task-rows" }, sources.map((s) => el("li", {},
+    el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section || null),
+    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)))));
+  if (secs.length) parts.push(el("div", { class: "secs" }, secs));
   app.replaceChildren(...parts);
-  say(result.title || t("sources"));
+  say(result.title || T("sources"));
 }
 
 // ---- svg: the arrow of a row that opens -----------------------------------------------------
