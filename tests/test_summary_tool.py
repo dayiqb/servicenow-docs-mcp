@@ -81,6 +81,7 @@ def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
         "label": "Priority",
         "value": "1 - Critical",
         "choice": True,
+        "options": [],
         "required": True,
         "hint": "Set from impact and urgency.",
     }
@@ -88,6 +89,7 @@ def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
         "label": "Short description",
         "value": "",
         "choice": False,
+        "options": [],
         "required": True,
         "hint": "",
     }
@@ -177,3 +179,27 @@ def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
     assert "one card" in panel and "the form" in panel
     figures = readme.split("**A figures pane.**", 1)[1].split("\n- ", 1)[0]
     assert "browser pane" in figures
+
+
+def test_a_list_field_carries_its_options_as_the_docs_list_them(docs):
+    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA", "Underpinning contract"]}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+    assert r["ok"], r["message"]
+    (got,) = r["steps"][0]["fields"]
+    assert got["options"] == ["SLA", "OLA", "Underpinning contract"] and got["choice"] is True
+    assert got["value"] == "SLA"
+
+
+def test_options_given_as_choice_are_taken_as_options(docs):
+    """Claude reads `choice` as the choices: a list there is the options, not an error."""
+    field = {"label": "Duration type", "choice": ["User specified duration", "Relative duration"]}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+    assert r["ok"], r["message"]
+    (got,) = r["steps"][0]["fields"]
+    assert got["options"] == ["User specified duration", "Relative duration"] and got["choice"] is True
+
+
+def test_the_text_result_names_the_options(docs):
+    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA"]}
+    text = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]}).content[0].text
+    assert "SLA, OLA" in text

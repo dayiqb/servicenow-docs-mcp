@@ -75,8 +75,9 @@ BUILT_IN.summary = { ok: true, message: "", title: "Opprett en SLA-definisjon", 
     { name: "Åpne", text: "Åpne SLA Definitions og velg New.", source: 1, fields: [] },
     { name: "Fyll ut", text: "Fyll ut skjemaet. Det du skal velge er markert.", source: 1, fields: [
       { label: "Name", value: "", choice: false, required: true, hint: "" },
+      { label: "Type", value: "SLA", choice: true, options: ["SLA", "OLA", "Underpinning contract"], required: true, hint: "" },
       { label: "Table", value: "Incident [incident]", choice: true, required: true, hint: "" },
-      { label: "Duration type", value: "User specified duration", choice: true, required: false, hint: "En fast tid. Relative duration regnes fra starttiden med et skript." },
+      { label: "Duration type", value: "User specified duration", choice: true, options: ["User specified duration", "Relative duration"], required: false, hint: "En fast tid. Relative duration regnes fra starttiden med et skript." },
       { label: "Schedule", value: "", choice: true, required: false, hint: "Tiden telles bare innenfor skjemaet; uten skjema telles hele døgnet." },
     ] },
     { name: "Betingelser", text: "Sett når SLA-en starter, pauser og stopper.", source: 2, fields: [

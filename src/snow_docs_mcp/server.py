@@ -107,6 +107,7 @@ from snow_docs_mcp.results import (
     SectionDiff,
     StatusResult,
     SummaryField,
+    SummaryFieldIn,
     SummaryResult,
     SummaryRow,
     SummaryRowIn,
@@ -1647,7 +1648,8 @@ def snow_docs_summary(
         where: The menu path as the docs give it: "All > Service Level Management > SLA".
         role: The role the docs say the task needs, if any.
         steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
-            the form fields it fills (label, value, choice, required, hint).
+            the form fields it fills (label, value, options for a list as the docs list
+            them, required, hint).
         tech: Tables and properties underneath: name, value for a property, a short note.
     """
     try:
@@ -1699,16 +1701,7 @@ def snow_docs_summary(
                     name=s.name.strip(),
                     text=s.text.strip(),
                     source=numbers[s.source.strip()],
-                    fields=[
-                        SummaryField(
-                            label=f.label.strip(),
-                            value=f.value.strip(),
-                            choice=f.choice,
-                            required=f.required,
-                            hint=f.hint.strip(),
-                        )
-                        for f in s.fields
-                    ],
+                    fields=[_summary_field(f) for f in s.fields],
                 )
                 for s in steps
             ],
@@ -1728,6 +1721,21 @@ def snow_docs_summary(
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_summary failed")
         return SummaryResult(ok=False, message=f"Summary failed: {e}")
+
+
+def _summary_field(f: SummaryFieldIn) -> SummaryField:
+    """A form field as the card shows it. A list given as `choice` is the field's options:
+    Claude reads `choice` as the choices as often as as a yes or no."""
+    given = f.choice if isinstance(f.choice, list) else []
+    options = [o.strip() for o in (f.options or given) if str(o).strip()]
+    return SummaryField(
+        label=f.label.strip(),
+        value=f.value.strip(),
+        choice=bool(options) or f.choice is True,
+        options=options,
+        required=f.required,
+        hint=f.hint.strip(),
+    )
 
 
 def _summary_source(doc_id: str, n: int) -> SummarySource | str:
@@ -1769,7 +1777,8 @@ def _summary_text(card: SummaryResult) -> str:
         lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
         for f in s.fields:
             value = f" = {f.value}" if f.value else ""
-            lines.append(f"   - {f.label}{value}" + (f" ({f.hint})" if f.hint else ""))
+            options = f" [{', '.join(f.options)}]" if f.options else ""
+            lines.append(f"   - {f.label}{value}{options}" + (f" ({f.hint})" if f.hint else ""))
     for t in card.tech:
         value = f" = {t.value}" if t.value else ""
         lines.append(f"- {t.name}{value}" + (f": {t.note}" if t.note else "") + f" [{t.source}]")

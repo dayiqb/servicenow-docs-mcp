@@ -192,7 +192,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .fld { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--secondary); line-height: 1.4; }
 .fld.pick { border-color: var(--field); background: var(--field-wash); }
 .fld .caret { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--ink-2); }
-.hint { grid-column: 2; margin-top: calc(var(--s1) * -1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.hint, .opts-row { grid-column: 2; margin-top: calc(var(--s1) * -1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+/* A list's options as the docs list them, the one to pick in the ink colour: plain words, not
+   buttons, since nothing here can be picked. */
+.opts { display: inline; } .opts li { display: inline; } .opts li:not(:last-child)::after { content: ", "; color: var(--ink-2); font-weight: 400; }
+.opts li.on { color: var(--ink); font-weight: 500; }
 .from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
 .from svg { width: 16px; height: 16px; flex: none; }
 .from b { font-weight: 500; color: var(--ink); }
@@ -222,7 +226,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   .stage:nth-child(n+3) { border-top: 1px solid var(--line); }
   .form { grid-template-columns: minmax(0, 1fr); }
   .form label { justify-self: start; text-align: left; line-height: 1.4; margin-top: var(--s1); }
-  .hint { grid-column: 1; margin-top: 0; }
+  .hint, .opts-row { grid-column: 1; margin-top: 0; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
@@ -260,7 +264,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     role: (r) => "Role: " + r, copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
-    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "required",
+    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "required", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
     pages: (n, r) => (n === 1 ? "1 page" : n + " pages") + (r ? ", " + r : ""),
   },
@@ -282,7 +286,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     role: (r) => "Rolle: " + r, copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
-    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "påkrevd",
+    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "påkrevd", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
     pages: (n, r) => (n === 1 ? "1 side" : n + " sider") + (r ? ", " + r : ""),
   },
@@ -905,6 +909,8 @@ function showSummary(result) {
         const id = "field-" + at + "-" + j;
         return [el("label", { for: id }, f.required ? [el("span", { class: "req", "aria-hidden": "true", text: "*" }), el("span", { class: "sr", text: t("required") + " " })] : null, f.label),
           el("output", { class: "fld" + (f.choice && f.value ? " pick" : ""), id }, f.value || "", f.choice ? el("span", { class: "caret" }, icon("caret")) : null),
+          (f.options || []).length ? el("p", { class: "opts-row" }, t("options") + ": ",
+            el("ul", { class: "opts", "aria-label": t("options") }, f.options.map((o) => el("li", { class: o === f.value ? "on" : null, text: o })))) : null,
           f.hint ? el("p", { class: "hint", text: f.hint }) : null];
       })));
       body.push(from(step.source));

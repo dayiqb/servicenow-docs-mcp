@@ -761,3 +761,15 @@ def test_the_cards_words_follow_its_language_not_the_hosts():
     assert _text(_by_class(root, "who")[0]) == "Role: admin"
     folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
     assert folds == ["Tables and properties 2", "Sources 2 pages, Australia"]
+
+
+@needs_node
+def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
+    field = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA", "Underpinning contract"],
+             "required": False, "hint": ""}  # fmt: skip
+    root = _card(press=[["button.stage", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [field]}])
+    (opts,) = _by_class(root, "opts")
+    items = opts.findall("li")
+    assert [_text(i) for i in items] == ["SLA", "OLA", "Underpinning contract"]
+    assert [("on" in (i.get("class") or "").split()) for i in items] == [True, False, False]
+    assert opts.get("aria-label") == "Valg"

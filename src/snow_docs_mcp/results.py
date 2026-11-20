@@ -225,7 +225,12 @@ class OpenResult(BaseModel):
 class SummaryFieldIn(BaseModel):
     label: str = Field(description="The field's label as the form shows it: Duration type.")
     value: str = Field("", description="What to pick or type, as the form shows it; else empty.")
-    choice: bool = Field(False, description="True when the field is a list to pick from.")
+    options: list[str] = Field(
+        [], description="For a list, the choices as the docs list them; else empty."
+    )
+    choice: bool | list[str] = Field(
+        False, description="True when the field is a list to pick from (or the choices themselves)."
+    )
     required: bool = Field(False, description="True when the form marks it mandatory.")
     hint: str = Field("", description="What the value means, in a short sentence.")
 
@@ -250,6 +255,7 @@ class SummaryField(BaseModel):
     label: str
     value: str = ""
     choice: bool = False
+    options: list[str] = []
     required: bool = False
     hint: str = ""
 
