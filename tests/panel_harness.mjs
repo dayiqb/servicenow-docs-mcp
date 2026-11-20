@@ -52,10 +52,11 @@ class Element {
   get previousElementSibling() { const all = this.parentNode ? this.parentNode.children : []; return all[all.indexOf(this) - 1] || null; }
   get textContent() { return this.childNodes.map((c) => c.textContent).join(""); }
   set textContent(value) { this.replaceChildren(); if (value != null && value !== "") this.append(String(value)); }
-  setAttribute(name, value) { this.attrs.set(name, String(value)); }
+  // As in a browser, the hidden attribute and the hidden property are one.
+  setAttribute(name, value) { if (name === "hidden") { this.hidden = true; return; } this.attrs.set(name, String(value)); }
   getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
   hasAttribute(name) { return this.attrs.has(name); }
-  removeAttribute(name) { this.attrs.delete(name); }
+  removeAttribute(name) { if (name === "hidden") this.hidden = false; this.attrs.delete(name); }
   addEventListener(type, handler) { (this.listeners[type] = this.listeners[type] || []).push(handler); }
   click() { for (const handler of this.listeners.click || []) handler({ currentTarget: this, target: this, preventDefault() {} }); }
   removeChild(node) { const at = this.childNodes.indexOf(node); if (at >= 0) { this.childNodes.splice(at, 1); node.parentNode = null; } }

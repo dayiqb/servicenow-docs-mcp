@@ -111,6 +111,19 @@ def test_the_page_has_the_basics_of_an_accessible_document():
     assert 'aria-live="polite"' in html and "color-scheme" in html
 
 
+def test_the_page_sits_in_the_hosts_own_frame():
+    """MCP Apps hosts draw the frame around a widget: the page paints no background of its own,
+    takes the host's colours where it sends them, and keeps clear of what the host covers."""
+    html = panel_html()
+    body = re.search(r"\bbody \{([^}]*)\}", html).group(1)
+    assert "background: transparent" in body
+    assert "var(--color-border-default" in html  # the name some hosts send for the line colour
+    assert "safeAreaInsets" in html
+    # the narrow layout keeps them too: a phone is where the host covers the most
+    narrow = re.search(r"@media \(max-width: 30rem\) \{ body \{([^}]*)\}", html).group(1)
+    assert "var(--safe-bottom" in narrow and "var(--safe-left" in narrow
+
+
 def test_readme_describes_the_panel_and_the_stand_in_host_exists():
     from pathlib import Path
 
@@ -803,3 +816,20 @@ def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
     assert [_text(i) for i in items] == ["SLA", "OLA", "Underpinning contract"]
     assert [("on" in (i.get("class") or "").split()) for i in items] == [True, False, False]
     assert opts.get("aria-label") == "Valg"
+
+
+@needs_node
+def test_technical_names_stand_in_code_frames():
+    """A table, a property and its value, a role: names someone types, each in its own frame,
+    so they read apart from the words around them."""
+    root = _card(press=[["button.sec-head", 0]])
+    chips = [c for c in root.iter("code") if "chip" in (c.get("class") or "").split()]
+    assert [_text(c) for c in chips] == ["admin", "task_sla", "com.snc.sla.workflow.run_for_breached = true"]
+    assert _text(_by_class(root, "who")[0]) == "Rolle: admin"
+
+
+@needs_node
+def test_an_open_section_sets_its_rows_apart_from_its_name():
+    root = _card(press=[["button.sec-head", 0]])
+    (body,) = [b for b in _by_class(root, "sec-body") if b.get("hidden") is None]
+    assert "inset" in body.get("class").split()  # its own surface, on the same edge

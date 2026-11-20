@@ -21,7 +21,7 @@
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
   --ink-2: var(--color-text-secondary, light-dark(#5c5b56, #b4b2aa));
-  --line: var(--color-border-primary, light-dark(#e3e1da, #3b3a36));
+  --line: var(--color-border-primary, var(--color-border-default, light-dark(#e3e1da, #3b3a36)));
   --ring: var(--color-ring-primary, light-dark(#1f6feb, #8ab4ff));
   --sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
@@ -41,8 +41,11 @@
 * { box-sizing: border-box; }
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 body {
-  --pad: var(--s6); margin: 0; padding: var(--s4) var(--pad) var(--s6);
-  background: var(--bg); color: var(--ink);
+  /* The host draws the frame around the panel: no background of our own, and room for what
+     the host lays over the panel's edges (safeAreaInsets, set from the host's context). */
+  --pad: var(--s6); margin: 0;
+  padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
+  background: transparent; color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
   text-rendering: optimizeLegibility; overflow-wrap: break-word;
 }
@@ -217,11 +220,17 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .sec-count { margin-left: auto; color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); font-variant-numeric: tabular-nums; }
 .sec-head .chev { width: 16px; height: 16px; flex: none; color: var(--ink-2); transition: transform 0.16s ease; }
 .sec-head[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.sec-body { padding: 0 var(--pad) var(--s3); }
+/* An open section's rows on a surface of their own, under a line: the name above reads as a
+   heading, the rows as what it holds, and both keep the panel's edge. */
+.sec-body.inset { padding: var(--s1) var(--pad) var(--s2); border-top: 1px solid var(--line); background: var(--bg-quiet); }
+/* A name someone types, in a frame of its own; a long one breaks at its dots and underscores
+   and the frame follows it onto the next line. */
+.chip { padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink);
+  font: 500 var(--secondary)/1.6 var(--mono); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.row-note { display: block; margin-top: var(--s1); }
 .task-rows > li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; }
 .task-rows > li + li { border-top: 1px solid var(--line); }
 .row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
 .nm .eq { color: var(--done); }
 .src-title { display: block; color: var(--ink); font-weight: 500; }
 .task-rows .act { flex: none; }
@@ -235,7 +244,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .pulse { display: inline-block; width: 8px; height: 8px; margin-right: var(--s2); border-radius: 50%; background: var(--ink-2); animation: pulse 1.1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (max-width: 44rem) { .doc.with-toc { display: block; } .doc.with-toc .toc { max-height: 12rem; margin-bottom: var(--s6); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); } }
-@media (max-width: 30rem) { body { --pad: var(--s4); padding: var(--s3) var(--pad) var(--s4); }
+@media (max-width: 30rem) { body { --pad: var(--s4);
+  padding: calc(var(--s3) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s4) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px)); }
   /* Narrow: the release under the title. */
   .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
@@ -274,7 +284,7 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    role: (r) => "Role: " + r, copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    role: "Role", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
     steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "required", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
     pages: (n, r) => (n === 1 ? "1 page" : n + " pages") + (r ? ", " + r : ""),
@@ -296,7 +306,7 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    role: (r) => "Rolle: " + r, copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    role: "Rolle", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
     steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "påkrevd", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
     pages: (n, r) => (n === 1 ? "1 side" : n + " sider") + (r ? ", " + r : ""),
@@ -390,6 +400,10 @@ function useContext(context) {
   const fonts = context.styles && context.styles.css && context.styles.css.fonts;
   if (typeof fonts === "string" && !document.getElementById("host-fonts")) {
     document.head.append(el("style", { id: "host-fonts", text: fonts }));
+  }
+  const insets = context.safeAreaInsets || {};
+  for (const side of ["top", "right", "bottom", "left"]) {
+    if (typeof insets[side] === "number" && insets[side] >= 0) rootStyle.setProperty("--safe-" + side, insets[side] + "px");
   }
   const tool = context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name;
   if (typeof tool === "string") state.tool = tool;
@@ -887,7 +901,7 @@ function showSummary(result) {
   if (where.length) head.append(el("div", { class: "where" },
     el("span", { class: "path" }, where.map((c, i) => [i ? el("span", { class: "s", "aria-hidden": "true", text: "›" }) : null, el("span", { class: "c", text: c })])),
     copyButton(where.join(" > "), T("copyPath"), T)));
-  if (result.role) head.append(el("p", { class: "who", text: T("role", result.role) }));
+  if (result.role) head.append(el("p", { class: "who" }, T("role") + ": ", el("code", { class: "chip", text: result.role })));
   const parts = [head];
 
   if (steps.length) {
@@ -932,7 +946,7 @@ function showSummary(result) {
   // Closed sections under the steps.
   const section = (name, count, inside) => {
     const id = "sec-" + ++folds;
-    const box = el("div", { class: "sec-body", id, hidden: true }, inside);
+    const box = el("div", { class: "sec-body inset", id, hidden: true }, inside);
     const button = el("button", { class: "sec-head", type: "button", "aria-expanded": "false", "aria-controls": id },
       el("span", { class: "sec-name", text: name }), el("span", { class: "sec-count", text: count }), svg("svg", { class: "chev", viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
         svg("path", { d: "M4 6l4 4 4-4", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" })));
@@ -941,10 +955,10 @@ function showSummary(result) {
   };
   const secs = [];
   if (tech.length) secs.push(section(T("tech"), String(tech.length), el("ul", { class: "task-rows" }, tech.map((r) => el("li", {},
-    el("span", { class: "row-text" }, el("span", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note || null),
+    el("span", { class: "row-text" }, el("code", { class: "chip nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note ? el("span", { class: "row-note", text: r.note }) : null),
     copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T))))));
   if (sources.length) secs.push(section(T("sources"), T("pages", sources.length, release), el("ul", { class: "task-rows" }, sources.map((s) => el("li", {},
-    el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section || null),
+    el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
     WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)))));
   if (secs.length) parts.push(el("div", { class: "secs" }, secs));
   app.replaceChildren(...parts);
