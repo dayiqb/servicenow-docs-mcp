@@ -14,6 +14,9 @@
    for decoration: color appears only where it tells the two releases apart, and never alone. */
 :root {
   color-scheme: light dark;
+  /* The task card's own: done, a form field to pick, a mandatory mark. */
+  --done: light-dark(#17794c, #4ccf8c); --on-done: light-dark(#ffffff, #08170f);
+  --field: light-dark(#2f6bdb, #7aa6ff); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
@@ -38,7 +41,7 @@
 * { box-sizing: border-box; }
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; padding: var(--s4) var(--s6) var(--s6);
+  --pad: var(--s6); margin: 0; padding: var(--s4) var(--pad) var(--s6);
   background: var(--bg); color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
   text-rendering: optimizeLegibility; overflow-wrap: break-word;
@@ -154,38 +157,57 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .toc li { font-size: var(--secondary); line-height: 1.4; } .toc li + li { margin-top: var(--s2); } .toc li.sub { padding-left: var(--s3); }
 .toc a { color: var(--ink-2); text-decoration: none; } .toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
-/* Card: one per answer. What someone types into an instance, set as names to copy, grouped by
-   kind with the kind said once; the small numeral at the end of a row is its page, as a
-   footnote, so a fact and its source stay tied without the long id. Setup and Sources start
-   closed, as every tree row here does. */
-.facts { margin-top: var(--s2); }
-.fact-group { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); column-gap: var(--s4); padding: var(--s1) 0; border-bottom: 1px solid var(--line); }
-.facts dt { padding: var(--s1) 0; color: var(--ink-2); font: 500 var(--secondary)/1.5rem var(--sans); }
-.facts dd { margin: 0; }
-.fact { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s3); padding: var(--s1) 0; }
-.fact-name { margin-left: calc(var(--s1) * -1); padding: 0 var(--s1); border-radius: 4px; font: 400 var(--secondary)/1.5rem var(--mono); overflow-wrap: anywhere; }
-.fact-name:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); }
-.fact-value { color: var(--ink-2); font: 400 var(--secondary)/1.5rem var(--mono); }
-.fact-note, .copied { flex: 1 1 12rem; min-width: 0; color: var(--ink-2); font: 400 var(--secondary)/1.5rem var(--sans); }
-.copied { color: var(--ink); }
-.ref { flex: none; margin-left: auto; min-width: 24px; min-height: 24px; border-radius: var(--radius-sm); color: var(--ink-2);
-  font: 500 var(--meta)/24px var(--sans); font-variant-numeric: tabular-nums; text-align: center; }
-.ref:hover { color: var(--ink); background: var(--bg-quiet); }
-.card-tree { margin-top: var(--s2); }
-.steps { list-style: decimal; padding-left: var(--s6); max-width: var(--prose); }
-.steps li { padding-left: var(--s1); }
-.steps li + li { margin-top: var(--s3); }
-.step { display: flex; align-items: baseline; gap: var(--s3); }
-.step-text { flex: 1 1 auto; min-width: 0; }
-.path { display: block; margin-top: var(--s1); color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
-.sources li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s3); padding: var(--s2) 0; }
-.sources li + li { border-top: 1px solid var(--line); }
-.source-n { flex: none; min-width: 1.5rem; color: var(--ink-2); font: 500 var(--meta)/1.5rem var(--sans); font-variant-numeric: tabular-nums; }
-.source-text { flex: 1 1 14rem; min-width: 0; }
-.source-title { font: 500 var(--secondary)/1.5rem var(--sans); }
-.source-section { display: block; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.sources .act { margin-left: auto; }
+/* The task card: one per answer. The task, where and who; the steps as tabs, the step on
+   screen below them; a step that fills a form shows the form as the instance does, the label
+   at the end of its line and the value to pick marked. Under it, closed rows for the tables
+   and properties and for the pages. Every line of it starts at the panel's own edge. */
+.task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4); }
+.task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
+.rel { color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); white-space: nowrap; }
+.where { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s1); color: var(--ink-2); }
+.path { font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
+.path .c { white-space: nowrap; } .path .s { color: var(--ink-2); padding: 0 var(--s1); }
+.who { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
+.ib:hover { background: var(--bg-quiet); color: var(--ink); }
+.ib svg { width: 16px; height: 16px; }
+.ib.ok { color: var(--done); }
+.stages { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0 calc(var(--pad) * -1); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stage { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: 56px; padding: var(--s2) var(--s3); color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); }
+.stage:first-child { padding-left: var(--pad); }
+.stage + .stage { border-left: 1px solid var(--line); }
+.stage:hover { background: var(--bg-quiet); }
+.stage[aria-selected="true"] { color: var(--ink); font-weight: 500; }
+.stage[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); }
+.dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.dot svg { width: 12px; height: 12px; }
+.stage[aria-selected="true"] .dot { border-color: var(--ink); }
+.stage.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
+.stage-name { min-width: 0; overflow-wrap: anywhere; }
+.stage-body { padding: var(--s4) 0 var(--s6); }
+.say { max-width: var(--prose); }
+.form { display: grid; grid-template-columns: minmax(7rem, 32%) minmax(0, 1fr); gap: var(--s2) var(--s4); align-items: start; margin-top: var(--s4); }
+.form label { justify-self: end; text-align: right; font-size: var(--secondary); line-height: 36px; }
+.form .req { color: var(--req); margin-right: var(--s1); }
+.fld { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--secondary); line-height: 1.4; }
+.fld.pick { border-color: var(--field); background: var(--field-wash); }
+.fld .caret { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--ink-2); }
+.hint { grid-column: 2; margin-top: calc(var(--s1) * -1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.from svg { width: 16px; height: 16px; flex: none; }
+.from b { font-weight: 500; color: var(--ink); }
+.next-row { display: flex; justify-content: flex-end; margin-top: var(--s4); }
+.task-tree { margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
+.task-tree > li:first-child { border-top: 0; }
+.task-rows > li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s2) 0; }
+.task-rows > li + li { border-top: 1px solid var(--line); }
+.task-rows .row-text { flex: 1 1 auto; min-width: 0; font-size: var(--secondary); line-height: 1.4; color: var(--ink-2); }
+.nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
+.nm .eq { color: var(--done); }
+.src-title { display: block; color: var(--ink); font-weight: 500; }
+.task-rows .act { flex: none; }
 
+/* States */
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }
 .state strong { display: block; color: var(--ink); font-size: var(--body); font-weight: 600; margin-bottom: var(--s1); }
@@ -193,16 +215,19 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .pulse { display: inline-block; width: 8px; height: 8px; margin-right: var(--s2); border-radius: 50%; background: var(--ink-2); animation: pulse 1.1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (max-width: 44rem) { .doc.with-toc { display: block; } .doc.with-toc .toc { max-height: 12rem; margin-bottom: var(--s6); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); } }
-@media (max-width: 30rem) { body { padding: var(--s3) var(--s4) var(--s4); }
-  .fact-group { grid-template-columns: minmax(0, 1fr); } .facts dt { padding-bottom: 0; }
-  /* Narrow: the name and its source on one line, what it is for under it. */
-  .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
-  .fact-name { justify-self: start; } .fact > .ref { grid-column: 2; grid-row: 1; } .fact > :not(.fact-name):not(.ref) { grid-column: 1; }
+@media (max-width: 30rem) { body { --pad: var(--s4); padding: var(--s3) var(--pad) var(--s4); }
+  /* Narrow: the steps two to a row, the form's label above its field. */
+  .stages { grid-template-columns: 1fr 1fr; }
+  .stage:nth-child(odd) { border-left: 0; padding-left: var(--pad); }
+  .stage:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .form label { justify-self: start; text-align: left; line-height: 1.4; margin-top: var(--s1); }
+  .hint { grid-column: 1; margin-top: 0; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
-  .fact-name:hover, .ref:hover { outline: 1px solid CanvasText; }
+  .fld, .stage[aria-selected="true"]::after { border-color: CanvasText; } .stage.done .dot { forced-color-adjust: none; }
 }
 </style>
 </head>
@@ -234,11 +259,10 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    fromBoth: "from the Australia and Brazil docs",
-    kinds: { table: "Tables", role: "Roles", property: "Properties", plugin: "Plugins", field: "Fields", module: "Modules" },
-    setup: "Setup", nSteps: (n) => (n === 1 ? "1 step" : n + " steps"), sources: "Sources", openPage: "Open page",
-    sourceN: (n, title) => "Source " + n + ": " + title, copy: (name) => "Copy " + name, copied: "Copied",
-    copyFailed: "Could not copy. Select the name to copy it.",
+    role: (r) => "Role: " + r, copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "required",
+    tech: "Tables and properties", sources: "Sources", openPage: "Open page",
+    pages: (n, r) => (n === 1 ? "1 page" : n + " pages") + (r ? ", " + r : ""),
   },
   nb: {
     comparing: "Sammenligner Australia og Brazil…", reading: "Leser…", loadingPage: "Åpner siden…",
@@ -257,11 +281,10 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    fromBoth: "fra dokumentasjonen for Australia og Brazil",
-    kinds: { table: "Tabeller", role: "Roller", property: "Egenskaper", plugin: "Plugins", field: "Felt", module: "Moduler" },
-    setup: "Oppsett", nSteps: (n) => (n === 1 ? "1 trinn" : n + " trinn"), sources: "Kilder", openPage: "Åpne siden",
-    sourceN: (n, title) => "Kilde " + n + ": " + title, copy: (name) => "Kopier " + name, copied: "Kopiert",
-    copyFailed: "Kunne ikke kopiere. Marker navnet for å kopiere det.",
+    role: (r) => "Rolle: " + r, copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "påkrevd",
+    tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
+    pages: (n, r) => (n === 1 ? "1 side" : n + " sider") + (r ? ", " + r : ""),
   },
 };
 let lang = "en";
@@ -283,7 +306,7 @@ function el(tag, attrs, ...kids) {
     else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v === true ? "" : v);
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid);
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) node.append(kid);
   return node;
 }
 const say = (text) => { live.textContent = ""; requestAnimationFrame(() => { live.textContent = text; }); };
@@ -319,7 +342,7 @@ async function callTool(name, args) {
 
 const state = { args: {}, tool: "", turn: 0 };
 // What the tool call is for: it picks the words for "busy" and "stopped".
-const purpose = () => (state.tool === "snow_docs_summary" || "facts" in state.args || "steps" in state.args ? "Summary"
+const purpose = () => (state.tool === "snow_docs_summary" || "steps" in state.args || "tech" in state.args ? "Summary"
   : state.tool === "snow_docs_compare" || "page" in state.args ? "Compare" : "Open");
 const fromHost = {
   "ui/notifications/tool-input": (p) => { state.args = (p && p.arguments) || {}; busy(); },
@@ -808,8 +831,13 @@ function showCompare(result) {
   say(t("whatChanged"));
 }
 
-// ---- the card: one per answer -----------------------------------------------------------------
-const KIND_ORDER = ["table", "role", "property", "plugin", "field", "module"];
+// ---- the task card: one per answer ----------------------------------------------------------
+const ICON = {
+  copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
+  check: "M3.5 8.5l3 3 6-6.5", caret: "M5 6.5l3 3 3-3", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+};
+const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
+  svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* the frame may not allow it */ }
   const area = el("textarea", { class: "sr", "aria-hidden": "true" });
@@ -819,65 +847,86 @@ async function copyText(text) {
   area.remove();
   return done;
 }
-function factRow(fact, refTo) {
-  // A name someone types into an instance: pressing it copies it, and "Copied" stands in for
-  // the note for two seconds. The numeral at the end opens its page in Sources.
-  const name = el("button", { class: "fact-name", type: "button", text: fact.name, "aria-label": t("copy", fact.name) });
-  const note = fact.note ? el("span", { class: "fact-note", text: fact.note }) : null;
-  const row = el("li", { class: "fact" }, name, fact.value ? el("span", { class: "fact-value" }, el("span", { "aria-hidden": "true", text: "= " }), el("span", { class: "fact-value-text", text: fact.value })) : null, note, refTo(fact.source));
-  name.addEventListener("click", async () => {
-    const ok = await copyText(fact.value ? fact.name + "=" + fact.value : fact.name);
-    if (!ok) { row.append(el("p", { class: "notice", role: "alert", text: t("copyFailed") })); return; }
-    const mark = el("span", { class: "copied", text: t("copied") });
-    if (note) note.hidden = true;
-    name.after(mark);
-    say(t("copied"));
-    setTimeout(() => { mark.remove(); if (note) note.hidden = false; }, 2000);
+function copyButton(text, label) {
+  // A small button beside what it copies; it turns into a check for a moment once copied.
+  const button = el("button", { class: "ib", type: "button", "aria-label": label, title: label }, icon("copy"));
+  button.addEventListener("click", async () => {
+    if (!(await copyText(text))) { say(t("failed")); return; }
+    button.replaceChildren(icon("check")); button.classList.add("ok"); say(t("copied"));
+    setTimeout(() => { button.replaceChildren(icon("copy")); button.classList.remove("ok"); }, 1600);
   });
-  return row;
+  return button;
 }
+const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 function showSummary(result) {
-  const facts = result.facts || [], steps = result.steps || [], sources = result.sources || [];
+  lang = result.language === "nb" ? "nb" : "en"; // the card speaks the answer's language
+  document.documentElement.lang = lang;
+  const steps = result.steps || [], tech = result.tech || [], sources = result.sources || [];
   const byN = new Map(sources.map((s) => [s.n, s]));
-  const from = result.release && NAME[result.release] ? t("fromDocs", NAME[result.release]) : t("fromBoth");
-  const head = el("header", { class: "head" },
-    el("div", { class: "head-text" }, title(sentence(result.title) || t("sources")), el("p", { class: "count", text: sentence(from) })));
-  // Sources first, so a footnote can open it; it is placed last.
-  const list = el("ol", { class: "sources" }, sources.map((s) => el("li", { "data-n": String(s.n), tabindex: "-1" },
-    el("span", { class: "source-n", text: String(s.n) }),
-    el("span", { class: "source-text" }, el("span", { class: "source-title", text: s.title || s.id }), s.section ? el("span", { class: "source-section", text: s.section }) : null),
-    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)));
-  const sourcesBody = el("div", { class: "fold-body" }, list);
-  const sourcesRow = branch("h2", [rowText(t("sources")), " ", el("span", { class: "fold-count", text: String(sources.length) })], sourcesBody, false);
-  const refTo = (n) => {
-    const source = byN.get(n);
-    if (!source) return null;
-    return el("button", { class: "ref", type: "button", text: String(n), "aria-label": t("sourceN", n, source.title || source.id), onclick: () => {
-      const button = sourcesRow.querySelector("button.fold");
-      if (sourcesBody.hidden) button.click();
-      const target = list.querySelector('[data-n="' + n + '"]');
-      if (target) target.focus();
-    } });
-  };
+  const where = result.where || [];
+  const release = NAME[result.release] || [...new Set(sources.map((s) => NAME[s.release]).filter(Boolean))].join(", ");
+
+  const head = el("header", { class: "task-head" }, title(result.title || ""), release ? el("span", { class: "rel", text: release }) : null);
+  if (where.length) head.append(el("div", { class: "where" },
+    el("span", { class: "path" }, where.map((c, i) => [i ? el("span", { class: "s", "aria-hidden": "true", text: "›" }) : null, el("span", { class: "c", text: c })])),
+    copyButton(where.join(" > "), t("copyPath"))));
+  if (result.role) head.append(el("p", { class: "who", text: t("role", result.role) }));
   const parts = [head];
-  if (facts.length) {
-    const groups = KIND_ORDER.map((kind) => [kind, facts.filter((f) => f.kind === kind)]).filter(([, of]) => of.length);
-    // A dl may hold its pairs in divs: one per kind, so the line under a group runs unbroken.
-    parts.push(el("dl", { class: "facts" }, groups.map(([kind, of]) => el("div", { class: "fact-group" },
-      el("dt", { text: (t("kinds") || {})[kind] || kind }),
-      el("dd", {}, el("ul", {}, of.map((f) => factRow(f, refTo))))))));
-  }
-  const rows = [];
+
   if (steps.length) {
-    const ol = el("ol", { class: "steps" }, steps.map((s) => el("li", {},
-      el("div", { class: "step" }, el("span", { class: "step-text", text: s.text }), refTo(s.source)),
-      s.path ? el("span", { class: "path", text: crumbsOf(s.path).join(" › ") }) : null)));
-    rows.push(branch("h2", [rowText(t("setup")), " ", el("span", { class: "fold-count", text: t("nSteps", steps.length) })], el("div", { class: "fold-body" }, ol), false));
+    // The steps as tabs; the steps before the one on screen count as done.
+    const tabs = el("div", { class: "stages", role: "tablist", "aria-label": t("steps"), style: "--n:" + steps.length });
+    const panel = el("div", { class: "stage-body", role: "tabpanel", tabindex: "0" });
+    let at = 0;
+    const from = (n) => {
+      const s = byN.get(n);
+      if (!s) return null;
+      return el("p", { class: "from" }, icon("page"), el("span", {}, t("fromPage") + " ", el("b", { text: s.title }), s.section ? ", " + s.section : ""),
+        WEB.test(String(s.url || "")) ? el("button", { class: "switch", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null);
+    };
+    const go = (i, focus) => { at = i; draw(); if (focus) tabs.children[i].focus(); };
+    function draw() {
+      tabs.replaceChildren(...steps.map((step, i) => {
+        const tab = el("button", { class: "stage" + (i < at ? " done" : ""), role: "tab", type: "button", id: "tab-" + i, "aria-selected": String(i === at),
+          "aria-controls": "step-panel", tabindex: i === at ? "0" : "-1" },
+          el("span", { class: "dot" }, i < at ? icon("check") : String(i + 1)), el("span", { class: "stage-name", text: step.name }));
+        tab.addEventListener("click", () => go(i));
+        tab.addEventListener("keydown", (e) => {
+          const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: steps.length - 1 }[e.key];
+          if (to == null) return;
+          e.preventDefault(); go((to + steps.length) % steps.length, true);
+        });
+        return tab;
+      }));
+      const step = steps[at];
+      panel.id = "step-panel"; panel.setAttribute("aria-labelledby", "tab-" + at);
+      const body = [el("p", { class: "say", text: step.text })];
+      if ((step.fields || []).length) body.push(el("div", { class: "form" }, step.fields.map((f, j) => {
+        const id = "field-" + at + "-" + j;
+        return [el("label", { for: id }, f.required ? [el("span", { class: "req", "aria-hidden": "true", text: "*" }), el("span", { class: "sr", text: t("required") + " " })] : null, f.label),
+          el("output", { class: "fld" + (f.choice && f.value ? " pick" : ""), id }, f.value || "", f.choice ? el("span", { class: "caret" }, icon("caret")) : null),
+          f.hint ? el("p", { class: "hint", text: f.hint }) : null];
+      })));
+      body.push(from(step.source));
+      if (at < steps.length - 1) body.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: t("next", steps[at + 1].name), onclick: () => go(at + 1, true) })));
+      panel.replaceChildren(...body);
+    }
+    draw();
+    parts.push(tabs, panel);
   }
-  if (sources.length) rows.push(sourcesRow);
-  parts.push(el("ul", { class: "tree card-tree" }, rows));
+
+  const rows = [];
+  if (tech.length) rows.push(branch("h2", [rowText(t("tech")), " ", el("span", { class: "fold-count", text: String(tech.length) })],
+    el("div", { class: "fold-body" }, el("ul", { class: "task-rows" }, tech.map((r) => el("li", {},
+      el("span", { class: "row-text" }, el("span", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note || null),
+      copyButton(r.value ? r.name + "=" + r.value : r.name, t("copy", r.name)))))), false));
+  if (sources.length) rows.push(branch("h2", [rowText(t("sources")), " ", el("span", { class: "fold-count", text: t("pages", sources.length, release) })],
+    el("div", { class: "fold-body" }, el("ul", { class: "task-rows" }, sources.map((s) => el("li", {},
+      el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section || null),
+      WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: t("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)))), false));
+  if (rows.length) parts.push(el("ul", { class: "tree task-tree" }, rows));
   app.replaceChildren(...parts);
-  say(sentence(result.title) || t("sources"));
+  say(result.title || t("sources"));
 }
 
 // ---- svg: the arrow of a row that opens -----------------------------------------------------
@@ -945,7 +994,7 @@ function show(result) {
   if (!result || result.ok === false) return message(t("failed"), (result && result.message) || "");
   if (Array.isArray(result.headings) && "focus" in result) return showDocument(result);
   if ("changed_pages" in result || "release_notes" in result) return showCompare(result);
-  if (Array.isArray(result.facts) && Array.isArray(result.sources)) return showSummary(result);
+  if (Array.isArray(result.steps) && Array.isArray(result.sources)) return showSummary(result);
   message(t("failed"));
 }
 

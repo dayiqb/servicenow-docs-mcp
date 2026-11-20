@@ -8,7 +8,8 @@
 //   { op: "inline", text }            -> one run of inline text, the same way
 //   { op: "plain", text }             -> docs text as plain words
 //   { op: "show", result, args, open } -> the whole panel after a tool result, as a string;
-//                                        `open` lists the fold buttons to click first, by position
+//                                        `open` lists the fold buttons to click first, by position;
+//                                        `press` lists [selector, position] pairs to click after
 //   { op: "words" }                   -> the keys of the strings, per language
 import { readFileSync } from "node:fs";
 
@@ -122,7 +123,7 @@ if (!tail.test(script)) throw new Error("the panel's script no longer ends with 
 (0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS }; })();"));
 const { markdown, inline, plainText, documentBody, show, state, WORDS } = globalThis.panel;
 
-const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "tabindex", "id"];
+const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-hidden", "for", "type", "tabindex", "id"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function html(node) {
   if (node.nodeType === 3) return escape(node.data);
@@ -146,6 +147,7 @@ const run = {
   show: (c) => {
     state.args = c.args || {}; show(c.result);
     for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
+    for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
     return html(byId.app);
   },
   words: () => Object.fromEntries(Object.entries(WORDS).map(([language, words]) => [language, Object.keys(words)])),

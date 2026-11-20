@@ -106,9 +106,10 @@ from snow_docs_mcp.results import (
     SearchResult,
     SectionDiff,
     StatusResult,
-    SummaryFact,
-    SummaryFactIn,
+    SummaryField,
     SummaryResult,
+    SummaryRow,
+    SummaryRowIn,
     SummarySource,
     SummaryStep,
     SummaryStepIn,
@@ -156,9 +157,11 @@ When answering a ServiceNow question with them:
    (in Claude Code, the show_figure tool of the docs figures pane): at most one per answer,
    everything in it from the docs you read, with those pages as its sources. Keep the answer
    itself short; the figure adds to it and does not repeat it.
-12. End an answer that names tables, roles, properties, plugins, fields or modules, or gives
-   setup steps, with snow_docs_summary: once, after the answer, with those names and steps as
-   the docs write them and the id of each one's passage. Not after a search or a read."""
+12. End an answer that tells how to set something up or do something in the instance with
+   snow_docs_summary: once, after the answer, with the steps, the form fields they fill and
+   the tables and properties involved, as the docs write them, and the id of each one's
+   passage. Then keep the answer short and do not repeat the steps: the card holds them.
+   Not after a search or a read."""
 
 # The upgrade review recipe: the `upgrade_review` prompt, manifest.json and the
 # servicenow-upgrade-review skill carry this text word for word (tests keep them in step).
@@ -1612,51 +1615,65 @@ def snow_docs_open(id: str) -> OpenResult:
         return OpenResult(ok=False, message=f"Open failed: {e}")
 
 
-SUMMARY_KINDS = ("table", "role", "property", "plugin", "field", "module")
-SUMMARY_MAX = 12
+SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_MAX_ROWS, SUMMARY_NAME_MAX = 6, 8, 8, 20
+_NORWEGIAN = re.compile(r"^(nb|nn|no)\b|norsk|norwegian|bokm", re.IGNORECASE)
 
 
 @mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
 def snow_docs_summary(
-    title: str, facts: list[SummaryFactIn] | None = None, steps: list[SummaryStepIn] | None = None
+    title: str,
+    language: str = "en",
+    where: str = "",
+    role: str = "",
+    steps: list[SummaryStepIn] | None = None,
+    tech: list[SummaryRowIn] | None = None,
 ) -> SummaryResult:
-    """Show the user one card that sums up an answer from the docs: call it once, at the end of an answer that names tables, roles, properties, plugins, fields or modules, or gives setup steps.
+    """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
-    Not for searches, reads or browsing along the way, and not when the answer names nothing
-    to look up or do. The card holds what prose hands over badly: the exact names someone
-    types into an instance, the steps to follow, and the page each came from. Take every fact
-    and step from passages the docs tools returned in this conversation, and give each the id
-    of its passage as `source`; the server checks the ids and adds each page's title and link.
-    Write the title, notes and steps in the user's language; names and menu paths exactly as the
-    docs write them. At most 12 facts and 12 steps.
+    Not for searches, reads or browsing along the way, and not for an answer with nothing to
+    do. The card shows the task, the menu path and the role, then the steps as tabs; a step
+    that fills a form shows those fields as the form shows them, with what to pick and what it
+    means. Under it: the tables and properties involved, and the pages it rests on. Take every
+    step, field and row from passages the docs tools returned in this conversation and give
+    each step and row the id of its passage as `source`; the server checks the ids and adds
+    each page's title and link. Write the title, step names, step texts and hints
+    in the user's language, and give that language; labels, values, menu paths and names
+    exactly as the docs write them. Do not repeat the steps in the answer: the card holds them. At most
+    6 steps, 8 fields a step and 8 rows.
 
     Args:
-        title: What the answer is about, in a few words ("SLA calculation").
-        facts: Names as the docs write them, each with its kind: table, role, property,
-            plugin, field or module; a property can carry its value, any fact a short note.
-        steps: Setup steps in order, each with the menu path the docs give, if any.
+        title: The task, in a few words ("Create an SLA definition").
+        language: The language of the answer: "en", "nb" or its name.
+        where: The menu path as the docs give it: "All > Service Level Management > SLA".
+        role: The role the docs say the task needs, if any.
+        steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
+            the form fields it fills (label, value, choice, required, hint).
+        tech: Tables and properties underneath: name, value for a property, a short note.
     """
     try:
-        facts, steps = list(facts or []), list(steps or [])
-        if not facts and not steps:
-            return SummaryResult(ok=False, message="Nothing to summarize: give facts or steps.")
-        if len(facts) > SUMMARY_MAX or len(steps) > SUMMARY_MAX:
+        steps, tech = list(steps or []), list(tech or [])
+        if not steps and not tech:
+            return SummaryResult(ok=False, message="Nothing to summarize: give steps or rows.")
+        if len(steps) > SUMMARY_MAX_STEPS or len(tech) > SUMMARY_MAX_ROWS:
             return SummaryResult(
                 ok=False,
-                message=f"A card holds at most {SUMMARY_MAX} facts and {SUMMARY_MAX} steps.",
+                message=f"A card holds at most {SUMMARY_MAX_STEPS} steps and {SUMMARY_MAX_ROWS} rows.",
             )
-        for fact in facts:
-            if fact.kind not in SUMMARY_KINDS:
+        for step in steps:
+            if not step.name.strip() or len(step.name.strip()) > SUMMARY_NAME_MAX:
                 return SummaryResult(
                     ok=False,
-                    message=f"'{fact.kind}' is not a kind the card shows: use one of "
-                    + ", ".join(SUMMARY_KINDS)
-                    + ".",
+                    message=f"'{step.name}': a step's name is a word or two for its tab "
+                    f"(at most {SUMMARY_NAME_MAX} characters); the sentence goes in text.",
                 )
-        cited = [item.source.strip() for item in (*facts, *steps)]
+            if len(step.fields) > SUMMARY_MAX_FIELDS:
+                return SummaryResult(
+                    ok=False, message=f"A step shows at most {SUMMARY_MAX_FIELDS} fields."
+                )
+        cited = [item.source.strip() for item in (*steps, *tech)]
         if any(not c for c in cited):
             return SummaryResult(
-                ok=False, message="Every fact and step needs a source: the id of its passage."
+                ok=False, message="Every step and row needs a source: the id of its passage."
             )
         numbers: dict[str, int] = {}
         sources: list[SummarySource] = []
@@ -1673,22 +1690,36 @@ def snow_docs_summary(
             ok=True,
             message="",
             title=title.strip(),
+            language="nb" if _NORWEGIAN.search(language.strip()) else "en",
             release=releases.pop() if len(releases) == 1 else "",
-            facts=[
-                SummaryFact(
-                    kind=f.kind,
-                    name=f.name.strip(),
-                    value=f.value.strip(),
-                    note=f.note.strip(),
-                    source=numbers[f.source.strip()],
-                )
-                for f in facts
-            ],
+            where=[c.strip() for c in where.split(">") if c.strip()],
+            role=role.strip(),
             steps=[
                 SummaryStep(
-                    text=s.text.strip(), path=s.path.strip(), source=numbers[s.source.strip()]
+                    name=s.name.strip(),
+                    text=s.text.strip(),
+                    source=numbers[s.source.strip()],
+                    fields=[
+                        SummaryField(
+                            label=f.label.strip(),
+                            value=f.value.strip(),
+                            choice=f.choice,
+                            required=f.required,
+                            hint=f.hint.strip(),
+                        )
+                        for f in s.fields
+                    ],
                 )
                 for s in steps
+            ],
+            tech=[
+                SummaryRow(
+                    name=t.name.strip(),
+                    value=t.value.strip(),
+                    note=t.note.strip(),
+                    source=numbers[t.source.strip()],
+                )
+                for t in tech
             ],
             sources=sources,
         )
@@ -1730,11 +1761,18 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
 def _summary_text(card: SummaryResult) -> str:
     """The card in a few lines, for a client that shows no panel."""
     lines = [f"Showing the card '{card.title}' to the user."]
-    for f in card.facts:
-        value = f" = {f.value}" if f.value else ""
-        lines.append(f"- {f.kind} {f.name}{value} [{f.source}]")
+    if card.where:
+        lines.append("Where: " + " > ".join(card.where))
+    if card.role:
+        lines.append(f"Role: {card.role}")
     for i, s in enumerate(card.steps, 1):
-        lines.append(f"{i}. {s.text}" + (f" ({s.path})" if s.path else "") + f" [{s.source}]")
+        lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
+        for f in s.fields:
+            value = f" = {f.value}" if f.value else ""
+            lines.append(f"   - {f.label}{value}" + (f" ({f.hint})" if f.hint else ""))
+    for t in card.tech:
+        value = f" = {t.value}" if t.value else ""
+        lines.append(f"- {t.name}{value}" + (f": {t.note}" if t.note else "") + f" [{t.source}]")
     lines += [
         f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
         for s in card.sources

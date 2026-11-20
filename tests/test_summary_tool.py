@@ -1,7 +1,9 @@
-"""snow_docs_summary: one card per answer, with what someone types into an instance (tables,
-roles, properties, plugins, fields), the setup steps, and where each came from."""
+"""snow_docs_summary: one card at the end of an answer. The task, where and who, the steps as
+stages with the form fields they fill, what lies underneath, and the pages it rests on."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import anyio
 import pytest
@@ -26,82 +28,124 @@ def docs(monkeypatch, tmp_path, fake_models):
     )
 
 
-def call(**args):
-    async def go():
-        async with Client(mcp) as client:
-            return await client.call_tool("snow_docs_summary", args)
+async def _call(args: dict):
+    async with Client(mcp) as client:
+        return await client.call_tool("snow_docs_summary", args)
 
-    result = anyio.run(go)
+
+def call(**args):
+    result = anyio.run(_call, args)
     assert not result.is_error, result
     return result.structured_content
 
 
-FACTS = [
-    {"kind": "table", "name": "incident", "note": "one row per incident", "source": STATES},
-    {"kind": "property", "name": "glide.incident.x", "value": "true", "source": INCIDENT},
-    {"kind": "role", "name": "itil", "source": STATES},
+STEPS = [
+    {"name": "Open", "text": "Open the incident list and select New.", "source": STATES},
+    {
+        "name": "Fill in",
+        "text": "Fill in the form.",
+        "source": INCIDENT,
+        "fields": [
+            {
+                "label": "Priority",
+                "value": "1 - Critical",
+                "choice": True,
+                "required": True,
+                "hint": "Set from impact and urgency.",
+            },
+            {"label": "Short description", "required": True},
+        ],
+    },
 ]
-STEPS = [{"text": "Open the incident list.", "path": "All > Incident > Open", "source": STATES}]
+TECH = [
+    {"name": "incident", "note": "one row per incident", "source": STATES},
+    {"name": "glide.incident.x", "value": "true", "source": INCIDENT},
+]
+CARD = {
+    "title": "Create an incident",
+    "language": "en",
+    "where": "All > Incident > Create New",
+    "role": "itil",
+    "steps": STEPS,
+    "tech": TECH,
+}
 
 
-def test_the_card_numbers_its_sources_in_the_order_they_are_first_cited(docs):
-    r = call(title="Incident states", facts=FACTS, steps=STEPS)
-    assert r["ok"] and r["title"] == "Incident states" and r["release"] == "australia"
+def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
+    r = call(**CARD)
+    assert r["ok"] and r["title"] == "Create an incident" and r["release"] == "australia"
+    assert r["where"] == ["All", "Incident", "Create New"] and r["role"] == "itil"
+    assert [s["name"] for s in r["steps"]] == ["Open", "Fill in"]
+    fields = r["steps"][1]["fields"]
+    assert fields[0] == {
+        "label": "Priority",
+        "value": "1 - Critical",
+        "choice": True,
+        "required": True,
+        "hint": "Set from impact and urgency.",
+    }
+    assert fields[1] == {
+        "label": "Short description",
+        "value": "",
+        "choice": False,
+        "required": True,
+        "hint": "",
+    }
+    assert r["steps"][0]["fields"] == []
+
+
+def test_sources_are_numbered_in_the_order_they_are_first_cited(docs):
+    r = call(**CARD)
     assert [s["id"] for s in r["sources"]] == [STATES, INCIDENT]
     assert [s["n"] for s in r["sources"]] == [1, 2]
-    first = r["sources"][0]
-    assert first["title"] == "Incident management" and first["section"] == "States"
-    assert first["url"].startswith("https://")
-    assert [f["source"] for f in r["facts"]] == [1, 2, 1]
-    assert r["facts"][1] == {
-        "kind": "property",
-        "name": "glide.incident.x",
-        "value": "true",
-        "note": "",
-        "source": 2,
-    }
-    assert r["steps"] == [
-        {"text": "Open the incident list.", "path": "All > Incident > Open", "source": 1}
-    ]
+    assert r["sources"][0]["title"] == "Incident management"
+    assert r["sources"][0]["section"] == "States"
+    assert r["sources"][0]["url"].startswith("https://")
+    assert [s["source"] for s in r["steps"]] == [1, 2]
+    assert [t["source"] for t in r["tech"]] == [1, 2]
+    assert r["tech"][1] == {"name": "glide.incident.x", "value": "true", "note": "", "source": 2}
+
+
+def test_the_cards_own_words_follow_the_answers_language(docs):
+    assert call(**{**CARD, "language": "nb"})["language"] == "nb"
+    assert call(**{**CARD, "language": "Norsk bokmål"})["language"] == "nb"
+    assert call(**{**CARD, "language": "no"})["language"] == "nb"
+    assert call(**{**CARD, "language": "de"})["language"] == "en"  # words the panel has
 
 
 def test_a_source_the_docs_never_gave_is_refused_by_name(docs):
     made_up = "australia:markdown/itsm/made-up.md::Mandatory fields"
-    r = call(title="x", facts=[{"kind": "table", "name": "incident", "source": made_up}])
+    r = call(**{**CARD, "steps": [{**STEPS[0], "source": made_up}]})
     assert not r["ok"] and made_up in r["message"]
 
 
-def test_every_fact_and_step_names_its_source(docs):
-    r = call(title="x", facts=[{"kind": "table", "name": "incident", "source": ""}])
+def test_every_step_and_row_names_its_source(docs):
+    r = call(**{**CARD, "steps": [{**STEPS[0], "source": ""}]})
     assert not r["ok"] and "source" in r["message"]
-    r = call(title="x", steps=[{"text": "Do it.", "source": ""}])
+    r = call(**{**CARD, "tech": [{"name": "incident", "source": ""}]})
     assert not r["ok"] and "source" in r["message"]
 
 
-def test_a_fact_is_one_of_the_kinds_the_card_groups_by(docs):
-    r = call(title="x", facts=[{"kind": "colour", "name": "blue", "source": STATES}])
-    assert not r["ok"]
-    for kind in ("table", "role", "property", "plugin", "field", "module"):
-        assert kind in r["message"]
+def test_a_step_has_a_short_name_for_its_tab(docs):
+    long = {**STEPS[0], "name": "Open the incident list in the navigator"}
+    r = call(**{**CARD, "steps": [long]})
+    assert not r["ok"] and "name" in r["message"]
 
 
 def test_a_card_is_a_summary_not_a_dump(docs):
-    many = [{"kind": "table", "name": f"t{i}", "source": STATES} for i in range(13)]
-    assert not call(title="x", facts=many)["ok"]
-    assert not call(title="x", steps=[{"text": "s", "source": STATES}] * 13)["ok"]
+    assert not call(**{**CARD, "steps": [STEPS[0]] * 7})["ok"]
+    many = [{"label": f"F{i}"} for i in range(9)]
+    assert not call(**{**CARD, "steps": [{**STEPS[1], "fields": many}]})["ok"]
+    assert not call(**{**CARD, "tech": [TECH[0]] * 9})["ok"]
     empty = call(title="x")
     assert not empty["ok"] and "nothing" in empty["message"].lower()
 
 
 def test_without_a_panel_the_text_result_says_the_same_briefly(docs):
-    async def go():
-        async with Client(mcp) as client:
-            return await client.call_tool(
-                "snow_docs_summary", {"title": "Incident states", "facts": FACTS, "steps": STEPS}
-            )
-
-    text = anyio.run(go).content[0].text
-    assert "incident" in text and "itil" in text and "glide.incident.x" in text
+    text = anyio.run(_call, CARD).content[0].text
+    for said in ("All > Incident > Create New", "itil", "Open the incident list", "Priority",
+                 "1 - Critical", "glide.incident.x"):  # fmt: skip
+        assert said in text, said
 
 
 def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer(docs):
@@ -114,8 +158,8 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     first = tool.description.split("\n\n")[0]
     assert "once" in first and "end of an answer" in first
     assert "not for" in tool.description.lower() and "search" in tool.description.lower()
-    # the title and notes speak the user's language; names stay as the docs write them
     assert "in the user's language" in tool.description
+    assert "as the form shows them" in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True
 
 
@@ -124,13 +168,12 @@ def test_the_answer_rules_end_an_answer_with_the_card():
 
     rule = ANSWER_RULES.split("12. ", 1)[1]
     assert rule.startswith("End an answer") and "snow_docs_summary" in rule and "once" in rule
+    assert "do not repeat" in rule
 
 
 def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
-    from pathlib import Path
-
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     panel = readme.split("## The panel in Claude Desktop", 1)[1].split("\n## ", 1)[0]
-    assert "one card" in panel and "copies" in panel
+    assert "one card" in panel and "the form" in panel
     figures = readme.split("**A figures pane.**", 1)[1].split("\n- ", 1)[0]
     assert "browser pane" in figures

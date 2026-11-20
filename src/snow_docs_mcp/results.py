@@ -222,33 +222,49 @@ class OpenResult(BaseModel):
     headings: list[str] = []
 
 
-class SummaryFactIn(BaseModel):
-    kind: str = Field(description="table, role, property, plugin, field or module")
-    name: str = Field(description="Exactly as the docs write it: task_sla, sla_admin, com.snc.…")
-    value: str = Field("", description="For a property, the value the docs give; else empty.")
-    note: str = Field("", description="What it is for, in a few words.")
-    source: str = Field(
-        description="The id of the passage that says it, as the docs tools gave it."
-    )
+class SummaryFieldIn(BaseModel):
+    label: str = Field(description="The field's label as the form shows it: Duration type.")
+    value: str = Field("", description="What to pick or type, as the form shows it; else empty.")
+    choice: bool = Field(False, description="True when the field is a list to pick from.")
+    required: bool = Field(False, description="True when the form marks it mandatory.")
+    hint: str = Field("", description="What the value means, in a short sentence.")
 
 
 class SummaryStepIn(BaseModel):
-    text: str = Field(description="The step, in a short sentence.")
-    path: str = Field("", description="The menu path as the docs give it: All > … > …")
+    name: str = Field(description="The step's name for its tab, a word or two: Open, Fill in.")
+    text: str = Field(description="What to do, in one sentence.")
+    source: str = Field(
+        description="The id of the passage that says it, as the docs tools gave it."
+    )
+    fields: list[SummaryFieldIn] = Field([], description="The form fields this step fills.")
+
+
+class SummaryRowIn(BaseModel):
+    name: str = Field(description="A table or property name exactly as the docs write it.")
+    value: str = Field("", description="For a property, the value the docs give; else empty.")
+    note: str = Field("", description="What it is for, in a few words.")
     source: str = Field(description="The id of the passage that says it.")
 
 
-class SummaryFact(BaseModel):
-    kind: str
-    name: str
+class SummaryField(BaseModel):
+    label: str
     value: str = ""
-    note: str = ""
-    source: int = Field(description="The number of its row in sources.")
+    choice: bool = False
+    required: bool = False
+    hint: str = ""
 
 
 class SummaryStep(BaseModel):
+    name: str
     text: str
-    path: str = ""
+    source: int = Field(description="The number of its row in sources.")
+    fields: list[SummaryField] = []
+
+
+class SummaryRow(BaseModel):
+    name: str
+    value: str = ""
+    note: str = ""
     source: int
 
 
@@ -265,9 +281,12 @@ class SummaryResult(BaseModel):
     ok: bool
     message: str
     title: str = ""
+    language: str = Field("en", description="The language of the card's own words: en or nb.")
     release: str = Field("", description="The release of every source; empty when they differ.")
-    facts: list[SummaryFact] = []
+    where: list[str] = Field([], description="The menu path, one entry per level.")
+    role: str = ""
     steps: list[SummaryStep] = []
+    tech: list[SummaryRow] = []
     sources: list[SummarySource] = []
 
 

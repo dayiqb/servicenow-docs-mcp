@@ -659,24 +659,28 @@ def test_the_other_release_is_one_button_on_the_line_that_names_the_release():
     assert [_text(b) for b in root.iter("button")] == ["Switch to Brazil"]
 
 
-# ---- the answer card: one per answer, what someone types into an instance and where it is from
+# ---- the answer card: the task, its steps as tabs, the form a step fills, and its pages -------
 
 
 _CARD = {
-    "ok": True, "message": "", "title": "SLA calculation", "release": "australia",
-    "facts": [
-        {"kind": "table", "name": "task_sla", "value": "", "note": "one row per SLA timer", "source": 1},
-        {"kind": "table", "name": "contract_sla", "value": "", "note": "", "source": 2},
-        {"kind": "role", "name": "sla_admin", "value": "", "note": "manages SLA definitions", "source": 2},
-        {"kind": "property", "name": "com.snc.sla.always_populate_business_fields", "value": "true", "note": "", "source": 1},
-    ],
+    "ok": True, "message": "", "title": "Opprett en SLA-definisjon", "language": "nb", "release": "australia",
+    "where": ["All", "Service Level Management", "SLA", "SLA Definitions"], "role": "admin",
     "steps": [
-        {"text": "Open the SLA definitions.", "path": "All > Service Level Management > SLA Definitions", "source": 2},
-        {"text": "Set the schedule.", "path": "", "source": 1},
+        {"name": "Åpne", "text": "Åpne SLA Definitions og velg New.", "source": 1, "fields": []},
+        {"name": "Fyll ut", "text": "Fyll ut skjemaet.", "source": 1, "fields": [
+            {"label": "Name", "value": "", "choice": False, "required": True, "hint": ""},
+            {"label": "Duration type", "value": "User specified duration", "choice": True, "required": False,
+             "hint": "En fast tid. Relative duration regnes med et skript."},
+        ]},
+        {"name": "Betingelser", "text": "Sett når SLA-en starter, pauser og stopper.", "source": 2, "fields": []},
+    ],
+    "tech": [
+        {"name": "task_sla", "value": "", "note": "én post per SLA-tidtaker", "source": 1},
+        {"name": "com.snc.sla.workflow.run_for_breached", "value": "true", "note": "", "source": 2},
     ],
     "sources": [
-        {"n": 1, "id": "australia:markdown/slm/r_Elapsed.md::Elapsed", "title": "Elapsed time counting", "section": "Actual and business elapsed times", "url": "https://www.servicenow.com/docs/x", "release": "australia"},
-        {"n": 2, "id": "australia:markdown/slm/t_Create.md::Create", "title": "Create an SLA definition", "section": "", "url": "https://www.servicenow.com/docs/y", "release": "australia"},
+        {"n": 1, "id": "australia:markdown/slm/t_Create.md::Create", "title": "Create an SLA definition", "section": "Procedure", "url": "https://www.servicenow.com/docs/y", "release": "australia"},
+        {"n": 2, "id": "australia:markdown/slm/r_Cond.md::Conditions", "title": "SLA conditions", "section": "", "url": "https://www.servicenow.com/docs/z", "release": "australia"},
     ],
 }  # fmt: skip
 
@@ -685,60 +689,75 @@ def _by_class(root: ET.Element, name: str) -> list[ET.Element]:
     return [n for n in root.iter() if name in (n.get("class") or "").split()]
 
 
-@needs_node
-def test_the_card_shows_the_facts_by_kind_each_kind_named_once():
-    root = _show(_CARD, {"title": "SLA calculation"})
-    assert _text(root.find(".//h1")) == "SLA calculation"
-    assert "Australia" in _text(_by_class(root, "count")[0])
-    groups = [_text(dt) for dt in root.iter("dt")]
-    assert groups == ["Tables", "Roles", "Properties"]
-    names = [_text(n) for n in _by_class(root, "fact-name")]
-    assert names == ["task_sla", "contract_sla", "sla_admin", "com.snc.sla.always_populate_business_fields"]
-    assert [_text(v) for v in _by_class(root, "fact-value-text")] == ["true"]
-    assert [_text(n) for n in _by_class(root, "fact-note")] == ["one row per SLA timer", "manages SLA definitions"]
+def _card(press: list | None = None, open: list[int] | None = None, **changes) -> ET.Element:
+    (markup,) = _render({"op": "show", "result": {**_CARD, **changes}, "args": {}, "open": open or [], "press": press or []})
+    return _dom(markup)
 
 
 @needs_node
-def test_each_fact_points_at_its_numbered_source():
-    root = _show(_CARD)
-    refs = _by_class(root, "ref")
-    assert [_text(r) for r in refs[:4]] == ["1", "2", "2", "1"]
-    assert refs[0].get("aria-label") == "Source 1: Elapsed time counting"
+def test_the_card_heads_with_the_task_where_and_who():
+    root = _card()
+    assert _text(root.find(".//h1")) == "Opprett en SLA-definisjon"
+    assert _text(_by_class(root, "rel")[0]) == "Australia"
+    assert [_text(c) for c in _by_class(root, "c")] == ["All", "Service Level Management", "SLA", "SLA Definitions"]
+    assert _text(_by_class(root, "who")[0]) == "Rolle: admin"
+    copy = [b for b in root.iter("button") if b.get("aria-label") == "Kopier menystien"]
+    assert len(copy) == 1
 
 
 @needs_node
-def test_a_name_is_a_button_that_copies_it():
-    root = _show(_CARD)
-    (first, *_) = _by_class(root, "fact-name")
-    assert first.tag == "button"
-    assert first.get("aria-label") == "Copy task_sla"
+def test_the_steps_are_tabs_and_the_first_is_shown():
+    root = _card()
+    tabs = _by_class(root, "stage")
+    assert [t.get("role") for t in tabs] == ["tab"] * 3
+    assert [_text(_by_class(t, "dot")[0]) for t in tabs] == ["1", "2", "3"]
+    assert [_text(_by_class(t, "stage-name")[0]) for t in tabs] == ["Åpne", "Fyll ut", "Betingelser"]
+    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
+    (panel,) = [n for n in root.iter() if n.get("role") == "tabpanel"]
+    assert "Åpne SLA Definitions og velg New." in _text(panel)
+    assert "Fra Create an SLA definition, Procedure" in _text(panel)
 
 
 @needs_node
-def test_setup_and_sources_start_closed_and_say_how_many():
-    root = _show(_CARD)
+def test_a_step_that_fills_a_form_shows_the_form():
+    root = _card(press=[["button.stage", 1]])
+    labels = list(root.iter("label"))
+    assert [lb[-1].tail if len(lb) else lb.text for lb in labels] == ["Name", "Duration type"]
+    assert _text(_by_class(labels[0], "sr")[0]) == "påkrevd"  # said, not only starred
+    fields = _by_class(root, "fld")
+    assert _text(fields[1]) == "User specified duration" and "pick" in fields[1].get("class")
+    assert _text(fields[0]) == "" and "pick" not in fields[0].get("class")
+    # a list with nothing to pick is not marked: the mark means "pick this"
+    empty = _card(press=[["button.stage", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [{**_CARD["steps"][1]["fields"][1], "value": ""}]}])
+    assert "pick" not in _by_class(empty, "fld")[0].get("class") and _by_class(empty, "caret")
+    assert _by_class(root, "req") and _text(_by_class(root, "hint")[0]).startswith("En fast tid")
+    done = _by_class(root, "stage")[0]
+    assert "done" in done.get("class").split()  # the step before is done
+
+
+@needs_node
+def test_the_next_step_is_one_press_away():
+    root = _card()
+    (nxt,) = _by_class(root, "next")
+    assert _text(nxt) == "Neste: Fyll ut"
+    last = _card(press=[["button.stage", 2]])
+    assert not _by_class(last, "next")
+
+
+@needs_node
+def test_tables_and_sources_start_closed_and_say_how_many():
+    root = _card()
     folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
-    assert folds == ["Setup 2 steps", "Sources 2"]
-    assert all(b.get("aria-expanded") == "false" for b in root.iter("button") if b.get("class") == "fold")
+    assert folds == ["Tabeller og egenskaper 2", "Kilder 2 sider, Australia"]
+    opened = _card(open=[0, 1])
+    names = [_text(n) for n in _by_class(opened, "nm")]
+    assert names == ["task_sla", "com.snc.sla.workflow.run_for_breached = true"]
+    assert [_text(t) for t in _by_class(opened, "src-title")] == ["Create an SLA definition", "SLA conditions"]
 
 
 @needs_node
-def test_setup_opens_to_the_steps_in_order_with_their_menu_paths():
-    root = _show(_CARD, open=[0])
-    (steps,) = _by_class(root, "steps")
-    assert steps.tag == "ol"
-    items = steps.findall("li")
-    assert _text(items[0].find(".//*[@class='step-text']")) == "Open the SLA definitions."
-    assert _text(items[0].find(".//*[@class='path']")) == "All › Service Level Management › SLA Definitions"
-    assert items[1].find(".//*[@class='path']") is None
-
-
-@needs_node
-def test_sources_open_to_numbered_pages_with_a_way_to_open_each():
-    root = _show(_CARD, open=[1])
-    (sources,) = _by_class(root, "sources")
-    assert sources.tag == "ol"
-    first = sources.findall("li")[0]
-    assert _text(first.find(".//*[@class='source-title']")) == "Elapsed time counting"
-    assert _text(first.find(".//*[@class='source-section']")) == "Actual and business elapsed times"
-    assert any(_text(b) == "Open page" for b in first.iter("button"))
+def test_the_cards_words_follow_its_language_not_the_hosts():
+    root = _card(language="en")
+    assert _text(_by_class(root, "who")[0]) == "Role: admin"
+    folds = [_text(b) for b in root.iter("button") if b.get("class") == "fold"]
+    assert folds == ["Tables and properties 2", "Sources 2 pages, Australia"]

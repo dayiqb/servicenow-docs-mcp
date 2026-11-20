@@ -17,7 +17,7 @@ It adds eleven read-only tools to Claude:
 | `snow_docs_sdk_status` | Shows whether the ServiceNow SDK is installed, its version and the instances it is set up for |
 | `snow_docs_sdk_explain` | Reads the ServiceNow SDK's own documentation (Fluent) for the installed version |
 | `snow_docs_open` | Shows a page to you as a readable document, in a panel |
-| `snow_docs_summary` | Ends an answer with one card: the tables, roles and properties it names, the setup steps, and their pages |
+| `snow_docs_summary` | Ends an answer about a task with one card: where and who, the steps with the form they fill, and their pages |
 | `snow_docs_status` | Shows download/update progress and which docs snapshot is loaded |
 
 Claude writes the answer from the passages and cites them. The server itself runs no AI model
@@ -193,12 +193,15 @@ the extension. Long text scrolls inside the panel.
 - **A page as a document.** Ask *"show me that page"*: the page is laid out for reading, with
   its sections listed beside it, notes set apart, and tables and code as they should be.
   *Switch to Brazil* shows the same page in the other release.
-- **The answer as one card.** When an answer names tables, roles, properties, plugins, fields
-  or modules, or gives setup steps, Claude ends it with one card: the names grouped by kind,
-  each with what it is for and a small number for the page it comes from. Pressing a name
-  copies it. *Setup* opens to the steps with their menu paths, and *Sources* to the pages, each
-  with *Open page*. The server checks every page the card cites, so it only shows pages the
-  docs tools returned.
+- **The task as one card.** When an answer tells you how to set something up or do something
+  in the instance, Claude ends it with one card instead of repeating the steps in text. It
+  heads with the task, the menu path (with a copy button) and the role. The steps are tabs,
+  with the step on screen below them; a step that fills a form shows the form as the
+  instance does, the value to pick marked and what it means under it, and names the page it
+  comes from. Under it, closed rows for the tables and properties and for the pages, each to
+  open. The card speaks the answer's language; names, labels and menu paths stay as
+  ServiceNow writes them. The server checks every page the card cites, so it only shows
+  pages the docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says
   how many of its sections changed; it opens to those sections, and a section opens to the two
   releases side by side, with the words that differ marked.
