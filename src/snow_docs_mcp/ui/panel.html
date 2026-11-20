@@ -16,7 +16,9 @@
   color-scheme: light dark;
   /* The task card's own: done, a form field to pick, a mandatory mark. */
   --done: light-dark(#17794c, #4ccf8c); --on-done: light-dark(#ffffff, #08170f);
-  --field: light-dark(#2f6bdb, #7aa6ff); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
+  --field: light-dark(#2f6bdb, #7aa6ff);
+  /* One neutral grey for every box, not the host's warm secondary: boxes group, lines do not. */
+  --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --radius-lg: 12px; --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
@@ -160,11 +162,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .toc li { font-size: var(--secondary); line-height: 1.4; } .toc li + li { margin-top: var(--s2); } .toc li.sub { padding-left: var(--s3); }
 .toc a { color: var(--ink-2); text-decoration: none; } .toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
-/* The task card: one per answer. Two lines carry everything: the panel's own edge (the head,
-   the step numbers, the section names and their rows) and the step's text column, 36px in,
-   for what the open step says. The steps are one list down the card, so any number of them
-   keeps each name on one line; only the open step shows its body. A form shows each label
-   above its field, as the instance's own forms read on a narrow screen. */
+/* The task card: one per answer. One line only, under the head; everything else is grouped by
+   space and by boxes on one neutral grey, with the panel's margin on both sides. The steps,
+   the tables and properties and the pages are three tabs, so the card stays low and shows one
+   thing at a time. The steps are a list down the card: any number keeps each name on one line,
+   and the open step's text, form, source and Next sit in one box. A row of names is one box,
+   its copy button inside it. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4);
   margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
@@ -173,16 +176,21 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .path { font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
 .path .c { white-space: nowrap; } .path .s { color: var(--ink-2); padding: 0 var(--s1); }
 .who { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: calc(var(--s1) * -2); border-radius: var(--radius-sm); color: var(--ink-2); }
-.ib:hover { background: var(--bg-quiet); color: var(--ink); }
+.who code { color: var(--ink); font: 500 var(--secondary)/1.4 var(--mono); }
+.ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
+.ib:hover { background: var(--box-hover); color: var(--ink); }
 .ib svg { width: 16px; height: 16px; }
 .ib.ok { color: var(--done); }
 
-.steps { margin-top: var(--s2); }
-.step { position: relative; }
-/* The line from one number to the next, through the open step. */
-.step:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 40px; bottom: -4px; width: 2px; background: var(--line); }
-.step-head { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 48px; padding: var(--s3) 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s4); }
+.tab { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border-radius: var(--radius); color: var(--ink-2);
+  font: 500 var(--secondary)/1.4 var(--sans); }
+.tab:hover { color: var(--ink); background: var(--box); }
+.tab[aria-selected="true"] { color: var(--ink); background: var(--box); font-weight: 600; }
+.tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.tab-panel { padding-top: var(--s3); }
+
+.step-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s2) 0; }
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
   color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dot svg { width: 12px; height: 12px; }
@@ -191,50 +199,41 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
 .step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
-.step-body { padding: 0 0 var(--s6) calc(24px + var(--s3)); }
+.box { border-radius: var(--radius-lg); background: var(--box); }
+.step-body { margin: var(--s1) 0 var(--s3) calc(24px + var(--s3)); padding: var(--s4); }
 .say { max-width: var(--prose); }
-.form { display: grid; gap: var(--s4); max-width: 36rem; margin-top: var(--s4); }
-.form-item label { display: block; margin-bottom: var(--s1); font: 500 var(--secondary)/1.4 var(--sans); }
-.form .req { color: var(--req); margin-right: var(--s1); }
-.fld { display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--secondary); line-height: 1.4; }
-.fld.pick { border-color: var(--field); background: var(--field-wash); }
-.fld .caret { flex: none; display: flex; margin-left: auto; color: var(--ink-2); }
-.fld .caret svg { width: 16px; height: 16px; }
+/* The fields a step fills, as a list: the label as the form shows it, Required in words, and
+   what to do with it. Nothing here looks like an input, since nothing here can be typed in. */
+.fields { display: grid; gap: var(--s2); margin-top: var(--s4); }
+/* Each field its own white box inside the step's grey one: one field, one group. */
+.field { padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--bg); }
+.field dd > :first-child { margin-top: var(--s1); }
+.field dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
+.fl { color: var(--ink); font: 600 var(--secondary)/1.4 var(--sans); }
+.field .req { color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
+.field dd { margin: 0; }
+.todo { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.todo b { color: var(--field); font-weight: 600; }
 .hint, .opts-row { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
 .opts { display: inline; } .opts li { display: inline; } .opts li:not(:last-child)::after { content: ", "; color: var(--ink-2); font-weight: 400; }
 .opts li.on { color: var(--ink); font-weight: 500; }
 .from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
 .from > svg { width: 16px; height: 1.25rem; }
-.from .switch { margin-left: var(--s2); }
 .from b { font-weight: 500; color: var(--ink); }
+.from .switch { margin-left: var(--s2); }
 .next-row { margin-top: var(--s4); }
+.next { background: var(--bg); }
 
-/* Sections under the steps: the name at the panel's edge, the count and the arrow at the end,
-   and the rows on the same edge as the name. */
-.secs { margin: var(--s2) calc(var(--pad) * -1) 0; border-top: 1px solid var(--line); }
-.sec { border-bottom: 1px solid var(--line); }
-.sec:last-child { border-bottom: 0; }
-.sec-head { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 48px; padding: var(--s3) var(--pad); }
-.sec-head:hover { background: var(--bg-quiet); }
-.sec-name { font: 600 var(--body)/1.5 var(--sans); }
-.sec-count { margin-left: auto; color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); font-variant-numeric: tabular-nums; }
-.sec-head .chev { width: 16px; height: 16px; flex: none; color: var(--ink-2); transition: transform 0.16s ease; }
-.sec-head[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* An open section's rows on a surface of their own, under a line: the name above reads as a
-   heading, the rows as what it holds, and both keep the panel's edge. */
-.sec-body.inset { padding: var(--s1) var(--pad) var(--s2); border-top: 1px solid var(--line); background: var(--bg-quiet); }
-/* A name someone types, in a frame of its own; a long one breaks at its dots and underscores
-   and the frame follows it onto the next line. */
-.chip { padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink);
-  font: 500 var(--secondary)/1.6 var(--mono); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.row-note { display: block; margin-top: var(--s1); }
-.task-rows > li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; }
-.task-rows > li + li { border-top: 1px solid var(--line); }
+.row-boxes > li + li { margin-top: var(--s2); }
+.row-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
 .row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+.nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
 .nm .eq { color: var(--done); }
 .src-title { display: block; color: var(--ink); font-weight: 500; }
-.task-rows .act { flex: none; }
+.row-note { display: block; margin-top: var(--s1); }
+.row-box .act { flex: none; background: var(--bg); }
 
+/* States */
 /* States */
 /* States */
 /* States */
@@ -252,7 +251,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
-  .fld, .dot { border-color: CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
+  .dot, .box, .tab[aria-selected="true"] { border: 1px solid CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
 }
 </style>
 </head>
@@ -285,9 +284,8 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     role: "Role", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
-    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "required", options: "Options",
+    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", select: "Select", enter: "Enter", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
-    pages: (n, r) => (n === 1 ? "1 page" : n + " pages") + (r ? ", " + r : ""),
   },
   nb: {
     comparing: "Sammenligner Australia og Brazil…", reading: "Leser…", loadingPage: "Åpner siden…",
@@ -307,9 +305,8 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     role: "Rolle", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
-    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "påkrevd", options: "Valg",
+    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", select: "Velg", enter: "Skriv", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
-    pages: (n, r) => (n === 1 ? "1 side" : n + " sider") + (r ? ", " + r : ""),
   },
 };
 let lang = "en";
@@ -863,7 +860,7 @@ function showCompare(result) {
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", caret: "M5 6.5l3 3 3-3", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -903,9 +900,10 @@ function showSummary(result) {
   if (where.length) head.append(el("div", { class: "where" },
     el("span", { class: "path" }, where.map((c, i) => [i ? el("span", { class: "s", "aria-hidden": "true", text: "›" }) : null, el("span", { class: "c", text: c })])),
     copyButton(where.join(" > "), T("copyPath"), T)));
-  if (result.role) head.append(el("p", { class: "who" }, T("role") + ": ", el("code", { class: "chip", text: result.role })));
+  if (result.role) head.append(el("p", { class: "who" }, T("role") + ": ", el("code", { text: result.role })));
   const parts = [head];
 
+  const views = [];
   if (steps.length) {
     // One list down the card; the open step shows its body, the steps above it count as done.
     const list = el("ol", { class: "steps", "aria-label": T("steps") });
@@ -918,18 +916,16 @@ function showSummary(result) {
     };
     const body = (step, i) => {
       const inside = [el("p", { class: "say", text: step.text })];
-      if ((step.fields || []).length) inside.push(el("div", { class: "form" }, step.fields.map((f, j) => {
-        const id = "field-" + i + "-" + j;
-        return el("div", { class: "form-item" },
-          el("label", { for: id }, f.required ? [el("span", { class: "req", "aria-hidden": "true", text: "*" }), el("span", { class: "sr", text: T("required") + " " })] : null, f.label),
-          el("output", { class: "fld" + (f.choice && f.value ? " pick" : ""), id }, f.value || "", f.choice ? el("span", { class: "caret" }, icon("caret")) : null),
+      if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
+        el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
+        el("dd", {},
+          f.value ? el("p", { class: "todo" }, T(f.choice ? "select" : "enter") + " ", el("b", { text: f.value })) : null,
           (f.options || []).length ? el("p", { class: "opts-row" }, T("options") + ": ",
             el("ul", { class: "opts", "aria-label": T("options") }, f.options.map((o) => el("li", { class: o === f.value ? "on" : null, text: o })))) : null,
-          f.hint ? el("p", { class: "hint", text: f.hint }) : null);
-      })));
+          f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
       inside.push(from(step.source));
       if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
-      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
+      return el("div", { class: "step-body box", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
     function draw() {
@@ -942,27 +938,41 @@ function showSummary(result) {
       }));
     }
     draw();
-    parts.push(list);
+    views.push({ name: T("steps"), count: String(steps.length), body: list });
   }
 
-  // Closed sections under the steps.
-  const section = (name, count, inside) => {
-    const id = "sec-" + ++folds;
-    const box = el("div", { class: "sec-body inset", id, hidden: true }, inside);
-    const button = el("button", { class: "sec-head", type: "button", "aria-expanded": "false", "aria-controls": id },
-      el("span", { class: "sec-name", text: name }), el("span", { class: "sec-count", text: count }), svg("svg", { class: "chev", viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
-        svg("path", { d: "M4 6l4 4 4-4", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" })));
-    button.addEventListener("click", () => { box.hidden = !box.hidden; button.setAttribute("aria-expanded", String(!box.hidden)); });
-    return el("section", { class: "sec" }, el("h2", {}, button), box);
-  };
-  const secs = [];
-  if (tech.length) secs.push(section(T("tech"), String(tech.length), el("ul", { class: "task-rows" }, tech.map((r) => el("li", {},
-    el("span", { class: "row-text" }, el("code", { class: "chip nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note ? el("span", { class: "row-note", text: r.note }) : null),
-    copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T))))));
-  if (sources.length) secs.push(section(T("sources"), T("pages", sources.length, release), el("ul", { class: "task-rows" }, sources.map((s) => el("li", {},
+  // The tables and properties, and the pages: a box for each row, the action inside it.
+  if (tech.length) views.push({ name: T("tech"), count: String(tech.length), body: el("ul", { class: "row-boxes" }, tech.map((r) => el("li", { class: "row-box box" },
+    el("span", { class: "row-text" }, el("code", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note ? el("span", { class: "row-note", text: r.note }) : null),
+    copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T)))) });
+  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box box" },
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
-    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null)))));
-  if (secs.length) parts.push(el("div", { class: "secs" }, secs));
+    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null))) });
+  if (views.length) {
+    const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": result.title || T("steps") });
+    const panel = el("div", { class: "tab-panel", role: "tabpanel", id: "card-panel", tabindex: "0" });
+    let shown = 0;
+    const pick = (i, focus) => {
+      shown = i;
+      [...tabs.children].forEach((tab, j) => { tab.setAttribute("aria-selected", String(j === i)); tab.setAttribute("tabindex", j === i ? "0" : "-1"); });
+      panel.setAttribute("aria-labelledby", "card-tab-" + i);
+      panel.replaceChildren(views[i].body);
+      if (focus) tabs.children[i].focus();
+    };
+    views.forEach((view, i) => {
+      const tab = el("button", { class: "tab", role: "tab", type: "button", id: "card-tab-" + i, "aria-controls": "card-panel" },
+        el("span", { class: "tab-name", text: view.name }), el("span", { class: "tab-count", text: view.count }));
+      tab.addEventListener("click", () => pick(i));
+      tab.addEventListener("keydown", (e) => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: views.length - 1 }[e.key];
+        if (to == null) return;
+        e.preventDefault(); pick((to + views.length) % views.length, true);
+      });
+      tabs.append(tab);
+    });
+    pick(shown);
+    parts.push(tabs, panel);
+  }
   app.replaceChildren(...parts);
   say(result.title || T("sources"));
 }

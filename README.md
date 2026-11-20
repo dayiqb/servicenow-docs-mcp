@@ -195,11 +195,12 @@ the extension. Long text scrolls inside the panel.
   *Switch to Brazil* shows the same page in the other release.
 - **The task as one card.** When an answer tells you how to set something up or do something
   in the instance, Claude ends it with one card instead of repeating the steps in text. It
-  heads with the task, the menu path (with a copy button) and the role. The steps are tabs,
-  with the step on screen below them; a step that fills a form shows the form as the
-  instance does, the value to pick marked and what it means under it, and names the page it
-  comes from. Under it, closed rows for the tables and properties and for the pages, each to
-  open. The card is always in English, in the docs' own words, so every label and term
+  heads with the task, the menu path (with a copy button) and the role. Three tabs follow:
+  the steps, the tables and properties, and the pages. The steps run down the card; the open
+  one shows what to do, the fields of the form it fills (each label as the form shows it,
+  whether it is required, what to select or enter, the options and what they mean) and the
+  page it comes from. Each table, property and page is a row of its own, with its copy or
+  open button. The card is always in English, in the docs' own words, so every label and term
   matches what the instance shows; the answer in the chat is in your language. The server checks every page the card cites, so it only shows
   pages the docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says

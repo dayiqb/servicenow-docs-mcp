@@ -422,7 +422,7 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed"}
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "select", "enter"}
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -756,16 +756,26 @@ def test_fifteen_steps_stay_one_line_each():
 
 
 @needs_node
-def test_a_step_that_fills_a_form_shows_each_label_above_its_field():
+def test_a_step_that_fills_a_form_lists_its_fields_without_pretending_to_be_a_form():
+    """Boxes that look like inputs, a caret and a red star read as a form to fill in here. The
+    fields are a list: the label as the form shows it, Required in words, and what to do."""
     root = _card(press=[["button.step-head", 1]])
-    (form,) = _by_class(root, "form")
-    labels = list(form.iter("label"))
-    assert [lb[-1].tail if len(lb) else lb.text for lb in labels] == ["Name", "Duration type"]
-    assert _text(_by_class(labels[0], "sr")[0]) == "required"
-    fields = _by_class(root, "fld")
-    assert _text(fields[1]) == "User specified duration" and "pick" in fields[1].get("class")
-    assert _text(fields[0]) == "" and "pick" not in fields[0].get("class")
+    (fields,) = _by_class(root, "fields")
+    assert fields.tag == "dl"
+    assert [_text(dt.find(".//*[@class='fl']")) for dt in fields.iter("dt")] == ["Name", "Duration type"]
+    assert [_text(r) for r in _by_class(fields, "req")] == ["Required"]
+    assert [_text(d) for d in _by_class(fields, "todo")] == ["Select User specified duration"]
     assert _text(_by_class(root, "hint")[0]).startswith("A fixed time")
+    assert not list(root.iter("output")) and not _by_class(root, "caret") and not _by_class(root, "fld")
+
+
+@needs_node
+def test_a_typed_value_says_enter_and_a_field_without_one_says_nothing_to_do():
+    typed = {"label": "Duration", "value": "4 Hours", "choice": False, "options": [], "required": False, "hint": ""}
+    empty = {"label": "Schedule", "value": "", "choice": True, "options": [], "required": False, "hint": "Pick the hours."}
+    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [typed, empty]}])
+    assert [_text(d) for d in _by_class(root, "todo")] == ["Enter 4 Hours"]
+    assert _text(_by_class(root, "hint")[0]) == "Pick the hours."
 
 
 @needs_node
@@ -777,16 +787,42 @@ def test_the_next_step_is_one_press_away():
 
 
 @needs_node
-def test_tables_and_sources_start_closed_with_the_arrow_at_the_end():
+def test_the_steps_the_tables_and_the_sources_are_three_tabs():
+    """One thing at a time, the card stays low: the steps first, the tables and the pages a tab
+    away, each saying how many it holds."""
     root = _card()
-    secs = _by_class(root, "sec-head")
-    assert [_text(_by_class(b, "sec-name")[0]) for b in secs] == ["Tables and properties", "Sources"]
-    assert [_text(_by_class(b, "sec-count")[0]) for b in secs] == ["2", "2 pages, Australia"]
-    assert [b.get("aria-expanded") for b in secs] == ["false", "false"]
-    opened = _card(press=[["button.sec-head", 0], ["button.sec-head", 1]])
-    names = [_text(n) for n in _by_class(opened, "nm")]
+    tabs = _by_class(root, "tab")
+    assert [t.get("role") for t in tabs] == ["tab"] * 3
+    assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == ["Steps", "Tables and properties", "Sources"]
+    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "2", "2"]
+    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
+    assert _steps(root) and not _by_class(root, "row-box")
+    data = _card(press=[["button.tab", 1]])
+    names = [_text(n) for n in _by_class(data, "nm")]
     assert names == ["task_sla", "com.snc.sla.workflow.run_for_breached = true"]
-    assert [_text(t) for t in _by_class(opened, "src-title")] == ["Create an SLA definition", "SLA conditions"]
+    assert not _steps(data)
+    pages = _card(press=[["button.tab", 2]])
+    assert [_text(t) for t in _by_class(pages, "src-title")] == ["Create an SLA definition", "SLA conditions"]
+
+
+@needs_node
+def test_a_row_is_one_box_with_its_copy_button_inside():
+    """The name, what it is for and the button that copies it belong together: one box holds
+    them, and no frame sits round the name alone."""
+    root = _card(press=[["button.tab", 1]])
+    boxes = _by_class(root, "row-box")
+    assert len(boxes) == 2
+    for box in boxes:
+        assert _by_class(box, "nm") and [b for b in box.iter("button") if b.get("aria-label", "").startswith("Copy ")]
+    assert not _by_class(root, "chip")
+
+
+@needs_node
+def test_the_open_step_is_one_box():
+    root = _card(press=[["button.step-head", 1]])
+    (box,) = _by_class(root, "step-body")
+    assert "box" in box.get("class").split()
+    assert _by_class(box, "fields") and _by_class(box, "from") and _by_class(box, "next")
 
 
 @needs_node
@@ -795,7 +831,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
     assert _text(_by_class(root, "who")[0]) == "Role: admin"
-    assert [_text(_by_class(b, "sec-name")[0]) for b in _by_class(root, "sec-head")] == ["Tables and properties", "Sources"]
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
     assert "From Create an SLA definition" in _text(body) and "Open page" in _text(body)
 
@@ -812,18 +848,3 @@ def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
     assert opts.get("aria-label") == "Options"
 
 
-@needs_node
-def test_technical_names_stand_in_code_frames():
-    """A table, a property and its value, a role: names someone types, each in its own frame,
-    so they read apart from the words around them."""
-    root = _card(press=[["button.sec-head", 0]])
-    chips = [c for c in root.iter("code") if "chip" in (c.get("class") or "").split()]
-    assert [_text(c) for c in chips] == ["admin", "task_sla", "com.snc.sla.workflow.run_for_breached = true"]
-    assert _text(_by_class(root, "who")[0]) == "Role: admin"
-
-
-@needs_node
-def test_an_open_section_sets_its_rows_apart_from_its_name():
-    root = _card(press=[["button.sec-head", 0]])
-    (body,) = [b for b in _by_class(root, "sec-body") if b.get("hidden") is None]
-    assert "inset" in body.get("class").split()  # its own surface, on the same edge
