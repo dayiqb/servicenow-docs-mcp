@@ -182,8 +182,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .ib svg { width: 16px; height: 16px; }
 .ib.ok { color: var(--done); }
 
-.tabs { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s4); }
-.tab { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border-radius: var(--radius); color: var(--ink-2);
+/* The tabs keep one line; where they do not fit they scroll sideways, out to the panel's edges. */
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); margin: var(--s4) calc(var(--pad) * -1) 0; padding: 0 var(--pad); scrollbar-width: none; scroll-padding-inline: var(--pad); }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border-radius: var(--radius); color: var(--ink-2);
   font: 500 var(--secondary)/1.4 var(--sans); }
 .tab:hover { color: var(--ink); background: var(--box); }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--box); font-weight: 600; }
@@ -220,7 +222,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
 .from > svg { width: 16px; height: 1.25rem; }
 .from b { font-weight: 500; color: var(--ink); }
-.from .switch { margin-left: var(--s2); }
+.from .ib { width: 24px; height: 20px; margin-left: var(--s1); vertical-align: top; }
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
@@ -860,7 +862,7 @@ function showCompare(result) {
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -882,6 +884,11 @@ function copyButton(text, label, T) {
     setTimeout(() => { button.replaceChildren(icon("copy")); button.classList.remove("ok"); }, 1600);
   });
   return button;
+}
+function pageArrow(url, title, T) {
+  // A page opens elsewhere: the arrow up to the right says so; the name says which page.
+  const label = T("openPage") + ": " + title;
+  return el("button", { class: "ib", type: "button", "aria-label": label, title: label, onclick: (e) => openLink(url, e.currentTarget) }, icon("open"));
 }
 const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 function showSummary(result) {
@@ -912,7 +919,7 @@ function showSummary(result) {
       const s = byN.get(n);
       if (!s) return null;
       return el("p", { class: "from" }, icon("page"), el("span", {}, T("fromPage") + " ", el("b", { text: s.title }), s.section ? ", " + s.section : "",
-        WEB.test(String(s.url || "")) ? el("button", { class: "switch", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null));
+        WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null));
     };
     const body = (step, i) => {
       const inside = [el("p", { class: "say", text: step.text })];
@@ -947,7 +954,7 @@ function showSummary(result) {
     copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T)))) });
   if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box box" },
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
-    WEB.test(String(s.url || "")) ? el("button", { class: "act", type: "button", text: T("openPage"), onclick: (e) => openLink(s.url, e.currentTarget) }) : null))) });
+    WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });
   if (views.length) {
     const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": result.title || T("steps") });
     const panel = el("div", { class: "tab-panel", role: "tabpanel", id: "card-panel", tabindex: "0" });
@@ -957,6 +964,7 @@ function showSummary(result) {
       [...tabs.children].forEach((tab, j) => { tab.setAttribute("aria-selected", String(j === i)); tab.setAttribute("tabindex", j === i ? "0" : "-1"); });
       panel.setAttribute("aria-labelledby", "card-tab-" + i);
       panel.replaceChildren(views[i].body);
+      tabs.children[i].scrollIntoView?.({ block: "nearest", inline: "nearest" });
       if (focus) tabs.children[i].focus();
     };
     views.forEach((view, i) => {

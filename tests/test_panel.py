@@ -833,7 +833,8 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     assert _text(_by_class(root, "who")[0]) == "Role: admin"
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
-    assert "From Create an SLA definition" in _text(body) and "Open page" in _text(body)
+    assert "From Create an SLA definition" in _text(body)
+    assert [b for b in body.iter("button") if b.get("aria-label") == "Open page: Create an SLA definition"]
 
 
 @needs_node
@@ -848,3 +849,22 @@ def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
     assert opts.get("aria-label") == "Options"
 
 
+
+
+def test_the_tabs_stay_on_one_line_and_scroll_sideways():
+    """On a narrow screen the tabs broke onto a second line; they keep one line and scroll."""
+    html = panel_html()
+    tabs = re.search(r"\.tabs \{([^}]*)\}", html).group(1)
+    assert "flex-wrap: nowrap" in tabs and "overflow-x: auto" in tabs
+    assert "white-space: nowrap" in re.search(r"\.tab \{([^}]*)\}", html).group(1)
+
+
+@needs_node
+def test_a_page_opens_from_an_arrow_named_for_screen_readers():
+    root = _card(press=[["button.tab", 2]])
+    opens = [b for b in root.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
+    assert [b.get("aria-label") for b in opens] == ["Open page: Create an SLA definition", "Open page: SLA conditions"]
+    assert all(_text(b) == "" and b.find(".//svg") is not None for b in opens)
+    step = _card()
+    (arrow,) = [b for b in step.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
+    assert _text(arrow) == "" and "Open page" not in _text(_by_class(step, "from")[0])
