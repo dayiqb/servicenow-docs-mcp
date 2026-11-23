@@ -748,6 +748,16 @@ def test_the_menu_path_runs_down_and_folds_to_where_it_ends():
     assert levels[-1].get("aria-current") == "location"
 
 
+def test_each_level_of_the_menu_path_hangs_from_the_one_above_by_a_line():
+    """Indentation alone did not read as a tree: a line runs down from each level and bends to
+    the next, as a navigator draws it."""
+    rule = re.search(r"\.path-tree li::before\s*\{([^}]*)\}", _style())
+    assert rule, "no line before each level"
+    for side in ("border-left", "border-bottom"):
+        assert side in rule.group(1)
+    assert "--i" in rule.group(1)  # placed under the level above, whatever the depth
+
+
 @needs_node
 def test_a_menu_path_of_one_level_does_not_fold():
     root = _card(where=["Self-Service"])

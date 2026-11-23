@@ -23,6 +23,7 @@
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
   --ink-2: var(--color-text-secondary, light-dark(#5c5b56, #b4b2aa));
+  --rail: color-mix(in srgb, var(--ink-2) 55%, transparent);
   --line: var(--color-border-primary, var(--color-border-default, light-dark(#e3e1da, #3b3a36)));
   --ring: var(--color-ring-primary, light-dark(#1f6feb, #8ab4ff));
   --sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
@@ -185,7 +186,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .path-toggle svg { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
 .path-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .path-tree { margin-top: calc(var(--s1) * -1); padding: 0 0 var(--s2); color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
-.path-tree li { padding-left: calc(var(--i) * var(--s3)); overflow-wrap: anywhere; }
+.path-tree li { position: relative; padding-left: calc(var(--i) * 20px); overflow-wrap: anywhere; }
+/* A line runs down from under the first letter of the level above and bends to this one. */
+.path-tree li::before { content: ""; position: absolute; left: calc((var(--i) - 1) * 20px + 4px); top: -2px; width: 8px; height: 14px;
+  border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 4px; }
 .path-tree li[aria-current] { color: var(--ink); font-weight: 500; }
 .ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
 .ib:hover { background: var(--box-hover); color: var(--ink); }
