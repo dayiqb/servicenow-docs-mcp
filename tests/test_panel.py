@@ -720,7 +720,7 @@ def test_the_card_heads_with_the_task_and_where():
     assert _text(root.find(".//h1")) == "Create an SLA definition"
     assert _text(_by_class(root, "rel")[0]) == "Australia"
     (ctx,) = _by_class(root, "ctx")
-    assert ctx.tag == "dl" and "box" in ctx.get("class").split()
+    assert ctx.tag == "dl"
     assert [_text(d) for d in ctx.iter("dt")] == ["Menu"]
     # an older server still sends a role: whoever reads the card is an admin, so it says nothing
     old = _card(role="admin")
@@ -970,49 +970,8 @@ def test_a_page_opens_from_an_arrow_named_for_screen_readers():
     assert _text(arrow) == "" and "Open page" not in _text(_by_class(step, "from")[0])
 
 
-def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one box holds the step's fields, 24px of
-    white round them, and a thin line across both columns sets each apart."""
-    css = _style()
-    lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
-    # measured to the letters, not the line box: each field's text is trimmed to its capitals
-    # and its baseline, so 8px round the list and 16px in a field read as 24px at the edges and
-    # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
-    assert "background: var(--bg)" in lst and "padding: var(--s2) var(--s6)" in lst
-    field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
-    assert "background" not in field and "padding: var(--s4) 0" in field
-    trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
-    assert trim and "text-box: trim-both cap alphabetic" in trim.group(1)
-    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
-    assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
-    assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
-    assert not re.search(r"\.field \+ \.field::before", css)
-
-def test_the_menu_box_stands_24px_above_the_heads_line():
-    """A list's own default margin (16px) under the menu box doubled the head's 16px to 32: the
-    box sets its margins itself, 8px under it and the head's 16px make 24."""
-    css = _style()
-    ctx = re.search(r"\.ctx\s*\{([^}]*)\}", css).group(1)
-    assert "margin: var(--s3) 0 var(--s2)" in ctx
-    head = re.search(r"\.task-head\s*\{([^}]*)\}", css).group(1)
-    assert "padding-bottom: var(--s4)" in head
-
-
-def test_a_line_under_the_tabs_with_the_same_space_on_either_side():
-    """The tabs are a band of their own: a line under them, edge to edge as the head's is, 16px
-    above it and 16px below to what the tab holds. A step row keeps 10px of its 44px touch
-    height above its dot; the list pulls that back, so the dot stands 16px under the line as a
-    box in the other tabs does."""
-    css = _style()
-    tabs = re.search(r"\.tabs\s*\{([^}]*)\}", css).group(1)
-    assert "border-bottom: 1px solid var(--line)" in tabs and "padding: 0 var(--pad) var(--s4)" in tabs
-    assert "padding-top: var(--s4)" in re.search(r"\.tab-panel\s*\{([^}]*)\}", css).group(1)
-    steps = re.search(r"\.steps\s*\{([^}]*)\}", css)
-    assert steps and "margin-top: -10px" in steps.group(1)
-
-
 def _rule(css: str, selector: str) -> str:
-    found = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    found = re.search(r"(?:^|[}\n])\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
     assert found, selector
     return found.group(1)
 
@@ -1034,7 +993,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     assert "margin-top: var(--s1)" in _rule(narrow, ".task-head .rel")  # 8px under the title
     # a row: 16px to its letters all round; the copy or open button centred on the name's
     # capitals, overhanging the text by as much above as below so it adds no height
-    assert "padding: var(--s4) var(--s3) var(--s4) var(--s4)" in _rule(css, ".row-box")
+    assert "padding: var(--s4) 0" in _rule(css, ".row-box")
     assert "margin-block: calc((1cap - 32px) / 2)" in _rule(css, ".row-box > .ib")
     # the page icon on the first line's capitals, however many lines the line wraps to
     assert "margin-top: calc((1cap - 16px) / 2)" in _rule(css, ".from > svg")
@@ -1055,6 +1014,64 @@ def test_the_menu_opens_the_steps_tab_where_the_task_begins():
     assert _by_class(alone.find(".//header"), "ctx")
 
 
-def test_the_menu_box_in_the_steps_stands_16px_from_the_line_and_the_first_step():
+def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
+    """The head is the task and its release, set apart from the tabs by 24px of air, not a
+    line. The tabs are words; the one shown has a 2px stroke standing on one hairline, edge to
+    edge, that sets the tabs apart from what they hold. The stroke is a border, which forced
+    colours keep (they drop shadows)."""
     css = _style()
-    assert "margin: 0 0 var(--s4)" in _rule(css, ".steps-view > .ctx")
+    head = _rule(css, ".task-head")
+    assert "border-bottom" not in head and "padding-bottom" not in head
+    tabs = _rule(css, ".tabs")
+    assert "border-bottom: 1px solid var(--line)" in tabs and "padding: 0 var(--pad)" in tabs
+    # 24px from the title's baseline to the tabs' capitals: the line's air over them taken off
+    assert "calc(var(--s6) - (1lh - 1cap) / 2)" in tabs
+    tab = _rule(css, ".tab")
+    assert "border-bottom: 2px solid transparent" in tab and "background" not in tab
+    shown = _rule(css, '.tab[aria-selected="true"]')
+    assert "border-bottom-color: var(--ink)" in shown and "background" not in shown
+    assert "padding-top: var(--s4)" in _rule(css, ".tab-panel")
+    assert "margin-top: -10px" in _rule(css, ".steps")
+
+
+def test_the_menu_in_the_steps_stands_on_the_card_with_its_end_in_grey():
+    """In the steps the menu needs no box of its own: it stands on the card, on the steps'
+    edge, and the row where the path ends is the grey one. In the head (a card without steps)
+    it keeps its box, the end row white on it."""
+    css = _style()
+    assert "background: var(--box)" in _rule(css, ".path-tree li[aria-current]")
+    assert "background: var(--bg)" in _rule(css, ".ctx.box .path-tree li[aria-current]")
+    # 16px from the tabs' line to the menu's letters and from them, or the end row, to the
+    # first step: a 32px row holds (32px - capitals) / 2 of air over and under its letters
+    view = _rule(css, ".steps-view > .ctx")
+    assert "--air: calc((32px - 1cap) / 2)" in view
+    assert "margin: calc(var(--air) * -1) 0 calc(var(--s4) - var(--air))" in view
+    assert "padding-bottom: var(--air)" in _rule(css, ".steps-view .path-tree")
+
+
+@needs_node
+def test_the_menu_has_a_box_only_in_the_head():
+    (menu,) = _by_class(_card(), "ctx")
+    assert "box" not in menu.get("class").split()
+    (alone,) = _by_class(_card(steps=[]), "ctx")
+    assert "box" in alone.get("class").split()
+
+
+def test_the_tables_and_the_pages_are_one_grey_box_with_a_line_between_rows():
+    """As a step's fields are: one box holds the rows, 24px to the letters at its edges (8px
+    round the list, 16px in a row whose text is trimmed), and a hairline between rows."""
+    css = _style()
+    rows = _rule(css, ".row-boxes")
+    assert "padding: var(--s2) var(--s6)" in rows
+    row = _rule(css, ".row-box")
+    assert "padding: var(--s4) 0" in row and "background" not in row
+    assert "border-top: 0.5px solid var(--line)" in _rule(css, ".row-box + .row-box")
+
+
+@needs_node
+def test_the_rows_of_a_tab_share_one_box():
+    for tab in (1, 2):
+        root = _card(press=[["button.tab", tab]])
+        (box,) = _by_class(root, "row-boxes")
+        assert "box" in box.get("class").split()
+        assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))

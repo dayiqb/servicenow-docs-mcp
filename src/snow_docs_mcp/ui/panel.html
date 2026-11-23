@@ -169,8 +169,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
    and the open step's text, form, source and Next sit in one box. A row of names is one box,
    its copy button inside it. */
-.task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4);
-  margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
+.task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
+  margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
 /* Wherever text meets the edge of a box on the card, its line is trimmed to its capitals and
    its baseline, so the space set is the space seen. Controls keep their boxes: their text is
@@ -178,9 +178,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    the top as the text stands from the sides: the body's 16px and 8px more. */
 .task-head h1, .task-head .rel { text-box: trim-both cap alphabetic; }
 .rel { color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); white-space: nowrap; }
-/* Where: one box, the label beside its value. The menu path folds to where it
-   ends, the name to type in the navigator; open, each level has a line, indented under the last. */
-.ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); margin: var(--s3) 0 var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
+/* Where: the label beside its value. The menu path folds to where it ends, the name to type in
+   the navigator; open, each level has a line, indented under the last. In the steps it stands
+   on the card, the row where it ends grey; in the head (a card without steps) it has a box. */
+.ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); font-size: var(--secondary); }
+.ctx.box { margin-top: var(--s3); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
 .ctx dt { color: var(--ink-2); font: 400 var(--secondary)/32px var(--sans); }
 .ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--sans); }
 /* The path as a file tree draws it: a chevron on the row that folds, a folder for each menu
@@ -190,33 +192,41 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .node-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
 .node-icon svg, .chev svg { width: 16px; height: 16px; }
 .chev { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
-.path-toggle { width: calc(100% + var(--s1)); min-height: 32px; margin: 0 var(--s1) 0 calc(var(--s2) * -1); padding: 0 var(--s2); border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.4; color: var(--ink); }
+.path-toggle { width: calc(100% + var(--s2)); min-height: 32px; margin: 0 0 0 calc(var(--s2) * -1); padding: 0 var(--s2); border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.4; color: var(--ink); }
 .path-toggle:hover { background: var(--box-hover); }
 .path-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .path-tree { padding-bottom: var(--s1); }
-.path-tree li { position: relative; min-height: 32px; margin: 0 var(--s1) 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) var(--s1) calc(var(--s2) + 24px + var(--i) * 24px);
+.path-tree li { position: relative; min-height: 32px; margin: 0 0 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) var(--s1) calc(var(--s2) + 24px + var(--i) * 24px);
   border-radius: var(--radius-sm); line-height: 1.4; overflow-wrap: anywhere; }
 .path-tree li::before { content: ""; position: absolute; left: calc(var(--s2) + var(--i) * 24px + 8px); top: -6px; width: 12px; height: 22px;
   border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
-.path-tree li[aria-current] { background: var(--bg); }
+.path-tree li[aria-current] { background: var(--box); }
+.ctx.box .path-toggle { width: calc(100% + var(--s1)); } .ctx.box .path-tree li { margin-right: var(--s1); }
+.ctx.box .path-tree li[aria-current] { background: var(--bg); }
 .ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
 .ib:hover { background: var(--box-hover); color: var(--ink); }
 .ib svg { width: 16px; height: 16px; }
 .ib.ok { color: var(--done); }
 
 /* The tabs keep one line; where they do not fit they scroll sideways, out to the panel's edges.
-   They are a band of their own: a line under them, edge to edge as the head's is, with 16px
-   above it and 16px below to what the tab holds. */
-.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); margin: var(--s4) calc(var(--pad) * -1) 0; padding: 0 var(--pad) var(--s4); border-bottom: 1px solid var(--line); scrollbar-width: none; scroll-padding-inline: var(--pad); }
+   The head is set apart from them by air: 24px from the title's baseline to the tabs' capitals
+   (the air their line holds over its capitals taken off). The tabs are words; the one shown has
+   a 2px stroke standing on one hairline, edge to edge, that sets them apart from what they
+   hold. The stroke is a border, which forced colours keep (they drop shadows). */
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin: calc(var(--s6) - (1lh - 1cap) / 2) calc(var(--pad) * -1) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line);
+  font: 500 var(--secondary)/1.4 var(--sans); scrollbar-width: none; scroll-padding-inline: var(--pad); }
 .tabs::-webkit-scrollbar { display: none; }
-.tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border-radius: var(--radius); color: var(--ink-2);
+.tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s2); border-bottom: 2px solid transparent; color: var(--ink-2);
   font: 500 var(--secondary)/1.4 var(--sans); }
-.tab:hover { color: var(--ink); background: var(--box); }
-.tab[aria-selected="true"] { color: var(--ink); background: var(--box); font-weight: 600; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .tab-panel { padding-top: var(--s4); }
-/* The menu at the top of the steps: 16px under the tabs' line, 16px over the first step's dot. */
-.steps-view > .ctx { margin: 0 0 var(--s4); }
+/* The menu at the top of the steps: 16px from the tabs' line to its letters, and 16px from
+   them, or from the grey row where an open path ends, to the first step's dot. A 32px row holds
+   (32px - capitals) / 2 of air over and under its letters. */
+.steps-view > .ctx { --air: calc((32px - 1cap) / 2); margin: calc(var(--air) * -1) 0 calc(var(--s4) - var(--air)); }
+.steps-view .path-tree { padding-bottom: var(--air); }
 /* A step row keeps 10px of its 44px touch height above its dot: pulled back, so the dot stands
    16px under the tabs' line as a box in the other tabs does. */
 .steps { margin-top: -10px; }
@@ -263,11 +273,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
-.row-boxes > li + li { margin-top: var(--s2); }
+/* The rows of a tab share one grey box, as a step's fields do: 24px to the letters at its edges
+   (8px round the list, 16px in a row whose text is trimmed) and a hairline between rows. */
+.row-boxes { padding: var(--s2) var(--s6); }
+.row-box + .row-box { border-top: 0.5px solid var(--line); }
 /* A row: 16px to its letters all round. Its button is centred on the name's capitals and
    overhangs the text by as much above as below (half of 32px less the capitals), so it adds no
    height: a row of one line is as even as a row of three. */
-.row-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s4) var(--s3) var(--s4) var(--s4); }
+.row-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s4) 0; }
 .row-box > .ib { margin-block: calc((1cap - 32px) / 2); font-size: var(--secondary); }
 .row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; text-box: trim-both cap alphabetic; }
 .nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
@@ -291,12 +304,15 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   /* Narrow: the release under the title. */
   .task-head { grid-template-columns: minmax(0, 1fr); margin-top: var(--s1); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
-  .ctx { grid-template-columns: minmax(0, 1fr); padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
+  .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
+  /* the label over the path: its letters 16px under the tabs' line */
+  .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
-  .dot, .box, .tab[aria-selected="true"] { border: 1px solid CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
+  .dot, .box { border: 1px solid CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
+  .tab { border-bottom-color: Canvas; } .tab[aria-selected="true"] { border-bottom-color: Highlight; }
 }
 </style>
 </head>
@@ -976,7 +992,7 @@ function showSummary(result) {
     }
   }
   // Where to go is step zero: the menu opens the steps tab, and stays in the head without one.
-  const menu = ctx.length ? el("dl", { class: "ctx box" }, ctx) : null;
+  const menu = ctx.length ? el("dl", { class: steps.length ? "ctx" : "ctx box" }, ctx) : null;
   if (menu && !steps.length) head.append(menu);
   const parts = [head];
 
@@ -1020,10 +1036,10 @@ function showSummary(result) {
   }
 
   // The tables and properties, and the pages: a box for each row, the action inside it.
-  if (tech.length) views.push({ name: T("tech"), count: String(tech.length), body: el("ul", { class: "row-boxes" }, tech.map((r) => el("li", { class: "row-box box" },
+  if (tech.length) views.push({ name: T("tech"), count: String(tech.length), body: el("ul", { class: "row-boxes box" }, tech.map((r) => el("li", { class: "row-box" },
     el("span", { class: "row-text" }, el("code", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note ? el("span", { class: "row-note", text: r.note }) : null),
     copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T)))) });
-  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box box" },
+  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
     WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });
   if (views.length) {
