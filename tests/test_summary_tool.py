@@ -186,13 +186,21 @@ def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
     assert "browser pane" in figures
 
 
-def test_a_list_field_carries_its_options_as_the_docs_list_them(docs):
-    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA", "Underpinning contract"]}
+def test_a_list_field_left_to_the_user_carries_its_choices_as_the_docs_list_them(docs):
+    field = {"label": "Target", "options": ["Response", "Resolution"]}
     r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
     assert r["ok"], r["message"]
     (got,) = r["steps"][0]["fields"]
-    assert got["options"] == ["SLA", "OLA", "Underpinning contract"] and got["choice"] is True
-    assert got["value"] == "SLA"
+    assert got["options"] == ["Response", "Resolution"] and got["choice"] is True
+
+
+def test_a_field_the_docs_give_a_value_for_carries_no_other_choices(docs):
+    """Once the docs say what to pick, the other choices are noise: the card shows what to set,
+    and the hint says why where it matters."""
+    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA", "Underpinning contract"]}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+    (got,) = r["steps"][0]["fields"]
+    assert got["value"] == "SLA" and got["options"] == [] and got["choice"] is True
 
 
 def test_options_given_as_choice_are_taken_as_options(docs):
@@ -207,7 +215,7 @@ def test_options_given_as_choice_are_taken_as_options(docs):
 
 
 def test_the_text_result_names_the_options(docs):
-    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA"]}
+    field = {"label": "Type", "options": ["SLA", "OLA"]}
     text = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]}).content[0].text
     assert "SLA, OLA" in text
 
@@ -229,3 +237,13 @@ def test_a_caller_that_still_gives_a_role_gets_its_card(docs):
     """Desktop keeps the tool list it read until it restarts: an older list still sends a role."""
     r = call(**{**CARD, "role": "itil"})
     assert r["ok"] and "role" not in r
+
+
+def test_the_tool_asks_for_choices_only_where_the_docs_leave_the_pick_open(docs):
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    field = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["options"]
+    assert "no value" in field["description"]

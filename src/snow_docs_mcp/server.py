@@ -1647,8 +1647,8 @@ def snow_docs_summary(
         language: Not used: the card is in English. Kept for older callers.
         where: The menu path as the docs give it: "All > Service Level Management > SLA".
         steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
-            the form fields it fills (label, value, options for a list as the docs list
-            them, required, hint).
+            the form fields it fills (label, value, required, hint, and options: for a list
+            the docs give no value for, its choices as the docs list them).
         tech: Tables and properties underneath: name, value for a property, a short note.
     """
     try:
@@ -1723,14 +1723,16 @@ def snow_docs_summary(
 
 def _summary_field(f: SummaryFieldIn) -> SummaryField:
     """A form field as the card shows it. A list given as `choice` is the field's options:
-    Claude reads `choice` as the choices as often as as a yes or no."""
+    Claude reads `choice` as the choices as often as as a yes or no. The choices go on the card
+    only where the docs leave the pick open: once they say what to pick, the others are noise."""
     given = f.choice if isinstance(f.choice, list) else []
     options = [o.strip() for o in (f.options or given) if str(o).strip()]
+    value = f.value.strip()
     return SummaryField(
         label=f.label.strip(),
-        value=f.value.strip(),
+        value=value,
         choice=bool(options) or f.choice is True,
-        options=options,
+        options=[] if value else options,
         required=f.required,
         hint=f.hint.strip(),
     )

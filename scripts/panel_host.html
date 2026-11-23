@@ -75,9 +75,10 @@ BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", l
     { name: "Open", text: "Navigate to SLA Definitions and select New.", source: 1, fields: [] },
     { name: "Fill in", text: "Fill in the fields on the form.", source: 1, fields: [
       { label: "Name", value: "", choice: false, required: true, hint: "" },
-      { label: "Type", value: "SLA", choice: true, options: ["SLA", "OLA", "Underpinning contract"], required: true, hint: "" },
+      { label: "Type", value: "SLA", choice: true, required: true, hint: "" },
+      { label: "Target", value: "", choice: true, options: ["Response", "Resolution"], required: true, hint: "What the SLA times: the first response or the resolution." },
       { label: "Table", value: "Incident [incident]", choice: true, required: true, hint: "" },
-      { label: "Duration type", value: "User specified duration", choice: true, options: ["User specified duration", "Relative duration"], required: false, hint: "A fixed time. A relative duration is calculated from the start time by a script." },
+      { label: "Duration type", value: "User specified duration", choice: true, required: false, hint: "A fixed time. A relative duration is calculated from the start time by a script." },
       { label: "Schedule", value: "", choice: true, required: false, hint: "Time counts only within the schedule; without one, every hour counts." },
     ] },
     { name: "Conditions", text: "Set when the SLA starts, pauses and stops.", source: 2, fields: [

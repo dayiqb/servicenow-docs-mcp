@@ -926,15 +926,18 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
 
 
 @needs_node
-def test_a_list_field_shows_its_options_with_the_one_to_pick_marked():
-    field = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA", "Underpinning contract"],
-             "required": False, "hint": ""}  # fmt: skip
-    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [field]}])
+def test_a_list_field_left_to_the_user_lists_its_choices_and_one_with_a_value_does_not():
+    """The choices are what someone needs when the docs leave the pick to them; once the docs
+    say what to pick, the others are noise (an older server still sends them)."""
+    open_ = {"label": "Target", "value": "", "choice": True, "options": ["Response", "Resolution"], "required": True, "hint": ""}
+    given = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA"], "required": False, "hint": ""}
+    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [open_, given]}])
     (opts,) = _by_class(root, "opts")
-    items = opts.findall("li")
-    assert [_text(i) for i in items] == ["SLA", "OLA", "Underpinning contract"]
-    assert [("on" in (i.get("class") or "").split()) for i in items] == [True, False, False]
-    assert opts.get("aria-label") == "Options"
+    assert [_text(i) for i in opts.findall("li")] == ["Response", "Resolution"]
+    assert opts.get("aria-label") == "Choices"
+    (row,) = _by_class(root, "opts-row")
+    assert _text(row).startswith("Choices: ")
+    assert [_text(v) for v in _by_class(root, "val")] == ["Pick one", "SLA"]
 
 
 

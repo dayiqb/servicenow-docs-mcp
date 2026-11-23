@@ -226,7 +226,8 @@ class SummaryFieldIn(BaseModel):
     label: str = Field(description="The field's label as the form shows it: Duration type.")
     value: str = Field("", description="What to pick or type, as the form shows it; else empty.")
     options: list[str] = Field(
-        [], description="For a list, the choices as the docs list them; else empty."
+        [],
+        description="For a list with no value given, its choices as the docs list them; else empty.",
     )
     choice: bool | list[str] = Field(
         False, description="True when the field is a list to pick from (or the choices themselves)."
