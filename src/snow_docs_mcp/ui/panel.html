@@ -174,7 +174,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    space and by boxes on one neutral grey, with the panel's margin on both sides. The steps,
    the tables and properties and the pages are three tabs, so the card stays low and shows one
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
-   and the open step's text and Next stand under its name, its fields in one box. */
+   and the open step's text stands under its name, its fields in one box. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
   margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
@@ -253,8 +253,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 .box { border-radius: var(--radius-lg); background: var(--box); }
-/* The open step under its name, on the card: what to do, the fields in the one grey box, and
-   Next, 16px apart (the name's row holds 16px under its baseline). */
+/* The open step under its name, on the card: what to do and the fields in the one grey box,
+   16px apart (the name's row holds 16px under its baseline). The next step opens from its own
+   name, so the step ends with its fields. */
 .step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
 /* What to do: a pointer on the first line's capitals, then the sentence, the names on screen
    heavier. Its text starts 24px in, as the source's under it does. */
@@ -294,8 +295,6 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .cite { margin-left: var(--s1); vertical-align: 1px; }
 button.cite:hover { color: var(--ink); }
 .src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
-.next-row { margin-top: var(--s4); }
-.next { background: var(--bg); }
 
 /* The rows of a tab share one grey box, as a step's fields do: the card's padding to the letters
    at its edges (the list's padding less 16px, and 16px in a row whose text is trimmed) and a
@@ -408,7 +407,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "Menu", menuPath: "Menu path",
-    steps: "Steps", next: (name) => "Next: " + name, cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
+    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -431,7 +430,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "Meny", menuPath: "Menysti",
-    steps: "Steg", next: (name) => "Neste: " + name, cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
+    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -1077,7 +1076,6 @@ function showSummary(result) {
           f.value ? el("span", { class: "val", text: f.value })
             : el("span", { class: "val own" }, T(f.choice ? "pickOne" : "enterOwn"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null),
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
-      if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
       return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };

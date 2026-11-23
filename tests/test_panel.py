@@ -906,11 +906,15 @@ def test_a_field_without_a_value_says_what_to_do_with_it():
 
 
 @needs_node
-def test_the_next_step_is_one_press_away():
-    root = _card()
-    (nxt,) = _by_class(root, "next")
-    assert _text(nxt) == "Next: Fill in"
-    assert not _by_class(_card(press=[["button.step-head", 2]]), "next")
+def test_an_open_step_ends_with_its_fields_and_the_next_step_opens_from_its_name():
+    """No Next button: the step names below are already one press away, so a button that opens
+    the next one only repeats them."""
+    for press in ([], [["button.step-head", 1]], [["button.step-head", 2]]):
+        root = _card(press=press)
+        assert not _by_class(root, "next") and not _by_class(root, "next-row")
+        assert not [b for b in root.iter("button") if _text(b).startswith("Next")]
+    css = _style()
+    assert ".next" not in css
 
 
 @needs_node
@@ -1010,17 +1014,17 @@ def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
 
 @needs_node
 def test_an_open_steps_only_box_is_its_fields():
-    """What to do and Next stand on the card under the step's name; the one grey box holds the
-    fields, the part to read across in pairs."""
+    """What to do stands on the card under the step's name; the one grey box holds the fields,
+    the part to read across in pairs."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     assert "box" not in body.get("class").split()
-    assert [c.get("class").split()[0] for c in body] == ["say", "fields", "next-row"]
+    assert [c.get("class").split()[0] for c in body] == ["say", "fields"]
     (fields,) = _by_class(body, "fields")
     assert "box" in fields.get("class").split()
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    # the name, what to do, the fields and Next 16px apart, to the letters and the box's edge
+    # the name, what to do and the fields 16px apart, to the letters and the box's edge
     assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
     # the number sits on the card now: grey there, white on the grey of Sources
     assert "background: var(--box)" in _rule(css, ".cite, .src-n")
