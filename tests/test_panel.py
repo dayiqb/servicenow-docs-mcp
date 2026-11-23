@@ -971,18 +971,18 @@ def test_a_page_opens_from_an_arrow_named_for_screen_readers():
 
 
 def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one box holds the step's fields, and a thin
-    line over the value column sets each apart, ending on the box's own inset."""
+    """A box for each field made a stack of boxes; one box holds the step's fields, 24px of
+    white round them, and a thin line across both columns sets each apart."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
-    assert "background: var(--bg)" in lst and "padding: 0 var(--s4)" in lst
+    # 12px round the list and 12px in each field: 24px at every edge, 12px either side of a line
+    assert "background: var(--bg)" in lst and "padding: var(--s3) var(--s6)" in lst
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s3) 0" in field
-    # a hairline over the values only: the labels stand on their own, the line parts the changes
-    assert not re.search(r"\.field \+ \.field\s*\{", css)
-    line = re.search(r"\.field \+ \.field::before\s*\{([^}]*)\}", css)
-    assert line and "grid-column: 2" in line.group(1) and "border-top: 0.5px solid var(--line)" in line.group(1)
-
+    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
+    assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
+    assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
+    assert not re.search(r"\.field \+ \.field::before", css)
 
 def test_the_menu_box_stands_24px_above_the_heads_line():
     """A list's own default margin (16px) under the menu box doubled the head's 16px to 32: the
