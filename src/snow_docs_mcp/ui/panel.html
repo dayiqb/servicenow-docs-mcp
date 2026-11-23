@@ -48,12 +48,14 @@ body {
      the host lays over the panel's edges (safeAreaInsets, set from the host's context). */
   --pad: var(--s6); margin: 0;
   /* Corners nest by the rule: a box's radius is the one round it less the space between their
-     edges, never under 0 (Cloud Four, "The math behind nesting rounded corners"). The card is
-     the host's frame, its large radius (14px where it sends none), with --pad inside it; a
-     step's fields sit 16px inside its grey box. Set here, where --pad changes with the width. */
+     edges (Cloud Four, "The math behind nesting rounded corners"). Where that comes to 0 or less,
+     square corners do not feel right (Chris Coyier), so each level has a floor from the panel's
+     own radii, the inner one the smaller. The card is the host's frame, its large radius (14px
+     where it sends none), with --pad inside it; a step's fields sit 16px inside its grey box.
+     Set here, where --pad changes with the width. */
   --radius-frame: var(--border-radius-lg, 14px);
-  --radius-lg: max(0px, calc(var(--radius-frame) - var(--pad)));
-  --radius-nest: max(0px, calc(var(--radius-lg) - var(--s4)));
+  --radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)));
+  --radius-nest: max(var(--radius-sm), calc(var(--radius-lg) - var(--s4)));
   padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
   background: transparent; color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";

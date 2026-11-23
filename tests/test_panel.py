@@ -1090,14 +1090,16 @@ def test_the_card_has_24px_from_the_tabs_line_and_to_its_foot():
 
 def test_the_boxes_round_by_the_rule_for_nested_corners():
     """A box inside another rounds by the nesting rule: its radius is the outer one less the
-    space between their edges, and never under 0 (Cloud Four, "The math behind nesting rounded
-    corners"). The card is the host's frame (its large radius, 14px where it sends none) with
-    the panel's padding inside it; a step's fields sit 16px inside its grey box."""
+    space between their edges (Cloud Four, "The math behind nesting rounded corners"). Where
+    that comes to 0 or less, square corners do not feel right (Chris Coyier), so each level has
+    a floor from the panel's own radii, the inner one the smaller: 8px for a box on the card,
+    6px for the fields inside a grey box. The card is the host's frame (its large radius, 14px
+    where it sends none) with the panel's padding inside it; the fields sit 16px in."""
     css = _style()
     body = _rule(css, "body")
     assert "--radius-frame: var(--border-radius-lg, 14px)" in body
-    assert "--radius-lg: max(0px, calc(var(--radius-frame) - var(--pad)))" in body
-    assert "--radius-nest: max(0px, calc(var(--radius-lg) - var(--s4)))" in body
+    assert "--radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)))" in body
+    assert "--radius-nest: max(var(--radius-sm), calc(var(--radius-lg) - var(--s4)))" in body
     assert "border-radius: var(--radius-nest)" in _rule(css, ".fields")
 
 
