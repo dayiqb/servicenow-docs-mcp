@@ -1030,7 +1030,7 @@ def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     assert "border-bottom: 2px solid transparent" in tab and "background" not in tab
     shown = _rule(css, '.tab[aria-selected="true"]')
     assert "border-bottom-color: var(--ink)" in shown and "background" not in shown
-    assert "padding-top: var(--s6)" in _rule(css, ".tab-panel")
+    assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
     assert "margin-top: -10px" in _rule(css, ".steps")
 
 
@@ -1062,7 +1062,7 @@ def test_the_tables_and_the_pages_are_one_grey_box_with_a_line_between_rows():
     round the list, 16px in a row whose text is trimmed), and a hairline between rows."""
     css = _style()
     rows = _rule(css, ".row-boxes")
-    assert "padding: var(--s2) var(--s6)" in rows
+    assert "padding: calc(var(--pad) - var(--s4)) var(--pad)" in rows
     row = _rule(css, ".row-box")
     assert "padding: var(--s4) 0" in row and "background" not in row
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".row-box + .row-box")
@@ -1083,12 +1083,47 @@ def test_the_card_has_24px_from_the_tabs_line_and_to_its_foot():
     and ends 24px over the card's foot. The last step row keeps 10px of its 44px under its dot,
     and an open last step a 12px margin under its box: both are taken off."""
     css = _style()
-    assert "padding-top: var(--s6)" in _rule(css, ".tab-panel")
+    assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
     assert "margin-bottom: -10px" in _rule(css, ".steps > li:last-child > .step-head:last-child")
     assert "margin-bottom: 0" in _rule(css, ".steps > li:last-child > .step-body")
 
 
-def test_the_grey_boxes_round_as_the_hosts_card_does():
-    """A box's corners match the frame the host draws round the panel: the host's own large
-    radius where it sends one, and the 14px of Claude's card where it does not."""
-    assert "--radius-lg: var(--border-radius-lg, 14px)" in _style()
+def test_the_boxes_round_by_the_rule_for_nested_corners():
+    """A box inside another rounds by the nesting rule: its radius is the outer one less the
+    space between their edges, and never under 0 (Cloud Four, "The math behind nesting rounded
+    corners"). The card is the host's frame (its large radius, 14px where it sends none) with
+    the panel's padding inside it; a step's fields sit 16px inside its grey box."""
+    css = _style()
+    body = _rule(css, "body")
+    assert "--radius-frame: var(--border-radius-lg, 14px)" in body
+    assert "--radius-lg: max(0px, calc(var(--radius-frame) - var(--pad)))" in body
+    assert "--radius-nest: max(0px, calc(var(--radius-lg) - var(--s4)))" in body
+    assert "border-radius: var(--radius-nest)" in _rule(css, ".fields")
+
+
+def test_a_phone_keeps_16px_where_a_wide_card_has_24():
+    """The space under the tabs' line and inside the boxes follows the card's own padding:
+    24px wide, 16px on a phone, where 24 would crowd the text."""
+    css = _style()
+    assert "--pad: var(--s4)" in css.split("@media (max-width: 30rem)", 1)[1]
+    assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
+
+
+def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
+    """A box for each field made a stack of boxes; one box holds the step's fields, the card's
+    padding of white round them (24px, 16px on a phone), and a thin line between them."""
+    css = _style()
+    lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
+    # measured to the letters, not the line box: each field's text is trimmed to its capitals
+    # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
+    # card's padding at the edges and
+    # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
+    assert "background: var(--bg)" in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst
+    field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
+    assert "background" not in field and "padding: var(--s4) 0" in field
+    trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
+    assert trim and "text-box: trim-both cap alphabetic" in trim.group(1)
+    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
+    assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
+    assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
+    assert not re.search(r"\.field \+ \.field::before", css)

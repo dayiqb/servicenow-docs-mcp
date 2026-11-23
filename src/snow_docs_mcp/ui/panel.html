@@ -18,7 +18,7 @@
   --done: light-dark(#17794c, #4ccf8c); --on-done: light-dark(#ffffff, #08170f);
   --field: light-dark(#2f6bdb, #7aa6ff);
   /* One neutral grey for every box, not the host's warm secondary: boxes group, lines do not. */
-  --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --radius-lg: var(--border-radius-lg, 14px); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
+  --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
@@ -47,6 +47,13 @@ body {
   /* The host draws the frame around the panel: no background of our own, and room for what
      the host lays over the panel's edges (safeAreaInsets, set from the host's context). */
   --pad: var(--s6); margin: 0;
+  /* Corners nest by the rule: a box's radius is the one round it less the space between their
+     edges, never under 0 (Cloud Four, "The math behind nesting rounded corners"). The card is
+     the host's frame, its large radius (14px where it sends none), with --pad inside it; a
+     step's fields sit 16px inside its grey box. Set here, where --pad changes with the width. */
+  --radius-frame: var(--border-radius-lg, 14px);
+  --radius-lg: max(0px, calc(var(--radius-frame) - var(--pad)));
+  --radius-nest: max(0px, calc(var(--radius-lg) - var(--s4)));
   padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
   background: transparent; color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
@@ -221,8 +228,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-/* What a tab holds starts 24px under the tabs' line and ends 24px over the card's foot. */
-.tab-panel { padding-top: var(--s6); }
+/* What a tab holds starts the card's padding under the tabs' line (24px, 16px on a phone) and
+   ends as far over the card's foot. */
+.tab-panel { padding-top: var(--pad); }
 /* The menu at the top of the steps: 24px from the tabs' line to its letters, and 16px from
    them, or from the grey row where an open path ends, to the first step's dot. A 32px row holds
    (32px - capitals) / 2 of air over and under its letters. */
@@ -254,9 +262,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    One white box holds the step's fields, and a thin line across both columns between them;
    the fields share the list's two columns, so every value starts on one edge. The space is
    measured to the letters, not the line box: each field's text is trimmed to its capitals and
-   its baseline, so 8px round the list and 16px in a field read as 24px at the edges and 16px
-   either side of a line. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: var(--s2) var(--s6); border-radius: var(--radius); background: var(--bg); }
+   its baseline, so the list's padding less 16px, and 16px in a field, read as the card's padding
+   at the edges (24px, 16px on a phone) and 16px either side of a line. */
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: calc(var(--pad) - var(--s4)) var(--pad); border-radius: var(--radius-nest); background: var(--bg); }
 .field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 .field + .field { border-top: 0.5px solid var(--line); }
@@ -278,9 +286,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
-/* The rows of a tab share one grey box, as a step's fields do: 24px to the letters at its edges
-   (8px round the list, 16px in a row whose text is trimmed) and a hairline between rows. */
-.row-boxes { padding: var(--s2) var(--s6); }
+/* The rows of a tab share one grey box, as a step's fields do: the card's padding to the letters
+   at its edges (the list's padding less 16px, and 16px in a row whose text is trimmed) and a
+   hairline between rows. */
+.row-boxes { padding: calc(var(--pad) - var(--s4)) var(--pad); }
 .row-box + .row-box { border-top: 0.5px solid var(--line); }
 /* A row: 16px to its letters all round. Its button is centred on the name's capitals and
    overhangs the text by as much above as below (half of 32px less the capitals), so it adds no
