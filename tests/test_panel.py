@@ -725,7 +725,9 @@ def test_the_card_heads_with_the_task_and_where():
     # an older server still sends a role: whoever reads the card is an admin, so it says nothing
     old = _card(role="admin")
     assert [_text(d) for d in _by_class(old, "ctx")[0].iter("dt")] == ["Menu"] and "admin" not in _text(old)
-    assert [b for b in root.iter("button") if b.get("aria-label") == "Copy menu path"]
+    # the menu is something to follow on screen, not text to paste: it has nothing to copy
+    for menu in (_by_class(root, "ctx")[0], _by_class(_card(where=["Self-Service"]), "ctx")[0]):
+        assert not _by_class(menu, "ib"), "a copy button in the menu"
 
 
 @needs_node

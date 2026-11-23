@@ -178,8 +178,6 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); margin-top: var(--s3); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
 .ctx dt { color: var(--ink-2); font: 400 var(--secondary)/32px var(--sans); }
 .ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--sans); }
-.path-line { display: flex; align-items: flex-start; gap: var(--s1); }
-.path-line > .ib { margin-left: auto; }
 /* The path as a file tree draws it: a chevron on the row that folds, a folder for each menu
    level, a page where it ends. Rows are 32px; each level steps 24px in, and a line hangs from
    the middle of the folder above and bends into the next one. */
@@ -187,7 +185,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .node-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
 .node-icon svg, .chev svg { width: 16px; height: 16px; }
 .chev { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
-.path-toggle { min-height: 32px; margin-left: calc(var(--s2) * -1); padding: 0 var(--s2); border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.4; color: var(--ink); }
+.path-toggle { width: calc(100% + var(--s1)); min-height: 32px; margin: 0 var(--s1) 0 calc(var(--s2) * -1); padding: 0 var(--s2); border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.4; color: var(--ink); }
 .path-toggle:hover { background: var(--box-hover); }
 .path-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .path-tree { padding-bottom: var(--s1); }
@@ -306,7 +304,7 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    menu: "Menu", menuPath: "Menu path", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    menu: "Menu", menuPath: "Menu path", copy: (name) => "Copy " + name, copied: "Copied",
     steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", select: "Select", enter: "Enter", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
   },
@@ -327,7 +325,7 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    menu: "Meny", menuPath: "Menysti", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    menu: "Meny", menuPath: "Menysti", copy: (name) => "Kopier " + name, copied: "Kopiert",
     steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", select: "Velg", enter: "Skriv", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
   },
@@ -930,7 +928,6 @@ function showSummary(result) {
   if (where.length) {
     // Folded to where the path ends; a path of one level has nothing to fold.
     const leaf = where[where.length - 1];
-    const line = el("div", { class: "path-line" });
     if (where.length > 1) {
       // Open, the button stays put and names the first level; the others unfold under it and
       // end where the path ends, so no level is said twice.
@@ -947,11 +944,9 @@ function showSummary(result) {
         const kind = open ? "folder" : "page"; mark.className = "node-icon is-" + kind; mark.replaceChildren(icon(kind));
         name.textContent = open ? where[0] : leaf;
       });
-      line.append(toggle, copyButton(where.join(" > "), T("copyPath"), T));
-      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line, tree));
+      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, toggle, tree));
     } else {
-      line.append(el("span", { class: "node" }, nodeIcon("page"), el("span", { text: leaf })), copyButton(leaf, T("copyPath"), T));
-      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line));
+      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, el("span", { class: "node" }, nodeIcon("page"), el("span", { text: leaf }))));
     }
   }
   if (ctx.length) head.append(el("dl", { class: "ctx box" }, ctx));
