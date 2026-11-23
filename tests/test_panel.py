@@ -423,7 +423,7 @@ def test_every_string_exists_in_english_and_norwegian():
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
     made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn",
-            "tech", "extends", "references", "name", "description"}  # fmt: skip
+            "tech", "extends", "references"}  # fmt: skip
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -726,10 +726,11 @@ def test_the_card_heads_with_the_task_and_where():
     assert _text(_by_class(root, "rel")[0]) == "Australia"
     (ctx,) = _by_class(root, "ctx")
     assert ctx.tag == "dl"
-    assert [_text(d) for d in ctx.iter("dt")] == ["Menu"]
+    # the menu's name as ServiceNow shows it, so the path's own first level, All, is not said twice
+    assert [_text(d) for d in ctx.iter("dt")] == ["All"]
     # an older server still sends a role: whoever reads the card is an admin, so it says nothing
     old = _card(role="admin")
-    assert [_text(d) for d in _by_class(old, "ctx")[0].iter("dt")] == ["Menu"] and "admin" not in _text(old)
+    assert [_text(d) for d in _by_class(old, "ctx")[0].iter("dt")] == ["All"] and "admin" not in _text(old)
     # the menu is something to follow on screen, not text to paste: it has nothing to copy
     for menu in (_by_class(root, "ctx")[0], _by_class(_card(where=["Self-Service"]), "ctx")[0]):
         assert not _by_class(menu, "ib"), "a copy button in the menu"
@@ -750,11 +751,15 @@ def test_the_menu_path_runs_down_and_folds_to_where_it_ends():
     assert toggle.get("aria-expanded") == "true" and tree.get("hidden") is None
     # the button stays where it was and names the first level; the rest unfold under it, so
     # where it ends is said once, at the bottom
-    assert _text(toggle) == "All"
+    assert _text(toggle) == "Service Level Management"
     levels = list(tree.iter("li"))
-    assert [_text(li) for li in levels] == ["Service Level Management", "SLA", "SLA Definitions"]
-    assert [li.get("style") for li in levels] == [f"--i: {i}" for i in (1, 2, 3)]
+    assert [_text(li) for li in levels] == ["SLA", "SLA Definitions"]
+    assert [li.get("style") for li in levels] == [f"--i: {i}" for i in (1, 2)]
     assert levels[-1].get("aria-current") == "location"
+    # the label is All, so a path that starts there starts under it
+    (one,) = _by_class(_card(where=["all", "Self-Service"]), "ctx")
+    assert [_text(d) for d in one.iter("dt")] == ["All"] and _text(one.find("dd")) == "Self-Service"
+    assert not _by_class(one, "path-toggle")
 
 
 def _kind(node: ET.Element) -> str:
@@ -773,7 +778,7 @@ def test_the_menu_path_reads_as_a_tree_of_folders_ending_in_a_page():
     (toggle,) = _by_class(opened, "path-toggle")
     assert _kind(toggle) == "folder"  # open: the first level
     (tree,) = _by_class(opened, "path-tree")
-    assert [_kind(li) for li in tree.iter("li")] == ["folder", "folder", "page"]
+    assert [_kind(li) for li in tree.iter("li")] == ["folder", "page"]
 
 
 def test_the_menu_path_is_in_the_text_face_not_the_code_face():
@@ -819,18 +824,48 @@ def test_the_steps_are_one_list_down_the_card_the_first_open():
 
 @needs_node
 def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
-    """The step's sentence is the action, so it leads: an arrow before it, and the names to look
-    for on screen in a heavier weight, as the docs set them in bold."""
+    """The step's sentence is the action, so it leads, and the names to look for on screen are
+    in a heavier weight, as the docs set them in bold. A step with nothing to fold has no mark
+    before it, but its text starts where the others' does."""
     (body,) = _by_class(_card(), "step-body")
     (say,) = _by_class(body, "say")
-    (mark,) = [c for c in say if c.tag == "svg"]
-    assert mark.find("path").get("d").startswith("M3 8h10")  # an arrow, not a pointer
-    (words,) = [c for c in say if c.tag == "span"]
+    assert not _by_class(say, "say-toggle") and not [c for c in say if c.tag == "svg"]
+    (gap, words) = list(say)
+    assert gap.get("aria-hidden") == "true" and not _text(gap)
     assert _text(words) == "Open SLA Definitions and select New.1" and "**" not in _text(say)
     assert [_text(b) for b in _by_class(say, "ui")] == ["SLA Definitions", "New"]
     css = _style()
     assert "font-weight: 500" in _rule(css, ".say .ui")
-    assert "margin-block: calc((1cap - 16px) / 2)" in _rule(css, ".say > svg")  # adds no height
+    assert "grid-template-columns: 16px minmax(0, 1fr)" in _rule(css, ".say")
+
+
+@needs_node
+def test_what_to_do_folds_the_fields_under_it():
+    """The sentence heads the step's fields: a chevron where the arrow was, and pressing the
+    line folds the fields away and back, as a disclosure does (WAI-ARIA APG). The whole line is
+    the target; the source number on it still opens its page."""
+    root = _card(press=[["button.step-head", 1]])
+    (body,) = _by_class(root, "step-body")
+    (say,) = _by_class(body, "say")
+    (toggle,) = _by_class(say, "say-toggle")
+    assert toggle.tag == "button" and toggle.get("aria-expanded") == "true"
+    assert toggle.find(".//path").get("d") == "M6 4l4 4-4 4"  # the chevron the menu path uses
+    (fields,) = _by_class(body, "fields")
+    assert toggle.get("aria-controls") == fields.get("id") and fields.get("hidden") is None
+    (label,) = [e for e in say.iter() if e.get("id") == toggle.get("aria-labelledby")]
+    assert _text(label) == "Fill in the form."  # its name is the sentence, not the number
+    assert _by_class(say, "cite") and not _by_class(toggle, "cite")
+    shut = _card(press=[["button.step-head", 1], ["button.say-toggle", 0]])
+    (toggle,) = _by_class(shut, "say-toggle")
+    assert (
+        toggle.get("aria-expanded") == "false" and _by_class(shut, "fields")[0].get("hidden") == ""
+    )
+    css = _style()
+    assert "transform: rotate(90deg)" in _rule(css, '.say-toggle[aria-expanded="true"] .chev')
+    assert "margin-block: calc((1cap - 16px) / 2)" in _rule(css, ".say-toggle")  # adds no height
+    assert "position: relative" in _rule(css, ".say")
+    assert "position: absolute" in _rule(css, ".say-toggle::after")
+    assert "position: relative" in _rule(css, ".say .cite")  # above the line's target
 
 
 @needs_node
@@ -978,8 +1013,9 @@ def test_the_properties_are_a_table_of_name_default_and_description():
         "com.snc.sla.workflow.run_for_breached", "false",
         "Runs the workflow for a task SLA that is already breached when it attaches.",
     ]  # fmt: skip
-    # stacked on a phone, a value still says which column it is
-    assert [td.get("data-label") for td in row][1] == "Default"
+    # on a phone each value says which column it is, as a step's fields name theirs
+    assert [td.get("data-label") for td in row] == ["Name", "Default", "Description"]
+    assert all([c.tag for c in td] == ["span"] for td in row)  # one value, one grid cell
 
 
 @needs_node
@@ -1028,7 +1064,7 @@ def test_an_open_steps_only_box_is_its_fields():
     assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
     # the number sits on the card now: grey there, white on the grey of Sources
     assert "background: var(--box)" in _rule(css, ".cite, .src-n")
-    assert "background: var(--bg)" in _rule(css, ".src-n")
+    assert not re.search(r"(?:^|[}\n])\s*\.src-n\s*\{", css)  # the boxes are white now, as the card is
 
 
 @needs_node
@@ -1036,7 +1072,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     """The card keeps the docs' language: its own words are English in any host, and stay so
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
-    assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu"]
+    assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
     assert [b for b in body.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
@@ -1099,7 +1135,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     in a fixed height and reads even already."""
     css = _style()
     trim = "text-box: trim-both cap alphabetic"
-    for selector in (".task-head h1, .task-head .rel", ".say > span", ".row-text"):
+    for selector in (".task-head h1, .task-head .rel", ".say > span:last-child", ".row-text"):
         assert trim in _rule(css, selector), selector
     # the title's capitals stand as far from the top as the text from the sides: 16px of the
     # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
@@ -1155,7 +1191,7 @@ def test_the_menu_in_the_steps_stands_on_the_card_with_its_end_in_grey():
     it keeps its box, the end row white on it."""
     css = _style()
     assert "background: var(--box)" in _rule(css, ".path-tree li[aria-current]")
-    assert "background: var(--bg)" in _rule(css, ".ctx.box .path-tree li[aria-current]")
+    assert not re.search(r"\.ctx\.box \.path-tree li\[aria-current\]\s*\{", css)  # white box
     # 16px from the tabs' line to the menu's letters and from them, or the end row, to the
     # first step: a 32px row holds (32px - capitals) / 2 of air over and under its letters
     view = _rule(css, ".steps-view > .ctx")
@@ -1212,9 +1248,19 @@ def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
     cell = _rule(css, ".props th, .props td")
     assert "text-box: trim-both cap alphabetic" in cell and "padding: var(--s4)" in cell
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".props tbody td")
+    # on a phone a property reads as a step's fields do: the column's name on the left, the
+    # value on the right, every value on one edge, 16px to the letters either side of a line
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
-    assert "display: block" in _rule(narrow, ".props, .props tbody, .props tr, .props td")
-    assert "attr(data-label)" in _rule(narrow, ".props td[data-label]::before")
+    assert "grid-template-columns: fit-content(40%) minmax(0, 1fr)" in _rule(narrow, ".props")
+    assert "column-gap: var(--s4)" in _rule(narrow, ".props")
+    tr = _rule(narrow, ".props tr")
+    assert "grid-template-columns: subgrid" in tr and "padding: var(--s4) 0" in tr
+    td = _rule(narrow, ".props td, .props tbody td")
+    assert "grid-template-columns: subgrid" in td and "align-items: baseline" in td
+    label = _rule(narrow, ".props td::before")
+    assert "attr(data-label)" in label and "font-weight: 500" in label and "color: var(--ink)" in label
+    assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".props td::before, .props td > span")
+    assert "display: none" in _rule(narrow, ".props td:has(> span:empty)")
 
 
 
@@ -1252,16 +1298,22 @@ def test_a_phone_keeps_16px_where_a_wide_card_has_24():
     assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
 
 
-def test_a_steps_fields_share_one_grey_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one grey box holds the step's fields, the
-    card's padding round them (24px, 16px on a phone), and a thin line between them."""
+def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
+    """A box for each field made a stack of boxes; one box holds the step's fields, the card's
+    padding round them (24px, 16px on a phone), and a thin line between them. Every box on the
+    card is outlined in the card's line colour, not filled: drawn inside its edge, so the space
+    to the letters stays as measured."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
     # measured to the letters, not the line box: each field's text is trimmed to its capitals
     # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
     # card's padding at the edges and
     # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
-    assert "background" not in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst  # .box
+    assert "background" not in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst
+    box = _rule(css, ".box")
+    assert "background" not in box and "box-shadow: inset 0 0 0 1px var(--line)" in box
+    # in forced colours a shadow is not drawn: there the box has a border
+    assert ".box { border: 1px solid CanvasText; }" in css or ".dot, .box { border: 1px solid CanvasText; }" in css
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s4) 0" in field
     trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
