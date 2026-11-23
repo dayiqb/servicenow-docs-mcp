@@ -222,14 +222,17 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .tab-panel { padding-top: var(--s4); }
-/* The menu at the top of the steps: 16px from the tabs' line to its letters, and 16px from
-   them, or from the grey row where an open path ends, to the first step's dot. A 32px row holds
-   (32px - capitals) / 2 of air over and under its letters. */
-.steps-view > .ctx { --air: calc((32px - 1cap) / 2); margin: calc(var(--air) * -1) 0 calc(var(--s4) - var(--air)); }
-.steps-view .path-tree { padding-bottom: var(--air); }
-/* A step row keeps 10px of its 44px touch height above its dot: pulled back, so the dot stands
-   16px under the tabs' line as a box in the other tabs does. */
-.steps { margin-top: -10px; }
+/* Step zero: where to go, drawn as a step is. A marker in the dots' column, the path on the step
+   names' edge, a row as tall as a step's, so it keeps the steps' two edges and their rhythm. It
+   is not in the numbered list: the steps are still read 1 to 4. Open, the tree falls under it
+   in the text column, 12px over the next step as under an open step's box. */
+.step0 { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: start; min-height: 44px; }
+.step0 > .marker { margin-top: calc((44px - 24px) / 2); }
+.step0 > .ctx { grid-column: 2; margin: calc((44px - 32px) / 2) 0 0; }
+.step0 .path-tree { padding-bottom: var(--s3); }
+/* A row of the steps keeps 10px of its 44px touch height above its marker: the first row pulls
+   it back, so the marker stands 16px under the tabs' line as a box in the other tabs does. */
+.steps-view > :first-child { margin-top: -10px; }
 
 .step-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s2) 0; }
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
@@ -305,8 +308,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   .task-head { grid-template-columns: minmax(0, 1fr); margin-top: var(--s1); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
-  /* the label over the path: its letters 16px under the tabs' line */
-  .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* step zero keeps its label beside the path, on one row as a step's name is */
+  .step0 .ctx { grid-template-columns: auto minmax(0, 1fr); } .step0 .ctx dt { line-height: 32px; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
@@ -921,7 +924,7 @@ function showCompare(result) {
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", menu: "M4 5h8M4 8h8M4 11h8", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -1032,7 +1035,8 @@ function showSummary(result) {
       }));
     }
     draw();
-    views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, menu, list) });
+    views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" },
+      menu ? el("div", { class: "step0" }, el("span", { class: "dot marker", "aria-hidden": "true" }, icon("menu")), menu) : null, list) });
   }
 
   // The tables and properties, and the pages: a box for each row, the action inside it.
