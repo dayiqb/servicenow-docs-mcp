@@ -748,6 +748,32 @@ def test_the_menu_path_runs_down_and_folds_to_where_it_ends():
     assert levels[-1].get("aria-current") == "location"
 
 
+def _kind(node: ET.Element) -> str:
+    (mark,) = _by_class(node, "node-icon")
+    return next(k for k in ("folder", "page") if "is-" + k in mark.get("class").split())
+
+
+@needs_node
+def test_the_menu_path_reads_as_a_tree_of_folders_ending_in_a_page():
+    """As a file tree draws it: a chevron before the row that folds, a folder for each menu
+    level and a page for where it ends."""
+    root = _card()
+    (toggle,) = _by_class(root, "path-toggle")
+    assert _by_class(toggle, "chev") and _kind(toggle) == "page"  # folded: where it ends
+    opened = _card(press=[["button.path-toggle", 0]])
+    (toggle,) = _by_class(opened, "path-toggle")
+    assert _kind(toggle) == "folder"  # open: the first level
+    (tree,) = _by_class(opened, "path-tree")
+    assert [_kind(li) for li in tree.iter("li")] == ["folder", "folder", "page"]
+
+
+def test_the_menu_path_is_in_the_text_face_not_the_code_face():
+    """Menu names are labels the user reads on screen, not names typed into code."""
+    for name in (r"\.path-tree", r"\.ctx dd"):
+        rule = re.search(name + r"\s*\{([^}]*)\}", _style())
+        assert rule and "--mono" not in rule.group(1), name
+
+
 def test_each_level_of_the_menu_path_hangs_from_the_one_above_by_a_line():
     """Indentation alone did not read as a tree: a line runs down from each level and bends to
     the next, as a navigator draws it."""
@@ -756,6 +782,7 @@ def test_each_level_of_the_menu_path_hangs_from_the_one_above_by_a_line():
     for side in ("border-left", "border-bottom"):
         assert side in rule.group(1)
     assert "--i" in rule.group(1)  # placed under the level above, whatever the depth
+    assert "border-bottom-left-radius" in rule.group(1)  # it bends, as a tree's line does
 
 
 @needs_node

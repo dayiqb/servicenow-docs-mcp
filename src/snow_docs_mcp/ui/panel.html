@@ -23,7 +23,7 @@
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
   --ink-2: var(--color-text-secondary, light-dark(#5c5b56, #b4b2aa));
-  --rail: color-mix(in srgb, var(--ink-2) 55%, transparent);
+  --rail: color-mix(in srgb, var(--ink-2) 40%, transparent);
   --line: var(--color-border-primary, var(--color-border-default, light-dark(#e3e1da, #3b3a36)));
   --ring: var(--color-ring-primary, light-dark(#1f6feb, #8ab4ff));
   --sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
@@ -177,20 +177,26 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    ends, the name to type in the navigator; open, each level has a line, indented under the last. */
 .ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); margin-top: var(--s3); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
 .ctx dt { color: var(--ink-2); font: 400 var(--secondary)/32px var(--sans); }
-.ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--mono); }
+.ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--sans); }
+.ctx dd.code { font-family: var(--mono); }
 .path-line { display: flex; align-items: flex-start; gap: var(--s1); }
 .path-line > .ib { margin-left: auto; }
-.path-toggle { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; min-height: 32px; margin-left: calc(var(--s2) * -1); padding: var(--s1) var(--s2);
-  border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.5; color: var(--ink); }
+/* The path as a file tree draws it: a chevron on the row that folds, a folder for each menu
+   level, a page where it ends. Rows are 32px; each level steps 24px in, and a line hangs from
+   the middle of the folder above and bends into the next one. */
+.node { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.node-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
+.node-icon svg, .chev svg { width: 16px; height: 16px; }
+.chev { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--ink-2); }
+.path-toggle { min-height: 32px; margin-left: calc(var(--s2) * -1); padding: 0 var(--s2); border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.4; color: var(--ink); }
 .path-toggle:hover { background: var(--box-hover); }
-.path-toggle svg { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
-.path-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.path-tree { margin-top: calc(var(--s1) * -1); padding: 0 0 var(--s2); color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
-.path-tree li { position: relative; padding-left: calc(var(--i) * 20px); overflow-wrap: anywhere; }
-/* A line runs down from under the first letter of the level above and bends to this one. */
-.path-tree li::before { content: ""; position: absolute; left: calc((var(--i) - 1) * 20px + 4px); top: -2px; width: 8px; height: 14px;
-  border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 4px; }
-.path-tree li[aria-current] { color: var(--ink); font-weight: 500; }
+.path-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.path-tree { padding-bottom: var(--s1); }
+.path-tree li { position: relative; min-height: 32px; margin: 0 var(--s1) 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) var(--s1) calc(var(--s2) + 24px + var(--i) * 24px);
+  border-radius: var(--radius-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.path-tree li::before { content: ""; position: absolute; left: calc(var(--s2) + var(--i) * 24px + 8px); top: -6px; width: 12px; height: 22px;
+  border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
+.path-tree li[aria-current] { background: var(--bg); }
 .ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
 .ib:hover { background: var(--box-hover); color: var(--ink); }
 .ib svg { width: 16px; height: 16px; }
@@ -263,6 +269,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   padding: calc(var(--s3) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s4) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px)); }
   /* Narrow: the release under the title. */
   .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; }
+  /* Narrow: each label over its value, so the menu tree has the box's whole width. */
+  .ctx { grid-template-columns: minmax(0, 1fr); padding-top: var(--s2); } .ctx dt { line-height: 1.4; } .ctx dd + dt { margin-top: var(--s1); }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
@@ -876,10 +884,11 @@ function showCompare(result) {
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", down: "M4 6l4 4 4-4", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+const nodeIcon = (kind) => el("span", { class: "node-icon is-" + kind }, icon(kind));
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* the frame may not allow it */ }
   const area = el("textarea", { class: "sr", "aria-hidden": "true" });
@@ -927,22 +936,26 @@ function showSummary(result) {
       // Open, the button stays put and names the first level; the others unfold under it and
       // end where the path ends, so no level is said twice.
       const tree = el("ol", { class: "path-tree", id: "menu-path", hidden: true, "aria-label": T("menuPath") },
-        where.slice(1).map((c, i) => el("li", { style: "--i: " + (i + 1), "aria-current": i === where.length - 2 ? "location" : null, text: c })));
+        where.slice(1).map((c, i) => { const last = i === where.length - 2;
+          return el("li", { class: "node", style: "--i: " + (i + 1), "aria-current": last ? "location" : null }, nodeIcon(last ? "page" : "folder"), el("span", { text: c })); }));
       const name = el("span", { text: leaf });
-      const toggle = el("button", { class: "path-toggle", type: "button", "aria-expanded": "false", "aria-controls": "menu-path" }, name, icon("down"));
+      const mark = nodeIcon("page");
+      const toggle = el("button", { class: "path-toggle node", type: "button", "aria-expanded": "false", "aria-controls": "menu-path" },
+        el("span", { class: "chev" }, icon("right")), mark, name);
       toggle.addEventListener("click", () => {
         const open = toggle.getAttribute("aria-expanded") !== "true";
         toggle.setAttribute("aria-expanded", String(open)); tree.hidden = !open;
+        const kind = open ? "folder" : "page"; mark.className = "node-icon is-" + kind; mark.replaceChildren(icon(kind));
         name.textContent = open ? where[0] : leaf;
       });
       line.append(toggle, copyButton(where.join(" > "), T("copyPath"), T));
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line, tree));
     } else {
-      line.append(el("span", { text: leaf }), copyButton(leaf, T("copyPath"), T));
+      line.append(el("span", { class: "node" }, nodeIcon("page"), el("span", { text: leaf })), copyButton(leaf, T("copyPath"), T));
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line));
     }
   }
-  if (result.role) ctx.push(el("dt", { text: T("role") }), el("dd", { text: result.role }));
+  if (result.role) ctx.push(el("dt", { text: T("role") }), el("dd", { class: "code", text: result.role }));
   if (ctx.length) head.append(el("dl", { class: "ctx box" }, ctx));
   const parts = [head];
 
