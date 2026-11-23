@@ -1650,7 +1650,9 @@ def snow_docs_summary(
         title: The task, in a few words ("Create an SLA definition").
         language: Not used: the card is in English. Kept for older callers.
         where: The menu path as the docs give it: "All > Service Level Management > SLA".
-        steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
+        steps: In order. name: a word or two for the step's tab; text: one sentence, with the
+            names on screen (buttons, menus, modules, tabs) in **bold**, as the docs set them:
+            "Navigate to **SLA Definitions** and select **New**."; fields:
             the form fields it fills (label, value, required, hint, and options: for a list
             the docs give no value for, its choices as the docs list them).
         tables: The tables underneath, as the docs write them: "Task SLA [task_sla]" is label

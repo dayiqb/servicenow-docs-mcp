@@ -214,6 +214,8 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     assert "in English" in tool.description and "the docs' own words" in tool.description
     assert "in the user's language" not in tool.description
     assert "as the form shows them" in tool.description
+    # the names on screen in bold, as the docs set them, so the card can make them stand out
+    assert "**bold**" in tool.description
     # an example in the field reads as something to type: examples go in the hint
     assert "leave the value empty" in tool.description and "example" in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True

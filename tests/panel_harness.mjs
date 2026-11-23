@@ -124,7 +124,7 @@ if (!tail.test(script)) throw new Error("the panel's script no longer ends with 
 (0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext }; })();"));
 const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext } = globalThis.panel;
 
-const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-hidden", "aria-current", "style", "data-label", "for", "type", "tabindex", "id"];
+const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-hidden", "aria-current", "style", "data-label", "d", "for", "type", "tabindex", "id"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function html(node) {
   if (node.nodeType === 3) return escape(node.data);

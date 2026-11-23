@@ -256,7 +256,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 .box { border-radius: var(--radius-lg); background: var(--box); }
 .step-body { margin: var(--s1) 0 var(--s3) calc(24px + var(--s3)); padding: var(--s4); }
-.say { max-width: var(--prose); text-box: trim-both cap alphabetic; }
+/* What to do: a pointer on the first line's capitals, then the sentence, the names on screen
+   heavier. Its text starts 24px in, as the source's under it does. */
+.say { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); max-width: var(--prose); align-items: start; }
+.say > svg { width: 16px; height: 16px; margin-block: calc((1cap - 16px) / 2); color: var(--ink-2); }
+.say > span { text-box: trim-both cap alphabetic; }
+.say .ui { font-weight: 500; }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
@@ -279,11 +284,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
-.from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
-.from > svg { width: 16px; height: 16px; margin-top: calc((1cap - 16px) / 2); } /* on the first line's capitals */
+/* Where the step comes from: a caption, smaller and grey, a book before it. */
+.from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
+.from > svg { justify-self: center; width: 12px; height: 12px; margin-block: calc((1cap - 12px) / 2); } /* on the first line's capitals, overhanging them alike */
 .from > span { text-box: trim-both cap alphabetic; }
+.src-label { font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
 .from b { font-weight: 500; color: var(--ink); }
-.from .ib { width: 24px; height: 20px; margin-left: var(--s1); vertical-align: top; }
+.from .ib { width: 20px; height: 16px; margin-left: var(--s1); vertical-align: top; }
+.from .ib svg { width: 12px; height: 12px; }
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
@@ -398,7 +406,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "Menu", menuPath: "Menu path",
-    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
+    steps: "Steps", next: (name) => "Next: " + name, source: "Source", docsName: "ServiceNow Documentation", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -421,7 +429,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "Meny", menuPath: "Menysti",
-    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
+    steps: "Steg", next: (name) => "Neste: " + name, source: "Kilde", docsName: "ServiceNow-dokumentasjonen", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -977,7 +985,7 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", act: "M6 6l8 3.3-3.5 1.2L9.3 14zM6 1.5v2M1.5 6h2M2.8 2.8l1.4 1.4M9.2 2.8L7.8 4.2M2.8 9.2l1.4-1.4", book: "M8 4.5C6.8 3.5 5 3 2 3v9.5c3 0 4.8.5 6 1.5 1.2-1 3-1.5 6-1.5V3c-3 0-4.8.5-6 1.5zM8 4.5V14", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -990,6 +998,8 @@ function pageArrow(url, title, T) {
 // "A, B or C", each choice drawn as a value is.
 const choiceList = (options, T) => options.flatMap((o, i) => [i ? (i === options.length - 1 ? " " + T("or") + " " : ", ") : null, el("b", { class: "opt", text: o })]);
 const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
+// "Select **New**." with the name on screen as an element of its own.
+const onScreen = (text) => String(text || "").split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? el("b", { class: "ui", text: part }) : part)).filter((part) => part !== "");
 function showSummary(result) {
   // The card keeps the docs' language, English, in every host and from first draw to last: it
   // is what someone takes to the instance, and a translated label sends them looking for the
@@ -1046,11 +1056,14 @@ function showSummary(result) {
     const from = (n) => {
       const s = byN.get(n);
       if (!s) return null;
-      return el("p", { class: "from" }, icon("page"), el("span", {}, T("fromPage") + " ", el("b", { text: s.title }), s.section ? ", " + s.section : "",
+      // A caption: where the step comes from, as a path from the docs to the page.
+      return el("p", { class: "from" }, icon("book"), el("span", {}, el("span", { class: "src-label", text: T("source") }), ": " + T("docsName") + " > ", el("b", { text: s.title }),
         WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null));
     };
     const body = (step, i) => {
-      const inside = [el("p", { class: "say", text: step.text })];
+      // What to do leads, a pointer before it; the names on screen are set heavier, as the docs
+      // set them in bold.
+      const inside = [el("p", { class: "say" }, icon("act"), el("span", {}, onScreen(step.text)))];
       if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},

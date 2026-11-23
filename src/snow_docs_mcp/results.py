@@ -238,7 +238,9 @@ class SummaryFieldIn(BaseModel):
 
 class SummaryStepIn(BaseModel):
     name: str = Field(description="The step's name for its tab, a word or two: Open, Fill in.")
-    text: str = Field(description="What to do, in one sentence.")
+    text: str = Field(
+        description="What to do, in one sentence; the names on screen in **bold**: Select **New**."
+    )
     source: str = Field(
         description="The id of the passage that says it, as the docs tools gave it."
     )

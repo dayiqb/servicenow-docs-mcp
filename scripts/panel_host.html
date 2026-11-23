@@ -72,7 +72,7 @@ BUILT_IN.compare.changed_pages = [BUILT_IN["compare-page"].changed_pages[0],
 BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", language: "en", release: "australia",
   where: ["All", "Service Level Management", "SLA", "SLA Definitions"],
   steps: [
-    { name: "Open", text: "Navigate to SLA Definitions and select New.", source: 1, fields: [] },
+    { name: "Open", text: "Navigate to **SLA Definitions** and select **New**.", source: 1, fields: [] },
     { name: "Fill in", text: "Fill in the fields on the form.", source: 1, fields: [
       { label: "Name", value: "", choice: false, required: true, hint: "" },
       { label: "Type", value: "SLA", choice: true, required: true, hint: "" },
@@ -86,7 +86,7 @@ BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", l
       { label: "Pause condition", value: "", choice: false, required: false, hint: "The clock stops until the condition no longer holds." },
       { label: "Stop condition", value: "", choice: false, required: false, hint: "" },
     ] },
-    { name: "Save", text: "Select Submit. The SLA attaches to tasks that meet the start condition from now on.", source: 1, fields: [] },
+    { name: "Save", text: "Select **Submit**. The SLA attaches to tasks that meet the start condition from now on.", source: 1, fields: [] },
   ],
   tables: [
     { name: "contract_sla", label: "SLA definition", parent: "", extends: false, source: 3 },

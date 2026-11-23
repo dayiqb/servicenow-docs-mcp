@@ -680,7 +680,7 @@ _CARD = {
     "ok": True, "message": "", "title": "Create an SLA definition", "language": "en", "release": "australia",
     "where": ["All", "Service Level Management", "SLA", "SLA Definitions"],
     "steps": [
-        {"name": "Open", "text": "Open SLA Definitions and select New.", "source": 1, "fields": []},
+        {"name": "Open", "text": "Open **SLA Definitions** and select **New**.", "source": 1, "fields": []},
         {"name": "Fill in", "text": "Fill in the form.", "source": 1, "fields": [
             {"label": "Name", "value": "", "choice": False, "required": True, "hint": ""},
             {"label": "Duration type", "value": "User specified duration", "choice": True, "required": False,
@@ -814,7 +814,38 @@ def test_the_steps_are_one_list_down_the_card_the_first_open():
     assert [h.get("aria-expanded") for h in heads] == ["true", "false", "false"]
     bodies = _by_class(root, "step-body")
     assert len(bodies) == 1 and "Open SLA Definitions and select New." in _text(bodies[0])
-    assert "From Create an SLA definition, Procedure" in _text(bodies[0])
+    assert "Source: ServiceNow Documentation > Create an SLA definition" in _text(bodies[0])
+
+
+@needs_node
+def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
+    """The step's sentence is the action, so it leads: a pointer before it, and the names to look
+    for on screen in a heavier weight, as the docs set them in bold. The source under it is a
+    caption, not a second sentence."""
+    (body,) = _by_class(_card(), "step-body")
+    (say,) = _by_class(body, "say")
+    assert say.find("svg") is not None  # the pointer
+    assert _text(say) == "Open SLA Definitions and select New." and "**" not in _text(say)
+    assert [_text(b) for b in _by_class(say, "ui")] == ["SLA Definitions", "New"]
+    css = _style()
+    assert "font-weight: 500" in _rule(css, ".say .ui")
+    assert "margin-block: calc((1cap - 16px) / 2)" in _rule(css, ".say > svg")  # adds no height
+
+
+@needs_node
+def test_the_source_of_a_step_is_a_caption_naming_the_docs_and_the_page():
+    (body,) = _by_class(_card(), "step-body")
+    (src,) = _by_class(body, "from")
+    assert _text(src) == "Source: ServiceNow Documentation > Create an SLA definition"
+    (label,) = _by_class(src, "src-label")
+    assert _text(label) == "Source"
+    assert [b for b in src.iter("button") if b.get("aria-label") == "Open page: Create an SLA definition"]
+    css = _style()
+    assert "var(--meta)" in _rule(css, ".from")
+    assert "text-transform: uppercase" in _rule(css, ".src-label")
+    # a book for a reference, not the page that marks where a menu path ends
+    (mark,) = [c for c in src if c.tag == "svg"]
+    assert mark.find("path").get("d").startswith("M8 4.5")
 
 
 @needs_node
@@ -990,7 +1021,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
-    assert "From Create an SLA definition" in _text(body)
+    assert "Source: ServiceNow Documentation > Create an SLA definition" in _text(body)
     assert [b for b in body.iter("button") if b.get("aria-label") == "Open page: Create an SLA definition"]
 
 
@@ -1052,7 +1083,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     in a fixed height and reads even already."""
     css = _style()
     trim = "text-box: trim-both cap alphabetic"
-    for selector in (".task-head h1, .task-head .rel", ".say", ".from > span", ".row-text"):
+    for selector in (".task-head h1, .task-head .rel", ".say > span", ".from > span", ".row-text"):
         assert trim in _rule(css, selector), selector
     # the title's capitals stand as far from the top as the text from the sides: 16px of the
     # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
@@ -1065,7 +1096,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     assert "padding: var(--s4) 0" in _rule(css, ".row-box")
     assert "margin-block: calc((1cap - 32px) / 2)" in _rule(css, ".row-box > .ib")
     # the page icon on the first line's capitals, however many lines the line wraps to
-    assert "margin-top: calc((1cap - 16px) / 2)" in _rule(css, ".from > svg")
+    assert "margin-block: calc((1cap - 12px) / 2)" in _rule(css, ".from > svg")
 
 
 @needs_node
