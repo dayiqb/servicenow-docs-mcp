@@ -229,11 +229,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
-   One white box holds the step's fields, 24px of white round them (12px round the list and
-   12px in each field), and a thin line across both columns between them; the fields share
-   the list's two columns, so every value starts on one edge. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: var(--s3) var(--s6); border-radius: var(--radius); background: var(--bg); }
-.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s3) 0; }
+   One white box holds the step's fields, and a thin line across both columns between them;
+   the fields share the list's two columns, so every value starts on one edge. The space is
+   measured to the letters, not the line box: each field's text is trimmed to its capitals and
+   its baseline, so 8px round the list and 16px in a field read as 24px at the edges and 16px
+   either side of a line. */
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: var(--s2) var(--s6); border-radius: var(--radius); background: var(--bg); }
+.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
+.field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 .field + .field { border-top: 0.5px solid var(--line); }
 .field dt { min-width: 0; }
 .fl { display: block; color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }

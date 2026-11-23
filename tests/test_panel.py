@@ -975,10 +975,14 @@ def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
     white round them, and a thin line across both columns sets each apart."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
-    # 12px round the list and 12px in each field: 24px at every edge, 12px either side of a line
-    assert "background: var(--bg)" in lst and "padding: var(--s3) var(--s6)" in lst
+    # measured to the letters, not the line box: each field's text is trimmed to its capitals
+    # and its baseline, so 8px round the list and 16px in a field read as 24px at the edges and
+    # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
+    assert "background: var(--bg)" in lst and "padding: var(--s2) var(--s6)" in lst
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
-    assert "background" not in field and "padding: var(--s3) 0" in field
+    assert "background" not in field and "padding: var(--s4) 0" in field
+    trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
+    assert trim and "text-box: trim-both cap alphabetic" in trim.group(1)
     between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
     assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
     assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
