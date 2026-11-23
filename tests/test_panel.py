@@ -814,18 +814,19 @@ def test_the_steps_are_one_list_down_the_card_the_first_open():
     assert [h.get("aria-expanded") for h in heads] == ["true", "false", "false"]
     bodies = _by_class(root, "step-body")
     assert len(bodies) == 1 and "Open SLA Definitions and select New." in _text(bodies[0])
-    assert "Source: ServiceNow Documentation > Create an SLA definition" in _text(bodies[0])
+    assert [_text(c) for c in _by_class(bodies[0], "cite")] == ["1"]
 
 
 @needs_node
 def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
-    """The step's sentence is the action, so it leads: a pointer before it, and the names to look
-    for on screen in a heavier weight, as the docs set them in bold. The source under it is a
-    caption, not a second sentence."""
+    """The step's sentence is the action, so it leads: an arrow before it, and the names to look
+    for on screen in a heavier weight, as the docs set them in bold."""
     (body,) = _by_class(_card(), "step-body")
     (say,) = _by_class(body, "say")
-    assert say.find("svg") is not None  # the pointer
-    assert _text(say) == "Open SLA Definitions and select New." and "**" not in _text(say)
+    (mark,) = [c for c in say if c.tag == "svg"]
+    assert mark.find("path").get("d").startswith("M3 8h10")  # an arrow, not a pointer
+    (words,) = [c for c in say if c.tag == "span"]
+    assert _text(words) == "Open SLA Definitions and select New.1" and "**" not in _text(say)
     assert [_text(b) for b in _by_class(say, "ui")] == ["SLA Definitions", "New"]
     css = _style()
     assert "font-weight: 500" in _rule(css, ".say .ui")
@@ -833,19 +834,21 @@ def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
 
 
 @needs_node
-def test_the_source_of_a_step_is_a_caption_naming_the_docs_and_the_page():
+def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
+    """As answers cite everywhere: a small number at the end of the sentence, the same number
+    the page has in Sources. No line of its own, no label: the number opens the page and names
+    it to a screen reader and on hover."""
     (body,) = _by_class(_card(), "step-body")
-    (src,) = _by_class(body, "from")
-    assert _text(src) == "Source: ServiceNow Documentation > Create an SLA definition"
-    (label,) = _by_class(src, "src-label")
-    assert _text(label) == "Source"
-    assert [b for b in src.iter("button") if b.get("aria-label") == "Open page: Create an SLA definition"]
+    assert not _by_class(body, "from")
+    (cite,) = _by_class(body, "cite")
+    assert cite.tag == "button" and _text(cite) == "1"
+    assert cite.get("aria-label") == "Source 1: Create an SLA definition, Procedure"
+    pages = _card(press=[["button.tab", 2]])
+    assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
-    assert "var(--meta)" in _rule(css, ".from")
-    assert "text-transform: uppercase" in _rule(css, ".src-label")
-    # a book for a reference, not the page that marks where a menu path ends
-    (mark,) = [c for c in src if c.tag == "svg"]
-    assert mark.find("path").get("d").startswith("M8 4.5")
+    # one look for the number in the sentence and in the list: small, grey, in plain case
+    cite_css = _rule(css, ".cite, .src-n")
+    assert "var(--meta)" in cite_css and "text-transform" not in cite_css
 
 
 @needs_node
@@ -1010,7 +1013,7 @@ def test_the_open_step_is_one_box():
     root = _card(press=[["button.step-head", 1]])
     (box,) = _by_class(root, "step-body")
     assert "box" in box.get("class").split()
-    assert _by_class(box, "fields") and _by_class(box, "from") and _by_class(box, "next")
+    assert _by_class(box, "fields") and _by_class(box, "cite") and _by_class(box, "next")
 
 
 @needs_node
@@ -1021,8 +1024,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
-    assert "Source: ServiceNow Documentation > Create an SLA definition" in _text(body)
-    assert [b for b in body.iter("button") if b.get("aria-label") == "Open page: Create an SLA definition"]
+    assert [b for b in body.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
 
 
 @needs_node
@@ -1066,8 +1068,7 @@ def test_a_page_opens_from_an_arrow_named_for_screen_readers():
     assert [b.get("aria-label") for b in opens] == ["Open page: Create an SLA definition", "Open page: SLA conditions"]
     assert all(_text(b) == "" and b.find(".//svg") is not None for b in opens)
     step = _card()
-    (arrow,) = [b for b in step.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
-    assert _text(arrow) == "" and "Open page" not in _text(_by_class(step, "from")[0])
+    assert not [b for b in step.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
 
 
 def _rule(css: str, selector: str) -> str:
@@ -1083,7 +1084,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     in a fixed height and reads even already."""
     css = _style()
     trim = "text-box: trim-both cap alphabetic"
-    for selector in (".task-head h1, .task-head .rel", ".say > span", ".from > span", ".row-text"):
+    for selector in (".task-head h1, .task-head .rel", ".say > span", ".row-text"):
         assert trim in _rule(css, selector), selector
     # the title's capitals stand as far from the top as the text from the sides: 16px of the
     # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
@@ -1096,7 +1097,6 @@ def test_the_cards_space_is_measured_to_its_letters():
     assert "padding: var(--s4) 0" in _rule(css, ".row-box")
     assert "margin-block: calc((1cap - 32px) / 2)" in _rule(css, ".row-box > .ib")
     # the page icon on the first line's capitals, however many lines the line wraps to
-    assert "margin-block: calc((1cap - 12px) / 2)" in _rule(css, ".from > svg")
 
 
 @needs_node

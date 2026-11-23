@@ -284,14 +284,15 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
-/* Where the step comes from: a caption, smaller and grey, a book before it. */
-.from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
-.from > svg { justify-self: center; width: 12px; height: 12px; margin-block: calc((1cap - 12px) / 2); } /* on the first line's capitals, overhanging them alike */
-.from > span { text-box: trim-both cap alphabetic; }
-.src-label { font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
-.from b { font-weight: 500; color: var(--ink); }
-.from .ib { width: 20px; height: 16px; margin-left: var(--s1); vertical-align: top; }
-.from .ib svg { width: 12px; height: 12px; }
+/* The page a step comes from: a small number at the end of its sentence, as answers cite
+   everywhere, the same number the page has in Sources and drawn alike there. It opens the page,
+   and names it on hover and to a screen reader. An inline target in a sentence is exempt from
+   the 24px target size (WCAG 2.2, 2.5.8). */
+.cite, .src-n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 var(--s1); border-radius: 4px;
+  background: var(--bg); color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cite { margin-left: var(--s1); vertical-align: 1px; }
+button.cite:hover { color: var(--ink); }
+.src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
@@ -406,7 +407,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "Menu", menuPath: "Menu path",
-    steps: "Steps", next: (name) => "Next: " + name, source: "Source", docsName: "ServiceNow Documentation", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
+    steps: "Steps", next: (name) => "Next: " + name, cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -429,7 +430,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "Meny", menuPath: "Menysti",
-    steps: "Steg", next: (name) => "Neste: " + name, source: "Kilde", docsName: "ServiceNow-dokumentasjonen", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
+    steps: "Steg", next: (name) => "Neste: " + name, cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -985,7 +986,7 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", act: "M6 6l8 3.3-3.5 1.2L9.3 14zM6 1.5v2M1.5 6h2M2.8 2.8l1.4 1.4M9.2 2.8L7.8 4.2M2.8 9.2l1.4-1.4", book: "M8 4.5C6.8 3.5 5 3 2 3v9.5c3 0 4.8.5 6 1.5 1.2-1 3-1.5 6-1.5V3c-3 0-4.8.5-6 1.5zM8 4.5V14", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", act: "M3 8h10M9 4l4 4-4 4", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -1053,17 +1054,20 @@ function showSummary(result) {
     // One list down the card; the open step shows its body, the steps above it count as done.
     const list = el("ol", { class: "steps", "aria-label": T("steps") });
     let at = 0;
-    const from = (n) => {
+    const cite = (n) => {
+      // the page's number in Sources, at the end of the sentence; it opens the page
       const s = byN.get(n);
       if (!s) return null;
-      // A caption: where the step comes from, as a path from the docs to the page.
-      return el("p", { class: "from" }, icon("book"), el("span", {}, el("span", { class: "src-label", text: T("source") }), ": " + T("docsName") + " > ", el("b", { text: s.title }),
-        WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null));
+      const page = (s.title || s.id) + (s.section ? ", " + s.section : "");
+      const label = T("cite", s.n, page);
+      return WEB.test(String(s.url || ""))
+        ? el("button", { class: "cite", type: "button", "aria-label": label, title: label, text: String(s.n), onclick: (e) => openLink(s.url, e.currentTarget) })
+        : el("span", { class: "cite", title: label, text: String(s.n) });
     };
     const body = (step, i) => {
-      // What to do leads, a pointer before it; the names on screen are set heavier, as the docs
-      // set them in bold.
-      const inside = [el("p", { class: "say" }, icon("act"), el("span", {}, onScreen(step.text)))];
+      // What to do leads, an arrow before it; the names on screen are set heavier, as the docs
+      // set them in bold; the page it comes from is the number after it.
+      const inside = [el("p", { class: "say" }, icon("act"), el("span", {}, onScreen(step.text), cite(step.source)))];
       if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
@@ -1072,7 +1076,6 @@ function showSummary(result) {
           f.value ? el("span", { class: "val", text: f.value })
             : el("span", { class: "val own" }, T(f.choice ? "pickOne" : "enterOwn"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null),
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
-      inside.push(from(step.source));
       if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
       return el("div", { class: "step-body box", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
     };
@@ -1115,7 +1118,8 @@ function showSummary(result) {
       el("td", { role: "cell", "data-label": T("default") }, pr.default ? el("code", { class: "dv", text: pr.default }) : null),
       el("td", { role: "cell", class: "pd", text: pr.description || "" })))))));
   if (kinds.length) views.push({ name: T(both ? "tech" : tables.length ? "tables" : "properties"), count: String(tables.length + props.length), body: el("div", { class: "tech-view" }, kinds) });
-  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
+  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
+    el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
     WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });
   if (views.length) {
