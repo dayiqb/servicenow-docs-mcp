@@ -173,9 +173,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 
 /* The task card: one per answer. One line only, under the head; everything else is grouped by
    space and by boxes outlined in the line colour, with the panel's margin on both sides. The steps,
-   the tables and properties and the pages are three tabs, so the card stays low and shows one
+   the tables, the properties and the pages are a tab each, so the card stays low and shows one
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
-   and the open step's text stands under its name, its fields folding under it in one box. */
+   and the open step is a box under its name, its text the title, its fields folding under it. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
   margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
@@ -255,36 +255,38 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* A box is outlined in the card's line colour, not filled: the line is drawn inside its edge,
    so the space to the letters stays as measured. */
 .box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--line); }
-/* The open step under its name, on the card: what to do and the fields in the one box,
-   16px apart (the name's row holds 16px under its baseline). The next step opens from its own
-   name, so the step ends with its fields. */
+/* The open step under its name, on the card, in one box that starts where the name does (the
+   name's row holds 16px under its baseline). The next step opens from its own name, so the step
+   ends with its box. */
 .step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
-/* What to do: the sentence, the names on screen heavier, starting 24px in. Where the step has
-   fields, a chevron on the first line's capitals folds them away and back (a disclosure, as the
-   menu path's), and the whole line is its target: the button's ::after covers the line, and
-   the source number sits above it so it still opens its page. */
-.say { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); max-width: var(--prose); align-items: start; }
-.say-toggle { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-block: calc((1cap - 16px) / 2); color: var(--ink-2); }
-.say-toggle::after { content: ""; position: absolute; inset: calc(var(--s1) * -1); border-radius: var(--radius-sm); }
+/* What to do is the box's title: the sentence, the names on screen heavier, the card's padding
+   to its letters (24px, 16px on a phone). Where the step has fields, a chevron on the first
+   line's capitals folds them away and back (a disclosure, as the menu path's), and the whole
+   title row is its target: the button's ::after covers the row, and the source number sits
+   above it so it still opens its page. With the fields open, 16px to the line over the first,
+   as between fields. */
+.say { position: relative; display: flex; align-items: flex-start; gap: var(--s2); padding: var(--pad); }
+.say:has(+ .fields:not([hidden])) { padding-bottom: var(--s4); }
+.say-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-block: calc((1cap - 16px) / 2); color: var(--ink-2); }
+.say-toggle::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
 .say-toggle:focus-visible { outline: none; }
-.say-toggle:focus-visible::after { outline: 2px solid var(--ring); }
+.say-toggle:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
 .say:hover .say-toggle { color: var(--ink); }
 .say-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.say > span:last-child { text-box: trim-both cap alphabetic; }
+.say > span:last-child { min-width: 0; max-width: var(--prose); text-box: trim-both cap alphabetic; }
 .say .ui { font-weight: 500; }
 .say .cite { position: relative; }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
-   One box holds the step's fields, and a thin line across both columns between them;
+   They stand under the step's title in its box, a thin line across both columns over each;
    the fields share the list's two columns, so every value starts on one edge. The space is
    measured to the letters, not the line box: each field's text is trimmed to its capitals and
-   its baseline, so the list's padding less 16px, and 16px in a field, read as the card's padding
-   at the edges (24px, 16px on a phone) and 16px either side of a line. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: calc(var(--pad) - var(--s4)) var(--pad); }
-.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
+   its baseline, so the list's padding less 16px under them, and 16px in a field, read as the
+   card's padding at the box's foot (24px, 16px on a phone) and 16px either side of a line. */
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); padding: 0 var(--pad) calc(var(--pad) - var(--s4)); }
+.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; border-top: 0.5px solid var(--line); }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
-.field + .field { border-top: 0.5px solid var(--line); }
 .field dt { min-width: 0; }
 .fl { display: block; color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
 .field .req { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
@@ -322,12 +324,9 @@ button.cite:hover { color: var(--ink); }
 .row-note { display: block; margin-top: var(--s1); }
 .row-box .act { flex: none; }
 
-/* Tables and properties: under a heading each when the tab holds both, 32px between them. The
-   tables are a tree, as the schema map and the table hierarchy draw them. Its rows are 32px, as
+/* The tables and the properties, a tab each, so neither needs a heading. The tables are a tree, as the schema map and the table hierarchy draw them. Its rows are 32px, as
    the menu's: the box keeps the card's padding to the letters, (32px - capitals) / 2 of air in a
    row taken off. A line hangs from each table and bends into the ones under it, 24px in. */
-.tech-part + .tech-part { margin-top: var(--s8); }
-.tech-h { margin-bottom: var(--s4); font: 600 var(--secondary)/1.4 var(--sans); text-box: trim-both cap alphabetic; }
 .schema { --air: calc((32px - 1cap) / 2); padding: calc(var(--pad) - var(--air)) var(--pad); font-size: var(--secondary); }
 .schema ul { margin-left: 8px; padding-left: 16px; }
 .schema li { position: relative; }
@@ -419,7 +418,7 @@ const WORDS = {
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "All", menuPath: "Menu path",
     steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
-    tech: "Tables and properties", sources: "Sources", openPage: "Open page",
+    sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
   },
@@ -442,7 +441,7 @@ const WORDS = {
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "All", menuPath: "Menysti",
     steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
-    tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
+    sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
   },
@@ -1083,10 +1082,10 @@ function showSummary(result) {
       // page it comes from is the number after it. Where the step has fields, the line folds them.
       const has = (step.fields || []).length > 0;
       const toggle = has ? el("button", { class: "say-toggle", type: "button", "aria-expanded": String(!shut.has(i)), "aria-controls": "fields-" + i, "aria-labelledby": "say-" + i },
-        el("span", { class: "chev" }, icon("right"))) : el("span", { "aria-hidden": "true" });
+        el("span", { class: "chev" }, icon("right"))) : null;
       const inside = [el("p", { class: "say" }, toggle, el("span", {}, el("span", { id: "say-" + i }, onScreen(step.text)), cite(step.source)))];
       if (has) {
-        const fields = el("dl", { class: "fields box", id: "fields-" + i }, step.fields.map((f) => el("div", { class: "field" },
+        const fields = el("dl", { class: "fields", id: "fields-" + i }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
           // the choices only where the pick is left open, on the line that says to pick: once
@@ -1102,7 +1101,7 @@ function showSummary(result) {
         });
         inside.push(fields);
       }
-      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
+      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, el("div", { class: "step-card box" }, inside));
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
     function draw() {
@@ -1132,18 +1131,15 @@ function showSummary(result) {
       up ? el("span", { class: "tbl-how", text: T(tb.extends ? "extends" : "references") }) : null);
     return el("li", {}, row, under(tb.name).length ? branch(tb.name, {}) : null);
   }));
-  const kinds = [];
-  const both = tables.length && props.length;
-  const part = (key, body) => kinds.push(el("section", { class: "tech-part" }, both ? el("h2", { class: "tech-h", text: T(key) }) : null, body));
-  if (tables.length) part("tables", branch("", { class: "schema box", "aria-label": T("tables") }));
-  if (props.length) part("properties", el("div", { class: "props-box box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
+  // A tab each: the tab names what it holds, so the box under it needs no heading.
+  if (tables.length) views.push({ name: T("tables"), count: String(tables.length), body: branch("", { class: "schema box", "aria-label": T("tables") }) });
+  if (props.length) views.push({ name: T("properties"), count: String(props.length), body: el("div", { class: "props-box box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ["name", "default", "description"].map((k) => el("th", { scope: "col", role: "columnheader", text: T(k) })))),
     el("tbody", { role: "rowgroup" }, props.map((pr) => el("tr", { role: "row" },
       // each value in one span, so on a phone it is one cell beside its column's name
       el("td", { role: "cell", "data-label": T("name") }, el("span", {}, el("code", { class: "nm" }, breakable(pr.name)))),
       el("td", { role: "cell", "data-label": T("default") }, el("span", {}, pr.default ? el("code", { class: "dv", text: pr.default }) : null)),
-      el("td", { role: "cell", class: "pd", "data-label": T("description") }, el("span", { text: pr.description || "" }))))))));
-  if (kinds.length) views.push({ name: T(both ? "tech" : tables.length ? "tables" : "properties"), count: String(tables.length + props.length), body: el("div", { class: "tech-view" }, kinds) });
+      el("td", { role: "cell", class: "pd", "data-label": T("description") }, el("span", { text: pr.description || "" }))))))) });
   if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),

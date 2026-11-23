@@ -423,7 +423,7 @@ def test_every_string_exists_in_english_and_norwegian():
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
     made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn",
-            "tech", "extends", "references"}  # fmt: skip
+            "extends", "references"}  # fmt: skip
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -825,18 +825,21 @@ def test_the_steps_are_one_list_down_the_card_the_first_open():
 @needs_node
 def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
     """The step's sentence is the action, so it leads, and the names to look for on screen are
-    in a heavier weight, as the docs set them in bold. A step with nothing to fold has no mark
-    before it, but its text starts where the others' does."""
+    in a heavier weight, as the docs set them in bold. It heads the step's box, the box's title:
+    a step with nothing to fold has the box too, its text 24px in from the box's edge."""
     (body,) = _by_class(_card(), "step-body")
-    (say,) = _by_class(body, "say")
+    (card,) = list(body)
+    assert card.get("class").split() == ["step-card", "box"]
+    (say,) = list(card)
+    assert "say" in say.get("class").split()
     assert not _by_class(say, "say-toggle") and not [c for c in say if c.tag == "svg"]
-    (gap, words) = list(say)
-    assert gap.get("aria-hidden") == "true" and not _text(gap)
+    (words,) = list(say)
     assert _text(words) == "Open SLA Definitions and select New.1" and "**" not in _text(say)
     assert [_text(b) for b in _by_class(say, "ui")] == ["SLA Definitions", "New"]
     css = _style()
     assert "font-weight: 500" in _rule(css, ".say .ui")
-    assert "grid-template-columns: 16px minmax(0, 1fr)" in _rule(css, ".say")
+    head = _rule(css, ".say")
+    assert "padding: var(--pad)" in head and "display: flex" in head and "gap: var(--s2)" in head
 
 
 @needs_node
@@ -865,6 +868,9 @@ def test_what_to_do_folds_the_fields_under_it():
     assert "margin-block: calc((1cap - 16px) / 2)" in _rule(css, ".say-toggle")  # adds no height
     assert "position: relative" in _rule(css, ".say")
     assert "position: absolute" in _rule(css, ".say-toggle::after")
+    assert "inset: 0" in _rule(css, ".say-toggle::after")  # the whole title row, its padding too
+    # with the fields open, 16px from the title to the line over the first field, as between fields
+    assert "padding-bottom: var(--s4)" in _rule(css, ".say:has(+ .fields:not([hidden]))")
     assert "position: relative" in _rule(css, ".say .cite")  # above the line's target
 
 
@@ -878,7 +884,7 @@ def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     (cite,) = _by_class(body, "cite")
     assert cite.tag == "button" and _text(cite) == "1"
     assert cite.get("aria-label") == "Source 1: Create an SLA definition, Procedure"
-    pages = _card(press=[["button.tab", 2]])
+    pages = _card(press=[["button.tab", 3]])
     assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
     # one look for the number in the sentence and in the list: small, grey, in plain case
@@ -953,20 +959,23 @@ def test_an_open_step_ends_with_its_fields_and_the_next_step_opens_from_its_name
 
 
 @needs_node
-def test_the_steps_the_tables_and_the_sources_are_three_tabs():
-    """One thing at a time, the card stays low: the steps first, the tables and the pages a tab
-    away, each saying how many it holds."""
+def test_the_steps_the_tables_the_properties_and_the_sources_are_four_tabs():
+    """One thing at a time, the card stays low: the steps first, the tables, the properties and
+    the pages a tab away each, each saying how many it holds."""
     root = _card()
     tabs = _by_class(root, "tab")
-    assert [t.get("role") for t in tabs] == ["tab"] * 3
-    assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == ["Steps", "Tables and properties", "Sources"]
-    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "3", "2"]
-    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
+    assert [t.get("role") for t in tabs] == ["tab"] * 4
+    assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == ["Steps", "Tables", "Properties", "Sources"]
+    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "2", "1", "2"]
+    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false", "false"]
     assert _steps(root) and not _by_class(root, "row-box")
     data = _card(press=[["button.tab", 1]])
-    assert [_text(n) for n in _by_class(data, "nm")] == ["contract_sla", "task_sla", "com.snc.sla.workflow.run_for_breached"]
-    assert not _steps(data)
-    pages = _card(press=[["button.tab", 2]])
+    assert [_text(n) for n in _by_class(data, "nm")] == ["contract_sla", "task_sla"]
+    assert not _steps(data) and not _by_class(data, "props")
+    props = _card(press=[["button.tab", 2]])
+    assert [_text(n) for n in _by_class(props, "nm")] == ["com.snc.sla.workflow.run_for_breached"]
+    assert not _by_class(props, "schema")
+    pages = _card(press=[["button.tab", 3]])
     assert [_text(t) for t in _by_class(pages, "src-title")] == ["Create an SLA definition", "SLA conditions"]
 
 
@@ -1002,7 +1011,7 @@ def test_the_tables_hang_from_one_another_as_the_schema_map_draws_them():
 def test_the_properties_are_a_table_of_name_default_and_description():
     """As the docs' own property tables: one row a property, its name, default value and what
     it does in columns, with headers a screen reader reads with each cell."""
-    root = _card(press=[["button.tab", 1]])
+    root = _card(press=[["button.tab", 2]])
     (table,) = _by_class(root, "props")
     assert table.tag == "table"
     heads = list(table.iter("th"))
@@ -1019,21 +1028,22 @@ def test_the_properties_are_a_table_of_name_default_and_description():
 
 
 @needs_node
-def test_the_tab_has_a_heading_for_each_kind_and_is_named_for_what_it_holds():
+def test_a_tab_is_there_only_when_it_holds_something_and_needs_no_heading():
+    """The tab names what it holds, so the box under it needs no heading of its own."""
     both = _card(press=[["button.tab", 1]])
-    assert [_text(h) for h in _by_class(both, "tech-h")] == ["Tables", "Properties"]
-    tables = _card(press=[["button.tab", 1]], properties=[])
-    assert _text(_by_class(tables, "tab-name")[1]) == "Tables" and not _by_class(tables, "tech-h")
-    props = _card(press=[["button.tab", 1]], tables=[])
-    assert _text(_by_class(props, "tab-name")[1]) == "Properties" and not _by_class(props, "tech-h")
+    assert not _by_class(both, "tech-h") and not _by_class(both, "tech-part")
+    tables = _card(properties=[])
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(tables, "tab")] == ["Steps", "Tables", "Sources"]
+    props = _card(tables=[])
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(props, "tab")] == ["Steps", "Properties", "Sources"]
 
 
 @needs_node
 def test_the_tables_and_properties_have_nothing_to_copy():
     """A name is read to find it in the instance, not pasted: the copy buttons had no job."""
-    root = _card(press=[["button.tab", 1]])
-    (panel,) = _by_class(root, "tab-panel")
-    assert not list(panel.iter("button"))
+    for tab in (1, 2):
+        (panel,) = _by_class(_card(press=[["button.tab", tab]]), "tab-panel")
+        assert not list(panel.iter("button"))
 
 
 @needs_node
@@ -1045,19 +1055,22 @@ def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
     ]}  # fmt: skip
     root = _card(press=[["button.tab", 1]], tables=None, properties=None, **old)
     assert [_text(n) for n in _by_class(_by_class(root, "schema")[0], "nm")] == ["task_sla"]
+    root = _card(press=[["button.tab", 2]], tables=None, properties=None, **old)
     assert [_text(n) for n in _by_class(_by_class(root, "props")[0], "nm")] == ["com.snc.sla.workflow.run_for_breached"]
 
 
 @needs_node
 def test_an_open_steps_only_box_is_its_fields():
-    """What to do stands on the card under the step's name; the one grey box holds the fields,
-    the part to read across in pairs."""
+    """The step's box holds what to do as its title and the fields under it, the part to read
+    across in pairs."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     assert "box" not in body.get("class").split()
-    assert [c.get("class").split()[0] for c in body] == ["say", "fields"]
+    (card,) = list(body)
+    assert "box" in card.get("class").split()
+    assert [c.get("class").split()[0] for c in card] == ["say", "fields"]
     (fields,) = _by_class(body, "fields")
-    assert "box" in fields.get("class").split()
+    assert "box" not in fields.get("class").split()  # one box: the step's
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
     # the name, what to do and the fields 16px apart, to the letters and the box's edge
@@ -1073,7 +1086,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
-    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables", "Properties", "Sources"]
     (body,) = _by_class(root, "step-body")
     assert [b for b in body.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
 
@@ -1114,7 +1127,7 @@ def test_the_tabs_stay_on_one_line_and_scroll_sideways():
 
 @needs_node
 def test_a_page_opens_from_an_arrow_named_for_screen_readers():
-    root = _card(press=[["button.tab", 2]])
+    root = _card(press=[["button.tab", 3]])
     opens = [b for b in root.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
     assert [b.get("aria-label") for b in opens] == ["Open page: Create an SLA definition", "Open page: SLA conditions"]
     assert all(_text(b) == "" and b.find(".//svg") is not None for b in opens)
@@ -1221,12 +1234,13 @@ def test_the_tables_and_the_pages_are_one_grey_box_with_a_line_between_rows():
 
 @needs_node
 def test_the_rows_of_a_tab_share_one_box():
-    root = _card(press=[["button.tab", 2]])
+    root = _card(press=[["button.tab", 3]])
     (box,) = _by_class(root, "row-boxes")
     assert "box" in box.get("class").split()
     assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))
-    tech = _card(press=[["button.tab", 1]])
-    assert [b for b in _by_class(tech, "box") if b.tag in ("ul", "div")] == _by_class(tech, "schema") + _by_class(tech, "props-box")
+    for tab, kind in ((1, "schema"), (2, "props-box")):
+        tech = _card(press=[["button.tab", tab]])
+        assert [b for b in _by_class(tech, "box") if b.tag in ("ul", "div")] == _by_class(tech, kind)
 
 
 def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
@@ -1309,19 +1323,18 @@ def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
     # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
     # card's padding at the edges and
     # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
-    assert "background" not in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst
+    assert "background" not in lst and "padding: 0 var(--pad) calc(var(--pad) - var(--s4))" in lst
     box = _rule(css, ".box")
     assert "background" not in box and "box-shadow: inset 0 0 0 1px var(--line)" in box
     # in forced colours a shadow is not drawn: there the box has a border
     assert ".box { border: 1px solid CanvasText; }" in css or ".dot, .box { border: 1px solid CanvasText; }" in css
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s4) 0" in field
+    # a line over every field: under the title too, inset as the others are
+    assert "border-top: 0.5px solid var(--line)" in field
     trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
     assert trim and "text-box: trim-both cap alphabetic" in trim.group(1)
-    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
-    assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
-    assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
-    assert not re.search(r"\.field \+ \.field::before", css)
+    assert not re.search(r"\.field \+ \.field", css)
 
 
 def _pair(css: str, name: str) -> tuple[str, str]:
