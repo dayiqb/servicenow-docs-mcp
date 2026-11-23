@@ -982,3 +982,13 @@ def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
     assert not re.search(r"\.field \+ \.field\s*\{", css)
     line = re.search(r"\.field \+ \.field::before\s*\{([^}]*)\}", css)
     assert line and "grid-column: 2" in line.group(1) and "border-top: 0.5px solid var(--line)" in line.group(1)
+
+
+def test_the_menu_box_stands_24px_above_the_heads_line():
+    """A list's own default margin (16px) under the menu box doubled the head's 16px to 32: the
+    box sets its margins itself, 8px under it and the head's 16px make 24."""
+    css = _style()
+    ctx = re.search(r"\.ctx\s*\{([^}]*)\}", css).group(1)
+    assert "margin: var(--s3) 0 var(--s2)" in ctx
+    head = re.search(r"\.task-head\s*\{([^}]*)\}", css).group(1)
+    assert "padding-bottom: var(--s4)" in head
