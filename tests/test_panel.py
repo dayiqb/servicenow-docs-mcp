@@ -968,3 +968,15 @@ def test_a_page_opens_from_an_arrow_named_for_screen_readers():
     step = _card()
     (arrow,) = [b for b in step.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
     assert _text(arrow) == "" and "Open page" not in _text(_by_class(step, "from")[0])
+
+
+def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
+    """A box for each field made a stack of boxes; one box holds the step's fields, and a line
+    on the box's own inset sets each apart, as wide as the text it separates."""
+    css = _style()
+    lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
+    assert "background: var(--bg)" in lst and "padding: 0 var(--s4)" in lst
+    field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
+    assert "background" not in field and "padding: var(--s3) 0" in field
+    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
+    assert between and "border-top: 1px solid var(--line)" in between.group(1)
