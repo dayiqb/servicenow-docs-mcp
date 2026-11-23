@@ -929,15 +929,24 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
 def test_a_list_field_left_to_the_user_lists_its_choices_and_one_with_a_value_does_not():
     """The choices are what someone needs when the docs leave the pick to them; once the docs
     say what to pick, the others are noise (an older server still sends them)."""
-    open_ = {"label": "Target", "value": "", "choice": True, "options": ["Response", "Resolution"], "required": True, "hint": ""}
+    open_ = {"label": "Target", "value": "", "choice": True, "options": ["Response", "Resolution"], "required": True, "hint": "What it times."}
+    three = {"label": "Type", "value": "", "choice": True, "options": ["SLA", "OLA", "Underpinning contract"], "required": False, "hint": ""}
     given = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA"], "required": False, "hint": ""}
-    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [open_, given]}])
-    (opts,) = _by_class(root, "opts")
-    assert [_text(i) for i in opts.findall("li")] == ["Response", "Resolution"]
-    assert opts.get("aria-label") == "Choices"
-    (row,) = _by_class(root, "opts-row")
-    assert _text(row).startswith("Choices: ")
-    assert [_text(v) for v in _by_class(root, "val")] == ["Pick one", "SLA"]
+    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [open_, three, given]}])
+    # what to do and what to pick on one line, the choices drawn as values are: then the hint
+    assert [_text(v) for v in _by_class(root, "val")] == [
+        "Pick one: Response or Resolution", "Pick one: SLA, OLA or Underpinning contract", "SLA",
+    ]  # fmt: skip
+    assert [_text(o) for o in _by_class(root, "opt")] == ["Response", "Resolution", "SLA", "OLA", "Underpinning contract"]
+    assert not _by_class(root, "opts-row")
+    # every value, given or one to pick from, is drawn alike
+    rule = re.search(r"\.val,\s*\.opt\s*\{([^}]*)\}", _style())
+    assert rule and "var(--field)" in rule.group(1) and "600" in rule.group(1)
+
+
+def test_a_hint_reads_as_a_note_under_the_value_not_a_third_instruction():
+    rule = re.search(r"\.field \.hint\s*\{([^}]*)\}", _style())
+    assert rule and "var(--meta)" in rule.group(1) and "var(--ink-2)" in rule.group(1)
 
 
 

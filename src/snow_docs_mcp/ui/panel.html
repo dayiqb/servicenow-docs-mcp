@@ -233,10 +233,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .fl { display: block; color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
 .field .req { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
 .field dd { min-width: 0; margin: 0; }
-.val { display: block; color: var(--field); font: 600 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
+/* What to set: a value the docs give, or what to do ("Pick one:") with the choices drawn as
+   values are. Under it the hint, smaller: a note on the value, not a third instruction. */
+.val { display: block; font: 400 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
+.val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
-.hint, .opts-row { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.opts { display: inline; } .opts li { display: inline; } .opts li:not(:last-child)::after { content: ", "; color: var(--ink-2); font-weight: 400; }
+.field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
 .from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
 .from > svg { width: 16px; height: 1.25rem; }
 .from b { font-weight: 500; color: var(--ink); }
@@ -306,7 +308,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "Menu", menuPath: "Menu path", copy: (name) => "Copy " + name, copied: "Copied",
-    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", choices: "Choices",
+    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
   },
   nb: {
@@ -327,7 +329,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "Meny", menuPath: "Menysti", copy: (name) => "Kopier " + name, copied: "Kopiert",
-    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", choices: "Valg",
+    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
   },
 };
@@ -911,6 +913,8 @@ function pageArrow(url, title, T) {
   const label = T("openPage") + ": " + title;
   return el("button", { class: "ib", type: "button", "aria-label": label, title: label, onclick: (e) => openLink(url, e.currentTarget) }, icon("open"));
 }
+// "A, B or C", each choice drawn as a value is.
+const choiceList = (options, T) => options.flatMap((o, i) => [i ? (i === options.length - 1 ? " " + T("or") + " " : ", ") : null, el("b", { class: "opt", text: o })]);
 const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 function showSummary(result) {
   // The card keeps the docs' language, English, in every host and from first draw to last: it
@@ -969,10 +973,10 @@ function showSummary(result) {
       if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
-          f.value ? el("span", { class: "val", text: f.value }) : el("span", { class: "val own", text: T(f.choice ? "pickOne" : "enterOwn") }),
-          // the choices only where the pick is left open; once the docs name one, the rest is noise
-          !f.value && (f.options || []).length ? el("p", { class: "opts-row" }, T("choices") + ": ",
-            el("ul", { class: "opts", "aria-label": T("choices") }, f.options.map((o) => el("li", { text: o })))) : null,
+          // the choices only where the pick is left open, on the line that says to pick: once
+          // the docs name one, the rest is noise
+          f.value ? el("span", { class: "val", text: f.value })
+            : el("span", { class: "val own" }, T(f.choice ? "pickOne" : "enterOwn"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null),
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
       inside.push(from(step.source));
       if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
