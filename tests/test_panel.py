@@ -1009,3 +1009,32 @@ def test_a_line_under_the_tabs_with_the_same_space_on_either_side():
     assert "padding-top: var(--s4)" in re.search(r"\.tab-panel\s*\{([^}]*)\}", css).group(1)
     steps = re.search(r"\.steps\s*\{([^}]*)\}", css)
     assert steps and "margin-top: -10px" in steps.group(1)
+
+
+def _rule(css: str, selector: str) -> str:
+    found = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    assert found, selector
+    return found.group(1)
+
+
+def test_the_cards_space_is_measured_to_its_letters():
+    """Wherever text meets the edge of a box on the card, its line is trimmed to its capitals
+    and its baseline, so the space set is the space seen (a 14px line puts 5px of air over its
+    capitals). Controls (tabs, step rows, the menu row) keep their boxes: their text is centred
+    in a fixed height and reads even already."""
+    css = _style()
+    trim = "text-box: trim-both cap alphabetic"
+    for selector in (".task-head h1, .task-head .rel", ".say", ".from > span", ".row-text"):
+        assert trim in _rule(css, selector), selector
+    # the title's capitals stand as far from the top as the text from the sides: 16px of the
+    # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
+    assert "margin-top: var(--s2)" in _rule(css, ".task-head")
+    narrow = css.split("@media (max-width: 30rem)", 1)[1]
+    assert "margin-top: var(--s1)" in _rule(narrow, ".task-head")
+    assert "margin-top: var(--s1)" in _rule(narrow, ".task-head .rel")  # 8px under the title
+    # a row: 16px to its letters all round; the copy or open button centred on the name's
+    # capitals, overhanging the text by as much above as below so it adds no height
+    assert "padding: var(--s4) var(--s3) var(--s4) var(--s4)" in _rule(css, ".row-box")
+    assert "margin-block: calc((1cap - 32px) / 2)" in _rule(css, ".row-box > .ib")
+    # the page icon on the first line's capitals, however many lines the line wraps to
+    assert "margin-top: calc((1cap - 16px) / 2)" in _rule(css, ".from > svg")

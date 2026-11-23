@@ -170,8 +170,13 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    and the open step's text, form, source and Next sit in one box. A row of names is one box,
    its copy button inside it. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding-bottom: var(--s4);
-  margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
+  margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
+/* Wherever text meets the edge of a box on the card, its line is trimmed to its capitals and
+   its baseline, so the space set is the space seen. Controls keep their boxes: their text is
+   centred in a fixed height and reads even already. The title's capitals stand as far from
+   the top as the text stands from the sides: the body's 16px and 8px more. */
+.task-head h1, .task-head .rel { text-box: trim-both cap alphabetic; }
 .rel { color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); white-space: nowrap; }
 /* Where: one box, the label beside its value. The menu path folds to where it
    ends, the name to type in the navigator; open, each level has a line, indented under the last. */
@@ -225,7 +230,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 .box { border-radius: var(--radius-lg); background: var(--box); }
 .step-body { margin: var(--s1) 0 var(--s3) calc(24px + var(--s3)); padding: var(--s4); }
-.say { max-width: var(--prose); }
+.say { max-width: var(--prose); text-box: trim-both cap alphabetic; }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
@@ -249,15 +254,20 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
 .from { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); align-items: start; margin-top: var(--s4); color: var(--ink-2); font-size: var(--secondary); line-height: 1.25rem; }
-.from > svg { width: 16px; height: 1.25rem; }
+.from > svg { width: 16px; height: 16px; margin-top: calc((1cap - 16px) / 2); } /* on the first line's capitals */
+.from > span { text-box: trim-both cap alphabetic; }
 .from b { font-weight: 500; color: var(--ink); }
 .from .ib { width: 24px; height: 20px; margin-left: var(--s1); vertical-align: top; }
 .next-row { margin-top: var(--s4); }
 .next { background: var(--bg); }
 
 .row-boxes > li + li { margin-top: var(--s2); }
-.row-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
-.row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
+/* A row: 16px to its letters all round. Its button is centred on the name's capitals and
+   overhangs the text by as much above as below (half of 32px less the capitals), so it adds no
+   height: a row of one line is as even as a row of three. */
+.row-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s4) var(--s3) var(--s4) var(--s4); }
+.row-box > .ib { margin-block: calc((1cap - 32px) / 2); font-size: var(--secondary); }
+.row-text { flex: 1 1 auto; min-width: 0; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; text-box: trim-both cap alphabetic; }
 .nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
 .nm .eq { color: var(--done); }
 .src-title { display: block; color: var(--ink); font-weight: 500; }
@@ -277,7 +287,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 @media (max-width: 30rem) { body { --pad: var(--s4);
   padding: calc(var(--s3) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s4) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px)); }
   /* Narrow: the release under the title. */
-  .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; }
+  .task-head { grid-template-columns: minmax(0, 1fr); margin-top: var(--s1); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
   .ctx { grid-template-columns: minmax(0, 1fr); padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
