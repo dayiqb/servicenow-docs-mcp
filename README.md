@@ -195,7 +195,7 @@ the extension. Long text scrolls inside the panel.
   *Switch to Brazil* shows the same page in the other release.
 - **The task as one card.** When an answer tells you how to set something up or do something
   in the instance, Claude ends it with one card instead of repeating the steps in text. It
-  heads with the task, the menu path (with a copy button) and the role. Three tabs follow:
+  heads with the task and the menu path, folded to where it ends. Three tabs follow:
   the steps, the tables and properties, and the pages. The steps run down the card; the open
   one shows what to do, the fields of the form it fills (each label as the form shows it,
   whether it is required, what to select or enter, the options and what they mean) and the

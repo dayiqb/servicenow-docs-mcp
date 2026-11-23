@@ -65,7 +65,6 @@ CARD = {
     "title": "Create an incident",
     "language": "en",
     "where": "All > Incident > Create New",
-    "role": "itil",
     "steps": STEPS,
     "tech": TECH,
 }
@@ -74,7 +73,7 @@ CARD = {
 def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
     r = call(**CARD)
     assert r["ok"] and r["title"] == "Create an incident" and r["release"] == "australia"
-    assert r["where"] == ["All", "Incident", "Create New"] and r["role"] == "itil"
+    assert r["where"] == ["All", "Incident", "Create New"] and "role" not in r
     assert [s["name"] for s in r["steps"]] == ["Open", "Fill in"]
     fields = r["steps"][1]["fields"]
     assert fields[0] == {
@@ -148,7 +147,7 @@ def test_a_card_is_a_summary_not_a_dump(docs):
 
 def test_without_a_panel_the_text_result_says_the_same_briefly(docs):
     text = anyio.run(_call, CARD).content[0].text
-    for said in ("All > Incident > Create New", "itil", "Open the incident list", "Priority",
+    for said in ("All > Incident > Create New", "Open the incident list", "Priority",
                  "1 - Critical", "glide.incident.x"):  # fmt: skip
         assert said in text, said
 
@@ -211,3 +210,22 @@ def test_the_text_result_names_the_options(docs):
     field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA"]}
     text = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]}).content[0].text
     assert "SLA, OLA" in text
+
+
+def test_the_card_names_no_role(docs):
+    """Whoever uses the docs extension is an admin: a role on the card says nothing to them."""
+
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    assert "role" not in tool.input_schema["properties"]
+    assert "role" not in tool.description.lower()
+    assert "Role" not in anyio.run(_call, CARD).content[0].text
+
+
+def test_a_caller_that_still_gives_a_role_gets_its_card(docs):
+    """Desktop keeps the tool list it read until it restarts: an older list still sends a role."""
+    r = call(**{**CARD, "role": "itil"})
+    assert r["ok"] and "role" not in r

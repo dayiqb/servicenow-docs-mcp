@@ -173,12 +173,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
 .rel { color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); white-space: nowrap; }
-/* Where and who: one box, a label column and a value column. The menu path folds to where it
+/* Where: one box, the label beside its value. The menu path folds to where it
    ends, the name to type in the navigator; open, each level has a line, indented under the last. */
 .ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); margin-top: var(--s3); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
 .ctx dt { color: var(--ink-2); font: 400 var(--secondary)/32px var(--sans); }
 .ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--sans); }
-.ctx dd.code { font-family: var(--mono); }
 .path-line { display: flex; align-items: flex-start; gap: var(--s1); }
 .path-line > .ib { margin-left: auto; }
 /* The path as a file tree draws it: a chevron on the row that folds, a folder for each menu
@@ -270,7 +269,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   /* Narrow: the release under the title. */
   .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
-  .ctx { grid-template-columns: minmax(0, 1fr); padding-top: var(--s2); } .ctx dt { line-height: 1.4; } .ctx dd + dt { margin-top: var(--s1); }
+  .ctx { grid-template-columns: minmax(0, 1fr); padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
@@ -307,7 +306,7 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    role: "Role", menu: "Menu", menuPath: "Menu path", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    menu: "Menu", menuPath: "Menu path", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
     steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", select: "Select", enter: "Enter", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
   },
@@ -328,7 +327,7 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    role: "Rolle", menu: "Meny", menuPath: "Menysti", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    menu: "Meny", menuPath: "Menysti", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
     steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", select: "Velg", enter: "Skriv", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
   },
@@ -955,7 +954,6 @@ function showSummary(result) {
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line));
     }
   }
-  if (result.role) ctx.push(el("dt", { text: T("role") }), el("dd", { class: "code", text: result.role }));
   if (ctx.length) head.append(el("dl", { class: "ctx box" }, ctx));
   const parts = [head];
 

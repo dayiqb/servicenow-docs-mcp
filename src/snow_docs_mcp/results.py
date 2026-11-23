@@ -290,7 +290,6 @@ class SummaryResult(BaseModel):
     language: str = Field("en", description="The language of the card's own words: en or nb.")
     release: str = Field("", description="The release of every source; empty when they differ.")
     where: list[str] = Field([], description="The menu path, one entry per level.")
-    role: str = ""
     steps: list[SummaryStep] = []
     tech: list[SummaryRow] = []
     sources: list[SummarySource] = []

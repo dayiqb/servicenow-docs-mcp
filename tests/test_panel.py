@@ -677,7 +677,7 @@ def test_the_other_release_is_one_button_on_the_line_that_names_the_release():
 
 _CARD = {
     "ok": True, "message": "", "title": "Create an SLA definition", "language": "en", "release": "australia",
-    "where": ["All", "Service Level Management", "SLA", "SLA Definitions"], "role": "admin",
+    "where": ["All", "Service Level Management", "SLA", "SLA Definitions"],
     "steps": [
         {"name": "Open", "text": "Open SLA Definitions and select New.", "source": 1, "fields": []},
         {"name": "Fill in", "text": "Fill in the form.", "source": 1, "fields": [
@@ -715,14 +715,16 @@ def _steps(root: ET.Element) -> list[ET.Element]:
 
 
 @needs_node
-def test_the_card_heads_with_the_task_where_and_who():
+def test_the_card_heads_with_the_task_and_where():
     root = _card()
     assert _text(root.find(".//h1")) == "Create an SLA definition"
     assert _text(_by_class(root, "rel")[0]) == "Australia"
     (ctx,) = _by_class(root, "ctx")
     assert ctx.tag == "dl" and "box" in ctx.get("class").split()
-    assert [_text(d) for d in ctx.iter("dt")] == ["Menu", "Role"]
-    assert "admin" in _text(ctx)
+    assert [_text(d) for d in ctx.iter("dt")] == ["Menu"]
+    # an older server still sends a role: whoever reads the card is an admin, so it says nothing
+    old = _card(role="admin")
+    assert [_text(d) for d in _by_class(old, "ctx")[0].iter("dt")] == ["Menu"] and "admin" not in _text(old)
     assert [b for b in root.iter("button") if b.get("aria-label") == "Copy menu path"]
 
 
@@ -898,7 +900,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     """The card keeps the docs' language: its own words are English in any host, and stay so
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
-    assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu", "Role"]
+    assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
     assert "From Create an SLA definition" in _text(body)

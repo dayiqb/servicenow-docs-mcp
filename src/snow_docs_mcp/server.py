@@ -1624,14 +1624,13 @@ def snow_docs_summary(
     title: str,
     language: str = "en",
     where: str = "",
-    role: str = "",
     steps: list[SummaryStepIn] | None = None,
     tech: list[SummaryRowIn] | None = None,
 ) -> SummaryResult:
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
     Not for searches, reads or browsing along the way, and not for an answer with nothing to
-    do. The card shows the task, the menu path and the role, then the steps as tabs; a step
+    do. The card shows the task and the menu path, then the steps as tabs; a step
     that fills a form shows those fields as the form shows them, with what to pick and what it
     means. Under it: the tables and properties involved, and the pages it rests on. Take every
     step, field and row from passages the docs tools returned in this conversation and give
@@ -1647,7 +1646,6 @@ def snow_docs_summary(
         title: The task, in a few words ("Create an SLA definition").
         language: Not used: the card is in English. Kept for older callers.
         where: The menu path as the docs give it: "All > Service Level Management > SLA".
-        role: The role the docs say the task needs, if any.
         steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
             the form fields it fills (label, value, options for a list as the docs list
             them, required, hint).
@@ -1696,7 +1694,6 @@ def snow_docs_summary(
             language="en",  # the card keeps the docs' language
             release=releases.pop() if len(releases) == 1 else "",
             where=[c.strip() for c in where.split(">") if c.strip()],
-            role=role.strip(),
             steps=[
                 SummaryStep(
                     name=s.name.strip(),
@@ -1772,8 +1769,6 @@ def _summary_text(card: SummaryResult) -> str:
     lines = [f"Showing the card '{card.title}' to the user."]
     if card.where:
         lines.append("Where: " + " > ".join(card.where))
-    if card.role:
-        lines.append(f"Role: {card.role}")
     for i, s in enumerate(card.steps, 1):
         lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
         for f in s.fields:
