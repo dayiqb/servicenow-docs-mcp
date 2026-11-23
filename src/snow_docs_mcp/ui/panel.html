@@ -172,11 +172,21 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
 .rel { color: var(--ink-2); font: 400 var(--secondary)/1.4 var(--sans); white-space: nowrap; }
-.where { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--ink-2); }
-.path { font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
-.path .c { white-space: nowrap; } .path .s { color: var(--ink-2); padding: 0 var(--s1); }
-.who { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.who code { color: var(--ink); font: 500 var(--secondary)/1.4 var(--mono); }
+/* Where and who: one box, a label column and a value column. The menu path folds to where it
+   ends, the name to type in the navigator; open, each level has a line, indented under the last. */
+.ctx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); margin-top: var(--s3); padding: var(--s1) var(--s1) var(--s1) var(--s4); }
+.ctx dt { color: var(--ink-2); font: 400 var(--secondary)/32px var(--sans); }
+.ctx dd { margin: 0; min-width: 0; color: var(--ink); font: 500 var(--secondary)/32px var(--mono); }
+.path-line { display: flex; align-items: flex-start; gap: var(--s1); }
+.path-line > .ib { margin-left: auto; }
+.path-toggle { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; min-height: 32px; margin-left: calc(var(--s2) * -1); padding: var(--s1) var(--s2);
+  border-radius: var(--radius-sm); text-align: left; font: inherit; line-height: 1.5; color: var(--ink); }
+.path-toggle:hover { background: var(--box-hover); }
+.path-toggle svg { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.path-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.path-tree { margin-top: calc(var(--s1) * -1); padding: 0 0 var(--s2); color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
+.path-tree li { padding-left: calc(var(--i) * var(--s3)); overflow-wrap: anywhere; }
+.path-tree li[aria-current] { color: var(--ink); font-weight: 500; }
 .ib { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-2); }
 .ib:hover { background: var(--box-hover); color: var(--ink); }
 .ib svg { width: 16px; height: 16px; }
@@ -285,7 +295,7 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    role: "Role", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    role: "Role", menu: "Menu", menuPath: "Menu path", copyPath: "Copy menu path", copy: (name) => "Copy " + name, copied: "Copied",
     steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", select: "Select", enter: "Enter", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
   },
@@ -306,7 +316,7 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    role: "Rolle", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    role: "Rolle", menu: "Meny", menuPath: "Menysti", copyPath: "Kopier menystien", copy: (name) => "Kopier " + name, copied: "Kopiert",
     steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", select: "Velg", enter: "Skriv", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
   },
@@ -862,7 +872,7 @@ function showCompare(result) {
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", down: "M4 6l4 4 4-4", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -904,10 +914,32 @@ function showSummary(result) {
   const release = NAME[result.release] || [...new Set(sources.map((s) => NAME[s.release]).filter(Boolean))].join(", ");
 
   const head = el("header", { class: "task-head" }, title(result.title || ""), release ? el("span", { class: "rel", text: release }) : null);
-  if (where.length) head.append(el("div", { class: "where" },
-    el("span", { class: "path" }, where.map((c, i) => [i ? el("span", { class: "s", "aria-hidden": "true", text: "›" }) : null, el("span", { class: "c", text: c })])),
-    copyButton(where.join(" > "), T("copyPath"), T)));
-  if (result.role) head.append(el("p", { class: "who" }, T("role") + ": ", el("code", { text: result.role })));
+  const ctx = [];
+  if (where.length) {
+    // Folded to where the path ends; a path of one level has nothing to fold.
+    const leaf = where[where.length - 1];
+    const line = el("div", { class: "path-line" });
+    if (where.length > 1) {
+      // Open, the button stays put and names the first level; the others unfold under it and
+      // end where the path ends, so no level is said twice.
+      const tree = el("ol", { class: "path-tree", id: "menu-path", hidden: true, "aria-label": T("menuPath") },
+        where.slice(1).map((c, i) => el("li", { style: "--i: " + (i + 1), "aria-current": i === where.length - 2 ? "location" : null, text: c })));
+      const name = el("span", { text: leaf });
+      const toggle = el("button", { class: "path-toggle", type: "button", "aria-expanded": "false", "aria-controls": "menu-path" }, name, icon("down"));
+      toggle.addEventListener("click", () => {
+        const open = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", String(open)); tree.hidden = !open;
+        name.textContent = open ? where[0] : leaf;
+      });
+      line.append(toggle, copyButton(where.join(" > "), T("copyPath"), T));
+      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line, tree));
+    } else {
+      line.append(el("span", { text: leaf }), copyButton(leaf, T("copyPath"), T));
+      ctx.push(el("dt", { text: T("menu") }), el("dd", {}, line));
+    }
+  }
+  if (result.role) ctx.push(el("dt", { text: T("role") }), el("dd", { text: result.role }));
+  if (ctx.length) head.append(el("dl", { class: "ctx box" }, ctx));
   const parts = [head];
 
   const views = [];

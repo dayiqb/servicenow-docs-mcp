@@ -40,7 +40,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-VERSION = "2.9.1"
+VERSION = "2.9.2"
 RELEASES = ("australia", "brazil")
 DEFAULT_RELEASE = "australia"
 

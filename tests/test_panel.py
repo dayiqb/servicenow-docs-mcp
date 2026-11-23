@@ -719,9 +719,40 @@ def test_the_card_heads_with_the_task_where_and_who():
     root = _card()
     assert _text(root.find(".//h1")) == "Create an SLA definition"
     assert _text(_by_class(root, "rel")[0]) == "Australia"
-    assert [_text(c) for c in _by_class(root, "c")] == ["All", "Service Level Management", "SLA", "SLA Definitions"]
-    assert _text(_by_class(root, "who")[0]) == "Role: admin"
+    (ctx,) = _by_class(root, "ctx")
+    assert ctx.tag == "dl" and "box" in ctx.get("class").split()
+    assert [_text(d) for d in ctx.iter("dt")] == ["Menu", "Role"]
+    assert "admin" in _text(ctx)
     assert [b for b in root.iter("button") if b.get("aria-label") == "Copy menu path"]
+
+
+@needs_node
+def test_the_menu_path_runs_down_and_folds_to_where_it_ends():
+    """A path on one line broke mid-way on a phone. Folded, the menu shows where it ends, the
+    name to type in the navigator; open, each level has its own line, indented under the last."""
+    root = _card()
+    (toggle,) = _by_class(root, "path-toggle")
+    assert toggle.get("aria-expanded") == "false" and _text(toggle) == "SLA Definitions"
+    (tree,) = _by_class(root, "path-tree")
+    assert tree.tag == "ol" and tree.get("hidden") is not None and toggle.get("aria-controls") == tree.get("id")
+    opened = _card(press=[["button.path-toggle", 0]])
+    (toggle,) = _by_class(opened, "path-toggle")
+    (tree,) = _by_class(opened, "path-tree")
+    assert toggle.get("aria-expanded") == "true" and tree.get("hidden") is None
+    # the button stays where it was and names the first level; the rest unfold under it, so
+    # where it ends is said once, at the bottom
+    assert _text(toggle) == "All"
+    levels = list(tree.iter("li"))
+    assert [_text(li) for li in levels] == ["Service Level Management", "SLA", "SLA Definitions"]
+    assert [li.get("style") for li in levels] == [f"--i: {i}" for i in (1, 2, 3)]
+    assert levels[-1].get("aria-current") == "location"
+
+
+@needs_node
+def test_a_menu_path_of_one_level_does_not_fold():
+    root = _card(where=["Self-Service"])
+    assert not _by_class(root, "path-toggle") and not _by_class(root, "path-tree")
+    assert "Self-Service" in _text(_by_class(root, "ctx")[0])
 
 
 @needs_node
@@ -830,7 +861,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     """The card keeps the docs' language: its own words are English in any host, and stay so
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
-    assert _text(_by_class(root, "who")[0]) == "Role: admin"
+    assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["Menu", "Role"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables and properties", "Sources"]
     (body,) = _by_class(root, "step-body")
     assert "From Create an SLA definition" in _text(body)
