@@ -1009,11 +1009,22 @@ def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
 
 
 @needs_node
-def test_the_open_step_is_one_box():
+def test_an_open_steps_only_box_is_its_fields():
+    """What to do and Next stand on the card under the step's name; the one grey box holds the
+    fields, the part to read across in pairs."""
     root = _card(press=[["button.step-head", 1]])
-    (box,) = _by_class(root, "step-body")
-    assert "box" in box.get("class").split()
-    assert _by_class(box, "fields") and _by_class(box, "cite") and _by_class(box, "next")
+    (body,) = _by_class(root, "step-body")
+    assert "box" not in body.get("class").split()
+    assert [c.get("class").split()[0] for c in body] == ["say", "fields", "next-row"]
+    (fields,) = _by_class(body, "fields")
+    assert "box" in fields.get("class").split()
+    css = _style()
+    assert "padding" not in _rule(css, ".step-body")
+    # the name, what to do, the fields and Next 16px apart, to the letters and the box's edge
+    assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
+    # the number sits on the card now: grey there, white on the grey of Sources
+    assert "background: var(--box)" in _rule(css, ".cite, .src-n")
+    assert "background: var(--bg)" in _rule(css, ".src-n")
 
 
 @needs_node
@@ -1217,15 +1228,16 @@ def test_the_boxes_round_by_the_rule_for_nested_corners():
     """A box inside another rounds by the nesting rule: its radius is the outer one less the
     space between their edges (Cloud Four, "The math behind nesting rounded corners"). Where
     that comes to 0 or less, square corners do not feel right (Chris Coyier), so each level has
-    a floor from the panel's own radii, the inner one the smaller: 8px for a box on the card,
-    6px for the fields inside a grey box. The card is the host's frame (its large radius, 14px
-    where it sends none) with the panel's padding inside it; the fields sit 16px in."""
+    a floor from the panel's own radii: 8px for a box on the card. The card is the host's frame
+    (its large radius, 14px where it sends none) with the panel's padding inside it. Every box
+    now stands on the card, the fields' too, so one level is all there is."""
     css = _style()
     body = _rule(css, "body")
     assert "--radius-frame: var(--border-radius-lg, 14px)" in body
     assert "--radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)))" in body
-    assert "--radius-nest: max(var(--radius-sm), calc(var(--radius-lg) - var(--s4)))" in body
-    assert "border-radius: var(--radius-nest)" in _rule(css, ".fields")
+    assert "--radius-nest" not in css
+    assert "border-radius: var(--radius-lg)" in _rule(css, ".box")
+    assert "border-radius" not in _rule(css, ".fields")
 
 
 def test_a_phone_keeps_16px_where_a_wide_card_has_24():
@@ -1236,16 +1248,16 @@ def test_a_phone_keeps_16px_where_a_wide_card_has_24():
     assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
 
 
-def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one box holds the step's fields, the card's
-    padding of white round them (24px, 16px on a phone), and a thin line between them."""
+def test_a_steps_fields_share_one_grey_box_with_a_line_between_them():
+    """A box for each field made a stack of boxes; one grey box holds the step's fields, the
+    card's padding round them (24px, 16px on a phone), and a thin line between them."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
     # measured to the letters, not the line box: each field's text is trimmed to its capitals
     # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
     # card's padding at the edges and
     # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
-    assert "background: var(--bg)" in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst
+    assert "background" not in lst and "padding: calc(var(--pad) - var(--s4)) var(--pad)" in lst  # .box
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s4) 0" in field
     trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
@@ -1254,3 +1266,33 @@ def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
     assert between and "border-top: 0.5px solid var(--line)" in between.group(1)
     assert "::before" not in css.split(".field + .field", 1)[1].split("}", 1)[0]
     assert not re.search(r"\.field \+ \.field::before", css)
+
+
+def _pair(css: str, name: str) -> tuple[str, str]:
+    # a host colour where the host sends one, else the panel's own pair
+    found = re.search(
+        r"--" + name + r":\s*(?:var\(--[\w-]+,\s*)?light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)", css
+    )
+    assert found, name
+    return found.group(1), found.group(2)
+
+
+def _ratio(a: str, b: str) -> float:
+    def lum(hex_: str) -> float:
+        rgb = [int(hex_[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_text_on_the_card_and_on_its_grey_boxes_reads_at_4_5_to_1():
+    """The values are blue on the grey of the fields' box now, not on white: 4.49:1 failed
+    WCAG 1.4.3 there. Every text colour holds 4.5:1 on both grounds, light and dark."""
+    css = _style()
+    for text in ("ink", "ink-2", "field"):
+        for ground in ("bg", "box"):
+            for i, scheme in enumerate(("light", "dark")):
+                ratio = _ratio(_pair(css, text)[i], _pair(css, ground)[i])
+                assert ratio >= 4.5, (text, ground, scheme, round(ratio, 2))

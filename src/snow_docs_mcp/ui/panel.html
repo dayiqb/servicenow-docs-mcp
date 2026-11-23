@@ -16,7 +16,7 @@
   color-scheme: light dark;
   /* The task card's own: done, a form field to pick, a mandatory mark. */
   --done: light-dark(#17794c, #4ccf8c); --on-done: light-dark(#ffffff, #08170f);
-  --field: light-dark(#2f6bdb, #7aa6ff);
+  --field: light-dark(#2c66d2, #7aa6ff);
   /* One neutral grey for every box, not the host's warm secondary: boxes group, lines do not. */
   --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
@@ -50,12 +50,10 @@ body {
   /* Corners nest by the rule: a box's radius is the one round it less the space between their
      edges (Cloud Four, "The math behind nesting rounded corners"). Where that comes to 0 or less,
      square corners do not feel right (Chris Coyier), so each level has a floor from the panel's
-     own radii, the inner one the smaller. The card is the host's frame, its large radius (14px
-     where it sends none), with --pad inside it; a step's fields sit 16px inside its grey box.
-     Set here, where --pad changes with the width. */
+     own radii. The card is the host's frame, its large radius (14px where it sends none), with
+     --pad inside it; every box stands on the card. Set here, where --pad changes with the width. */
   --radius-frame: var(--border-radius-lg, 14px);
   --radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)));
-  --radius-nest: max(var(--radius-sm), calc(var(--radius-lg) - var(--s4)));
   padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
   background: transparent; color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
@@ -176,7 +174,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    space and by boxes on one neutral grey, with the panel's margin on both sides. The steps,
    the tables and properties and the pages are three tabs, so the card stays low and shows one
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
-   and the open step's text, form, source and Next sit in one box. */
+   and the open step's text and Next stand under its name, its fields in one box. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
   margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
@@ -255,7 +253,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 .box { border-radius: var(--radius-lg); background: var(--box); }
-.step-body { margin: var(--s1) 0 var(--s3) calc(24px + var(--s3)); padding: var(--s4); }
+/* The open step under its name, on the card: what to do, the fields in the one grey box, and
+   Next, 16px apart (the name's row holds 16px under its baseline). */
+.step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
 /* What to do: a pointer on the first line's capitals, then the sentence, the names on screen
    heavier. Its text starts 24px in, as the source's under it does. */
 .say { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--s2); max-width: var(--prose); align-items: start; }
@@ -265,12 +265,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
-   One white box holds the step's fields, and a thin line across both columns between them;
+   One grey box holds the step's fields, and a thin line across both columns between them;
    the fields share the list's two columns, so every value starts on one edge. The space is
    measured to the letters, not the line box: each field's text is trimmed to its capitals and
    its baseline, so the list's padding less 16px, and 16px in a field, read as the card's padding
    at the edges (24px, 16px on a phone) and 16px either side of a line. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: calc(var(--pad) - var(--s4)) var(--pad); border-radius: var(--radius-nest); background: var(--bg); }
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); margin-top: var(--s4); padding: calc(var(--pad) - var(--s4)) var(--pad); }
 .field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 .field + .field { border-top: 0.5px solid var(--line); }
@@ -289,7 +289,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    and names it on hover and to a screen reader. An inline target in a sentence is exempt from
    the 24px target size (WCAG 2.2, 2.5.8). */
 .cite, .src-n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 var(--s1); border-radius: 4px;
-  background: var(--bg); color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
+  background: var(--box); color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.src-n { background: var(--bg); } /* on the grey of Sources */
 .cite { margin-left: var(--s1); vertical-align: 1px; }
 button.cite:hover { color: var(--ink); }
 .src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
@@ -1068,7 +1069,7 @@ function showSummary(result) {
       // What to do leads, an arrow before it; the names on screen are set heavier, as the docs
       // set them in bold; the page it comes from is the number after it.
       const inside = [el("p", { class: "say" }, icon("act"), el("span", {}, onScreen(step.text), cite(step.source)))];
-      if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
+      if ((step.fields || []).length) inside.push(el("dl", { class: "fields box" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
           // the choices only where the pick is left open, on the line that says to pick: once
@@ -1077,7 +1078,7 @@ function showSummary(result) {
             : el("span", { class: "val own" }, T(f.choice ? "pickOne" : "enterOwn"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null),
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
       if (i < steps.length - 1) inside.push(el("div", { class: "next-row" }, el("button", { class: "act next", type: "button", text: T("next", steps[i + 1].name), onclick: () => go(i + 1) })));
-      return el("div", { class: "step-body box", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
+      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, inside);
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
     function draw() {
