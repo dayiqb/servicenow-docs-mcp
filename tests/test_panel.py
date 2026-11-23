@@ -1008,9 +1008,7 @@ def test_the_menu_opens_the_steps_tab_where_the_task_begins():
     assert not _by_class(head, "ctx")
     (panel,) = _by_class(root, "tab-panel")
     (view,) = list(panel)
-    assert [c.get("class").split()[0] for c in view] == ["step0", "steps"]
-    (row,) = _by_class(view, "step0")
-    assert _by_class(row, "ctx") and _by_class(row, "marker")
+    assert [c.get("class").split()[0] for c in view] == ["ctx", "steps"]
     assert not _by_class(_card(press=[["button.tab", 1]]), "ctx")  # the tables tab has no menu
     alone = _card(steps=[])
     assert _by_class(alone.find(".//header"), "ctx")
@@ -1033,29 +1031,22 @@ def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     shown = _rule(css, '.tab[aria-selected="true"]')
     assert "border-bottom-color: var(--ink)" in shown and "background" not in shown
     assert "padding-top: var(--s4)" in _rule(css, ".tab-panel")
-    # a row of the steps keeps 10px of its 44px above its marker: the first row pulls it back
-    assert "margin-top: -10px" in _rule(css, ".steps-view > :first-child")
+    assert "margin-top: -10px" in _rule(css, ".steps")
 
 
-def test_the_menu_is_step_zero_on_the_steps_own_grid():
-    """Where to go is step zero, drawn as a step is: a marker in the dots' column, the path on
-    the step names' edge, a row as tall as a step's. So it keeps the steps' two edges and their
-    rhythm, and stands as far from step 1 as step 1 from step 2. It is not in the numbered list,
-    so the steps are still read 1 to 4. Open, the tree falls under it in the text column, 12px
-    over the next step as under an open step's box; its end row is grey."""
+def test_the_menu_in_the_steps_stands_on_the_card_with_its_end_in_grey():
+    """In the steps the menu needs no box of its own: it stands on the card, on the steps'
+    edge, and the row where the path ends is the grey one. In the head (a card without steps)
+    it keeps its box, the end row white on it."""
     css = _style()
-    row = _rule(css, ".step0")
-    head = _rule(css, ".step-head")
-    for part in ("grid-template-columns: 24px minmax(0, 1fr)", "column-gap: var(--s3)", "min-height: 44px"):
-        assert part in row and part in head, part
     assert "background: var(--box)" in _rule(css, ".path-tree li[aria-current]")
     assert "background: var(--bg)" in _rule(css, ".ctx.box .path-tree li[aria-current]")
-    assert "padding-bottom: var(--s3)" in _rule(css, ".step0 .path-tree")
-    # the menu in the text column, beside its marker: not across both, as it is in the head
-    step0_menu = _rule(css, ".step0 > .ctx")
-    assert "grid-column: 2" in step0_menu
-    # all of its margin set: a list's own 1em under it made the row 8px taller than a step's
-    assert "margin: calc((44px - 32px) / 2) 0 0" in step0_menu
+    # 16px from the tabs' line to the menu's letters and from them, or the end row, to the
+    # first step: a 32px row holds (32px - capitals) / 2 of air over and under its letters
+    view = _rule(css, ".steps-view > .ctx")
+    assert "--air: calc((32px - 1cap) / 2)" in view
+    assert "margin: calc(var(--air) * -1) 0 calc(var(--s4) - var(--air))" in view
+    assert "padding-bottom: var(--air)" in _rule(css, ".steps-view .path-tree")
 
 
 @needs_node
