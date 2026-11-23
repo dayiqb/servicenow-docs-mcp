@@ -215,6 +215,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .tab[aria-selected="true"] { color: var(--ink); background: var(--box); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .tab-panel { padding-top: var(--s4); }
+/* The menu at the top of the steps: 16px under the tabs' line, 16px over the first step's dot. */
+.steps-view > .ctx { margin: 0 0 var(--s4); }
 /* A step row keeps 10px of its 44px touch height above its dot: pulled back, so the dot stands
    16px under the tabs' line as a box in the other tabs does. */
 .steps { margin-top: -10px; }
@@ -973,7 +975,9 @@ function showSummary(result) {
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, el("span", { class: "node" }, nodeIcon("page"), el("span", { text: leaf }))));
     }
   }
-  if (ctx.length) head.append(el("dl", { class: "ctx box" }, ctx));
+  // Where to go is step zero: the menu opens the steps tab, and stays in the head without one.
+  const menu = ctx.length ? el("dl", { class: "ctx box" }, ctx) : null;
+  if (menu && !steps.length) head.append(menu);
   const parts = [head];
 
   const views = [];
@@ -1012,7 +1016,7 @@ function showSummary(result) {
       }));
     }
     draw();
-    views.push({ name: T("steps"), count: String(steps.length), body: list });
+    views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, menu, list) });
   }
 
   // The tables and properties, and the pages: a box for each row, the action inside it.

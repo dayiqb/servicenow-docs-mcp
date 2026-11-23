@@ -1038,3 +1038,23 @@ def test_the_cards_space_is_measured_to_its_letters():
     assert "margin-block: calc((1cap - 32px) / 2)" in _rule(css, ".row-box > .ib")
     # the page icon on the first line's capitals, however many lines the line wraps to
     assert "margin-top: calc((1cap - 16px) / 2)" in _rule(css, ".from > svg")
+
+
+@needs_node
+def test_the_menu_opens_the_steps_tab_where_the_task_begins():
+    """Where to go is step zero: the menu box stands at the top of the steps, not in the head,
+    which keeps the task's name and release. Without steps it stays in the head."""
+    root = _card()
+    head = root.find(".//header")
+    assert not _by_class(head, "ctx")
+    (panel,) = _by_class(root, "tab-panel")
+    (view,) = list(panel)
+    assert [c.get("class").split()[0] for c in view] == ["ctx", "steps"]
+    assert not _by_class(_card(press=[["button.tab", 1]]), "ctx")  # the tables tab has no menu
+    alone = _card(steps=[])
+    assert _by_class(alone.find(".//header"), "ctx")
+
+
+def test_the_menu_box_in_the_steps_stands_16px_from_the_line_and_the_first_step():
+    css = _style()
+    assert "margin: 0 0 var(--s4)" in _rule(css, ".steps-view > .ctx")
