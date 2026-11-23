@@ -971,12 +971,14 @@ def test_a_page_opens_from_an_arrow_named_for_screen_readers():
 
 
 def test_a_steps_fields_share_one_white_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one box holds the step's fields, and a line
-    on the box's own inset sets each apart, as wide as the text it separates."""
+    """A box for each field made a stack of boxes; one box holds the step's fields, and a thin
+    line over the value column sets each apart, ending on the box's own inset."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
     assert "background: var(--bg)" in lst and "padding: 0 var(--s4)" in lst
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s3) 0" in field
-    between = re.search(r"\.field \+ \.field\s*\{([^}]*)\}", css)
-    assert between and "border-top: 1px solid var(--line)" in between.group(1)
+    # a hairline over the values only: the labels stand on their own, the line parts the changes
+    assert not re.search(r"\.field \+ \.field\s*\{", css)
+    line = re.search(r"\.field \+ \.field::before\s*\{([^}]*)\}", css)
+    assert line and "grid-column: 2" in line.group(1) and "border-top: 0.5px solid var(--line)" in line.group(1)
