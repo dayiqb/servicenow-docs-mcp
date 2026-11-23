@@ -1024,13 +1024,13 @@ def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     assert "border-bottom" not in head and "padding-bottom" not in head
     tabs = _rule(css, ".tabs")
     assert "border-bottom: 1px solid var(--line)" in tabs and "padding: 0 var(--pad)" in tabs
-    # 24px from the title's baseline to the tabs' capitals: the line's air over them taken off
-    assert "calc(var(--s6) - (1lh - 1cap) / 2)" in tabs
+    # 32px from the title's baseline to the tabs' capitals: the line's air over them taken off
+    assert "calc(var(--s8) - (1lh - 1cap) / 2)" in tabs
     tab = _rule(css, ".tab")
     assert "border-bottom: 2px solid transparent" in tab and "background" not in tab
     shown = _rule(css, '.tab[aria-selected="true"]')
     assert "border-bottom-color: var(--ink)" in shown and "background" not in shown
-    assert "padding-top: var(--s4)" in _rule(css, ".tab-panel")
+    assert "padding-top: var(--s6)" in _rule(css, ".tab-panel")
     assert "margin-top: -10px" in _rule(css, ".steps")
 
 
@@ -1075,3 +1075,20 @@ def test_the_rows_of_a_tab_share_one_box():
         (box,) = _by_class(root, "row-boxes")
         assert "box" in box.get("class").split()
         assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))
+
+
+
+def test_the_card_has_24px_from_the_tabs_line_and_to_its_foot():
+    """What a tab holds starts 24px under the tabs' line (a box's edge, or the menu's letters)
+    and ends 24px over the card's foot. The last step row keeps 10px of its 44px under its dot,
+    and an open last step a 12px margin under its box: both are taken off."""
+    css = _style()
+    assert "padding-top: var(--s6)" in _rule(css, ".tab-panel")
+    assert "margin-bottom: -10px" in _rule(css, ".steps > li:last-child > .step-head:last-child")
+    assert "margin-bottom: 0" in _rule(css, ".steps > li:last-child > .step-body")
+
+
+def test_the_grey_boxes_round_as_the_hosts_card_does():
+    """A box's corners match the frame the host draws round the panel: the host's own large
+    radius where it sends one, and the 14px of Claude's card where it does not."""
+    assert "--radius-lg: var(--border-radius-lg, 14px)" in _style()

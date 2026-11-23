@@ -18,7 +18,7 @@
   --done: light-dark(#17794c, #4ccf8c); --on-done: light-dark(#ffffff, #08170f);
   --field: light-dark(#2f6bdb, #7aa6ff);
   /* One neutral grey for every box, not the host's warm secondary: boxes group, lines do not. */
-  --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --radius-lg: 12px; --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
+  --box: light-dark(#f3f4f6, #2a2c30); --box-hover: light-dark(#e8eaee, #34373c); --radius-lg: var(--border-radius-lg, 14px); --field-wash: light-dark(#eef3fd, #1a2537); --req: light-dark(#b42318, #ff8a7a);
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
   --bg-quiet: var(--color-background-secondary, light-dark(#f6f5f1, #282725));
   --ink: var(--color-text-primary, light-dark(#1b1b19, #f2f1ed));
@@ -209,11 +209,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .ib.ok { color: var(--done); }
 
 /* The tabs keep one line; where they do not fit they scroll sideways, out to the panel's edges.
-   The head is set apart from them by air: 24px from the title's baseline to the tabs' capitals
+   The head is set apart from them by air: 32px from the title's baseline to the tabs' capitals
    (the air their line holds over its capitals taken off). The tabs are words; the one shown has
    a 2px stroke standing on one hairline, edge to edge, that sets them apart from what they
    hold. The stroke is a border, which forced colours keep (they drop shadows). */
-.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin: calc(var(--s6) - (1lh - 1cap) / 2) calc(var(--pad) * -1) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line);
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin: calc(var(--s8) - (1lh - 1cap) / 2) calc(var(--pad) * -1) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line);
   font: 500 var(--secondary)/1.4 var(--sans); scrollbar-width: none; scroll-padding-inline: var(--pad); }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s2); border-bottom: 2px solid transparent; color: var(--ink-2);
@@ -221,15 +221,20 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-.tab-panel { padding-top: var(--s4); }
-/* The menu at the top of the steps: 16px from the tabs' line to its letters, and 16px from
+/* What a tab holds starts 24px under the tabs' line and ends 24px over the card's foot. */
+.tab-panel { padding-top: var(--s6); }
+/* The menu at the top of the steps: 24px from the tabs' line to its letters, and 16px from
    them, or from the grey row where an open path ends, to the first step's dot. A 32px row holds
    (32px - capitals) / 2 of air over and under its letters. */
 .steps-view > .ctx { --air: calc((32px - 1cap) / 2); margin: calc(var(--air) * -1) 0 calc(var(--s4) - var(--air)); }
 .steps-view .path-tree { padding-bottom: var(--air); }
 /* A step row keeps 10px of its 44px touch height above its dot: pulled back, so the dot stands
-   16px under the tabs' line as a box in the other tabs does. */
+   24px under the tabs' line as a box in the other tabs does. */
 .steps { margin-top: -10px; }
+/* The last step row keeps 10px of its 44px under its dot, an open last step 12px under its box:
+   both taken off, so the card's foot is 24px under what it holds. */
+.steps > li:last-child > .step-head:last-child { margin-bottom: -10px; }
+.steps > li:last-child > .step-body { margin-bottom: 0; }
 
 .step-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s2) 0; }
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
@@ -305,7 +310,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   .task-head { grid-template-columns: minmax(0, 1fr); margin-top: var(--s1); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
-  /* the label over the path: its letters 16px under the tabs' line */
+  /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
