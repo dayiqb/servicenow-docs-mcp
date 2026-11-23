@@ -992,3 +992,16 @@ def test_the_menu_box_stands_24px_above_the_heads_line():
     assert "margin: var(--s3) 0 var(--s2)" in ctx
     head = re.search(r"\.task-head\s*\{([^}]*)\}", css).group(1)
     assert "padding-bottom: var(--s4)" in head
+
+
+def test_a_line_under_the_tabs_with_the_same_space_on_either_side():
+    """The tabs are a band of their own: a line under them, edge to edge as the head's is, 16px
+    above it and 16px below to what the tab holds. A step row keeps 10px of its 44px touch
+    height above its dot; the list pulls that back, so the dot stands 16px under the line as a
+    box in the other tabs does."""
+    css = _style()
+    tabs = re.search(r"\.tabs\s*\{([^}]*)\}", css).group(1)
+    assert "border-bottom: 1px solid var(--line)" in tabs and "padding: 0 var(--pad) var(--s4)" in tabs
+    assert "padding-top: var(--s4)" in re.search(r"\.tab-panel\s*\{([^}]*)\}", css).group(1)
+    steps = re.search(r"\.steps\s*\{([^}]*)\}", css)
+    assert steps and "margin-top: -10px" in steps.group(1)

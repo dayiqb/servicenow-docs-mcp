@@ -199,15 +199,20 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .ib svg { width: 16px; height: 16px; }
 .ib.ok { color: var(--done); }
 
-/* The tabs keep one line; where they do not fit they scroll sideways, out to the panel's edges. */
-.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); margin: var(--s4) calc(var(--pad) * -1) 0; padding: 0 var(--pad); scrollbar-width: none; scroll-padding-inline: var(--pad); }
+/* The tabs keep one line; where they do not fit they scroll sideways, out to the panel's edges.
+   They are a band of their own: a line under them, edge to edge as the head's is, with 16px
+   above it and 16px below to what the tab holds. */
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); margin: var(--s4) calc(var(--pad) * -1) 0; padding: 0 var(--pad) var(--s4); border-bottom: 1px solid var(--line); scrollbar-width: none; scroll-padding-inline: var(--pad); }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s3); border-radius: var(--radius); color: var(--ink-2);
   font: 500 var(--secondary)/1.4 var(--sans); }
 .tab:hover { color: var(--ink); background: var(--box); }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--box); font-weight: 600; }
 .tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-.tab-panel { padding-top: var(--s3); }
+.tab-panel { padding-top: var(--s4); }
+/* A step row keeps 10px of its 44px touch height above its dot: pulled back, so the dot stands
+   16px under the tabs' line as a box in the other tabs does. */
+.steps { margin-top: -10px; }
 
 .step-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s2) 0; }
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
