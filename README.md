@@ -199,8 +199,10 @@ the extension. Long text scrolls inside the panel.
   the steps, the tables and properties, and the pages. The steps run down the card; the open
   one shows what to do, the fields of the form it fills (each label as the form shows it,
   whether it is required, what to select or enter, the options and what they mean) and the
-  page it comes from. Each table, property and page is a row of its own, with its copy or
-  open button. The card is always in English, in the docs' own words, so every label and term
+  page it comes from. The tables stand as a tree, as the schema map draws them: each under the
+  table it extends or references, by its label and its name. The properties are a table of
+  name, default value and what each one does, as in the docs. Each page is a row with a button
+  that opens it. The card is always in English, in the docs' own words, so every label and term
   matches what the instance shows; the answer in the chat is in your language. The server checks every page the card cites, so it only shows
   pages the docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says

@@ -422,7 +422,8 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn"}
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn",
+            "tech", "extends", "references", "name", "description"}  # fmt: skip
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -687,9 +688,13 @@ _CARD = {
         ]},
         {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": 2, "fields": []},
     ],
-    "tech": [
-        {"name": "task_sla", "value": "", "note": "one record per SLA timer on a task", "source": 1},
-        {"name": "com.snc.sla.workflow.run_for_breached", "value": "true", "note": "", "source": 2},
+    "tables": [
+        {"name": "contract_sla", "label": "SLA definition", "parent": "", "extends": False, "source": 1},
+        {"name": "task_sla", "label": "Task SLA", "parent": "contract_sla", "extends": False, "source": 1},
+    ],
+    "properties": [
+        {"name": "com.snc.sla.workflow.run_for_breached", "default": "false",
+         "description": "Runs the workflow for a task SLA that is already breached when it attaches.", "source": 2},
     ],
     "sources": [
         {"n": 1, "id": "australia:markdown/slm/t_Create.md::Create", "title": "Create an SLA definition", "section": "Procedure", "url": "https://www.servicenow.com/docs/y", "release": "australia"},
@@ -882,27 +887,91 @@ def test_the_steps_the_tables_and_the_sources_are_three_tabs():
     tabs = _by_class(root, "tab")
     assert [t.get("role") for t in tabs] == ["tab"] * 3
     assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == ["Steps", "Tables and properties", "Sources"]
-    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "2", "2"]
+    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "3", "2"]
     assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
     assert _steps(root) and not _by_class(root, "row-box")
     data = _card(press=[["button.tab", 1]])
-    names = [_text(n) for n in _by_class(data, "nm")]
-    assert names == ["task_sla", "com.snc.sla.workflow.run_for_breached = true"]
+    assert [_text(n) for n in _by_class(data, "nm")] == ["contract_sla", "task_sla", "com.snc.sla.workflow.run_for_breached"]
     assert not _steps(data)
     pages = _card(press=[["button.tab", 2]])
     assert [_text(t) for t in _by_class(pages, "src-title")] == ["Create an SLA definition", "SLA conditions"]
 
 
+def _row(li: ET.Element) -> ET.Element:
+    (row,) = [c for c in li if _has(c, "tbl")]
+    return row
+
+
 @needs_node
-def test_a_row_is_one_box_with_its_copy_button_inside():
-    """The name, what it is for and the button that copies it belong together: one box holds
-    them, and no frame sits round the name alone."""
+def test_the_tables_hang_from_one_another_as_the_schema_map_draws_them():
+    """A tree, as ServiceNow's schema map and table hierarchy show tables: each under the table
+    it extends or points to, named by its label and its name, the way the docs write
+    "Task SLA [task_sla]"."""
     root = _card(press=[["button.tab", 1]])
-    boxes = _by_class(root, "row-box")
-    assert len(boxes) == 2
-    for box in boxes:
-        assert _by_class(box, "nm") and [b for b in box.iter("button") if b.get("aria-label", "").startswith("Copy ")]
-    assert not _by_class(root, "chip")
+    (tree,) = _by_class(root, "schema")
+    assert tree.tag == "ul"
+    (top,) = list(tree)
+    assert [_text(n) for n in _by_class(_row(top), "tbl-label")] == ["SLA definition"]
+    assert [_text(n) for n in _by_class(_row(top), "nm")] == ["contract_sla"]
+    assert not _by_class(_row(top), "tbl-how")  # a root hangs from nothing
+    (kids,) = [c for c in top if c.tag == "ul"]
+    (child,) = list(kids)
+    assert [_text(n) for n in _by_class(_row(child), "tbl-label")] == ["Task SLA"]
+    assert [_text(n) for n in _by_class(_row(child), "tbl-how")] == ["references"]
+    extending = _card(press=[["button.tab", 1]], tables=[
+        {"name": "task", "label": "Task", "parent": "", "extends": False, "source": 1},
+        {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": 1},
+    ])  # fmt: skip
+    assert [_text(n) for n in _by_class(extending, "tbl-how")] == ["extends"]
+
+
+@needs_node
+def test_the_properties_are_a_table_of_name_default_and_description():
+    """As the docs' own property tables: one row a property, its name, default value and what
+    it does in columns, with headers a screen reader reads with each cell."""
+    root = _card(press=[["button.tab", 1]])
+    (table,) = _by_class(root, "props")
+    assert table.tag == "table"
+    heads = list(table.iter("th"))
+    assert [_text(h) for h in heads] == ["Name", "Default", "Description"]
+    assert all(h.get("scope") == "col" for h in heads)
+    (row,) = list(table.find("tbody"))
+    assert [_text(td) for td in row] == [
+        "com.snc.sla.workflow.run_for_breached", "false",
+        "Runs the workflow for a task SLA that is already breached when it attaches.",
+    ]  # fmt: skip
+    # stacked on a phone, a value still says which column it is
+    assert [td.get("data-label") for td in row][1] == "Default"
+
+
+@needs_node
+def test_the_tab_has_a_heading_for_each_kind_and_is_named_for_what_it_holds():
+    both = _card(press=[["button.tab", 1]])
+    assert [_text(h) for h in _by_class(both, "tech-h")] == ["Tables", "Properties"]
+    tables = _card(press=[["button.tab", 1]], properties=[])
+    assert _text(_by_class(tables, "tab-name")[1]) == "Tables" and not _by_class(tables, "tech-h")
+    props = _card(press=[["button.tab", 1]], tables=[])
+    assert _text(_by_class(props, "tab-name")[1]) == "Properties" and not _by_class(props, "tech-h")
+
+
+@needs_node
+def test_the_tables_and_properties_have_nothing_to_copy():
+    """A name is read to find it in the instance, not pasted: the copy buttons had no job."""
+    root = _card(press=[["button.tab", 1]])
+    (panel,) = _by_class(root, "tab-panel")
+    assert not list(panel.iter("button"))
+
+
+@needs_node
+def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
+    """Claude Desktop draws an old answer's card again with the panel it has now."""
+    old = {"tech": [
+        {"name": "task_sla", "value": "", "note": "one record per SLA timer on a task", "source": 1},
+        {"name": "com.snc.sla.workflow.run_for_breached", "value": "true", "note": "", "source": 2},
+    ]}  # fmt: skip
+    root = _card(press=[["button.tab", 1]], tables=None, properties=None, **old)
+    assert [_text(n) for n in _by_class(_by_class(root, "schema")[0], "nm")] == ["task_sla"]
+    assert [_text(n) for n in _by_class(_by_class(root, "props")[0], "nm")] == ["com.snc.sla.workflow.run_for_breached"]
 
 
 @needs_node
@@ -1070,11 +1139,36 @@ def test_the_tables_and_the_pages_are_one_grey_box_with_a_line_between_rows():
 
 @needs_node
 def test_the_rows_of_a_tab_share_one_box():
-    for tab in (1, 2):
-        root = _card(press=[["button.tab", tab]])
-        (box,) = _by_class(root, "row-boxes")
-        assert "box" in box.get("class").split()
-        assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))
+    root = _card(press=[["button.tab", 2]])
+    (box,) = _by_class(root, "row-boxes")
+    assert "box" in box.get("class").split()
+    assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))
+    tech = _card(press=[["button.tab", 1]])
+    assert [b for b in _by_class(tech, "box") if b.tag in ("ul", "div")] == _by_class(tech, "schema") + _by_class(tech, "props-box")
+
+
+def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
+    """The tree's rows are 32px, as the menu's are: its box keeps the card's padding to the
+    letters ((32px - capitals) / 2 of air in a row taken off), and a line runs from each table
+    down to the ones that hang from it. The properties' box is as the fields' and the pages':
+    16px to the letters in a cell, a hairline between rows, the box's padding the rest."""
+    css = _style()
+    assert "padding: calc(var(--pad) - var(--air)) var(--pad)" in _rule(css, ".schema")
+    line = _rule(css, ".schema ul > li::before")
+    for part in ("border-left", "border-bottom", "border-bottom-left-radius"):
+        assert part in line
+    assert "border-left" in _rule(css, ".schema ul > li:not(:last-child)::after")
+    assert "padding: calc(var(--pad) - var(--s4)) var(--pad)" in _rule(css, ".props-box")
+    # the name column as wide as the longest name, up to 45%, as the fields' label column: a
+    # name broke in two beside a long description
+    assert "grid-template-columns: fit-content(45%) auto minmax(0, 1fr)" in _rule(css, ".props")
+    assert "display: contents" in _rule(css, ".props thead, .props tbody, .props tr")
+    cell = _rule(css, ".props th, .props td")
+    assert "text-box: trim-both cap alphabetic" in cell and "padding: var(--s4)" in cell
+    assert "border-top: 0.5px solid var(--line)" in _rule(css, ".props tbody td")
+    narrow = css.split("@media (max-width: 30rem)", 1)[1]
+    assert "display: block" in _rule(narrow, ".props, .props tbody, .props tr, .props td")
+    assert "attr(data-label)" in _rule(narrow, ".props td[data-label]::before")
 
 
 

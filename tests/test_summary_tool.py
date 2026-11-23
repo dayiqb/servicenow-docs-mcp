@@ -57,16 +57,25 @@ STEPS = [
         ],
     },
 ]
-TECH = [
-    {"name": "incident", "note": "one row per incident", "source": STATES},
-    {"name": "glide.incident.x", "value": "true", "source": INCIDENT},
+TABLES = [
+    {"name": "task", "label": "Task", "source": STATES},
+    {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": STATES},
+]
+PROPERTIES = [
+    {
+        "name": "glide.incident.x",
+        "default": "false",
+        "description": "Turns x on.",
+        "source": INCIDENT,
+    },
 ]
 CARD = {
     "title": "Create an incident",
     "language": "en",
     "where": "All > Incident > Create New",
     "steps": STEPS,
-    "tech": TECH,
+    "tables": TABLES,
+    "properties": PROPERTIES,
 }
 
 
@@ -103,8 +112,41 @@ def test_sources_are_numbered_in_the_order_they_are_first_cited(docs):
     assert r["sources"][0]["section"] == "States"
     assert r["sources"][0]["url"].startswith("https://")
     assert [s["source"] for s in r["steps"]] == [1, 2]
-    assert [t["source"] for t in r["tech"]] == [1, 2]
-    assert r["tech"][1] == {"name": "glide.incident.x", "value": "true", "note": "", "source": 2}
+    assert [t["source"] for t in r["tables"]] == [1, 1]
+    assert [p["source"] for p in r["properties"]] == [2]
+
+
+def test_tables_come_with_their_label_and_the_table_they_hang_from(docs):
+    """The tables as ServiceNow names them, label and name, each under the table it extends or
+    references, so the card can draw them as the schema map does."""
+    r = call(**CARD)
+    assert r["tables"] == [
+        {"name": "task", "label": "Task", "parent": "", "extends": False, "source": 1},
+        {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": 1},
+    ]
+
+
+def test_properties_come_with_their_default_and_what_they_do(docs):
+    """As the docs' property tables list them: the name, the default value and a short line on
+    what it does."""
+    r = call(**CARD)
+    assert r["properties"] == [
+        {"name": "glide.incident.x", "default": "false", "description": "Turns x on.", "source": 2}
+    ]
+    assert "tech" not in r
+
+
+def test_a_table_hangs_only_from_a_table_on_the_card(docs):
+    """A parent the card does not list would leave the child hanging from nothing."""
+    orphan = {"name": "incident", "label": "Incident", "parent": "task", "source": STATES}
+    r = call(**{**CARD, "tables": [orphan]})
+    assert not r["ok"] and "task" in r["message"]
+    loop = [
+        {"name": "a", "label": "A", "parent": "b", "source": STATES},
+        {"name": "b", "label": "B", "parent": "a", "source": STATES},
+    ]
+    r = call(**{**CARD, "tables": loop})
+    assert not r["ok"] and "circle" in r["message"]
 
 
 def test_the_card_is_always_in_english_whatever_the_answer_is_in(docs):
@@ -123,7 +165,9 @@ def test_a_source_the_docs_never_gave_is_refused_by_name(docs):
 def test_every_step_and_row_names_its_source(docs):
     r = call(**{**CARD, "steps": [{**STEPS[0], "source": ""}]})
     assert not r["ok"] and "source" in r["message"]
-    r = call(**{**CARD, "tech": [{"name": "incident", "source": ""}]})
+    r = call(**{**CARD, "tables": [{"name": "incident", "label": "Incident", "source": ""}]})
+    assert not r["ok"] and "source" in r["message"]
+    r = call(**{**CARD, "properties": [{"name": "glide.x", "source": ""}]})
     assert not r["ok"] and "source" in r["message"]
 
 
@@ -140,7 +184,9 @@ def test_a_card_is_a_summary_not_a_dump(docs):
     assert not call(**{**CARD, "steps": [STEPS[0]] * 13})["ok"]
     many = [{"label": f"F{i}"} for i in range(9)]
     assert not call(**{**CARD, "steps": [{**STEPS[1], "fields": many}]})["ok"]
-    assert not call(**{**CARD, "tech": [TECH[0]] * 9})["ok"]
+    many = [{**TABLES[0], "name": f"t{i}"} for i in range(9)]
+    assert not call(**{**CARD, "tables": many})["ok"]
+    assert not call(**{**CARD, "properties": [PROPERTIES[0]] * 9})["ok"]
     empty = call(title="x")
     assert not empty["ok"] and "nothing" in empty["message"].lower()
 
@@ -150,6 +196,9 @@ def test_without_a_panel_the_text_result_says_the_same_briefly(docs):
     for said in ("All > Incident > Create New", "Open the incident list", "Priority",
                  "1 - Critical", "glide.incident.x"):  # fmt: skip
         assert said in text, said
+    # the tables as ServiceNow writes them, under the one they hang from; a property's default
+    assert "- Task [task]" in text and "  - Incident [incident], extends Task" in text
+    assert "- glide.incident.x, default false: Turns x on. [2]" in text
 
 
 def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer(docs):

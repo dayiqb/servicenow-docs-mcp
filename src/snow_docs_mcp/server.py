@@ -108,12 +108,14 @@ from snow_docs_mcp.results import (
     StatusResult,
     SummaryField,
     SummaryFieldIn,
+    SummaryProperty,
+    SummaryPropertyIn,
     SummaryResult,
-    SummaryRow,
-    SummaryRowIn,
     SummarySource,
     SummaryStep,
     SummaryStepIn,
+    SummaryTable,
+    SummaryTableIn,
 )
 from snow_docs_mcp.search import ID_SEPARATOR, make_id, parse_id, run_search, snippet, strip_blurb
 
@@ -1625,22 +1627,24 @@ def snow_docs_summary(
     language: str = "en",
     where: str = "",
     steps: list[SummaryStepIn] | None = None,
-    tech: list[SummaryRowIn] | None = None,
+    tables: list[SummaryTableIn] | None = None,
+    properties: list[SummaryPropertyIn] | None = None,
 ) -> SummaryResult:
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
     Not for searches, reads or browsing along the way, and not for an answer with nothing to
     do. The card shows the task and the menu path, then the steps as tabs; a step
     that fills a form shows those fields as the form shows them, with what to pick and what it
-    means. Under it: the tables and properties involved, and the pages it rests on. Take every
-    step, field and row from passages the docs tools returned in this conversation and give
+    means. Under it: the tables involved, each under the table it extends or points to, as the
+    schema map draws them; the properties with their default values; and the pages it rests on.
+    Take every step, field and row from passages the docs tools returned in this conversation and give
     each step and row the id of its passage as `source`; the server checks the ids and adds
     each page's title and link. Write the whole card in English, in the docs' own words: the
     title, step names, step texts and hints as well as labels, values, menu paths and names,
     so they match what the instance shows; the answer in the chat is where you translate. A field's value is only what the docs say to pick or
     type: where they give none, leave the value empty and put an example in the hint. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
-    procedure into phases), 8 fields a step and 8 rows.
+    procedure into phases), 8 fields a step, 8 tables and 8 properties.
 
     Args:
         title: The task, in a few words ("Create an SLA definition").
@@ -1649,16 +1653,24 @@ def snow_docs_summary(
         steps: In order. name: a word or two for the step's tab; text: one sentence; fields:
             the form fields it fills (label, value, required, hint, and options: for a list
             the docs give no value for, its choices as the docs list them).
-        tech: Tables and properties underneath: name, value for a property, a short note.
+        tables: The tables underneath, as the docs write them: "Task SLA [task_sla]" is label
+            Task SLA, name task_sla; parent: the table it extends or points to, if the docs say.
+        properties: The system properties involved: name, default value and what it does, as
+            the docs' property tables give them.
     """
     try:
-        steps, tech = list(steps or []), list(tech or [])
-        if not steps and not tech:
+        steps, tables, properties = list(steps or []), list(tables or []), list(properties or [])
+        if not steps and not tables and not properties:
             return SummaryResult(ok=False, message="Nothing to summarize: give steps or rows.")
-        if len(steps) > SUMMARY_MAX_STEPS or len(tech) > SUMMARY_MAX_ROWS:
+        if (
+            len(steps) > SUMMARY_MAX_STEPS
+            or len(tables) > SUMMARY_MAX_ROWS
+            or len(properties) > SUMMARY_MAX_ROWS
+        ):
             return SummaryResult(
                 ok=False,
-                message=f"A card holds at most {SUMMARY_MAX_STEPS} steps and {SUMMARY_MAX_ROWS} rows.",
+                message=f"A card holds at most {SUMMARY_MAX_STEPS} steps, {SUMMARY_MAX_ROWS} "
+                f"tables and {SUMMARY_MAX_ROWS} properties.",
             )
         for step in steps:
             if not step.name.strip() or len(step.name.strip()) > SUMMARY_NAME_MAX:
@@ -1671,11 +1683,14 @@ def snow_docs_summary(
                 return SummaryResult(
                     ok=False, message=f"A step shows at most {SUMMARY_MAX_FIELDS} fields."
                 )
-        cited = [item.source.strip() for item in (*steps, *tech)]
+        cited = [item.source.strip() for item in (*steps, *tables, *properties)]
         if any(not c for c in cited):
             return SummaryResult(
                 ok=False, message="Every step and row needs a source: the id of its passage."
             )
+        wrong = _summary_tree_problem(tables)
+        if wrong:
+            return SummaryResult(ok=False, message=wrong)
         numbers: dict[str, int] = {}
         sources: list[SummarySource] = []
         for doc_id in cited:
@@ -1703,14 +1718,24 @@ def snow_docs_summary(
                 )
                 for s in steps
             ],
-            tech=[
-                SummaryRow(
+            tables=[
+                SummaryTable(
                     name=t.name.strip(),
-                    value=t.value.strip(),
-                    note=t.note.strip(),
+                    label=t.label.strip(),
+                    parent=t.parent.strip(),
+                    extends=t.extends and bool(t.parent.strip()),
                     source=numbers[t.source.strip()],
                 )
-                for t in tech
+                for t in tables
+            ],
+            properties=[
+                SummaryProperty(
+                    name=p.name.strip(),
+                    default=p.default.strip(),
+                    description=p.description.strip(),
+                    source=numbers[p.source.strip()],
+                )
+                for p in properties
             ],
             sources=sources,
         )
@@ -1719,6 +1744,26 @@ def snow_docs_summary(
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_summary failed")
         return SummaryResult(ok=False, message=f"Summary failed: {e}")
+
+
+def _summary_tree_problem(tables: list[SummaryTableIn]) -> str:
+    """Why the tables do not make a tree, or "": each hangs from a table on the card, and
+    following the parents up from any of them ends at a table that hangs from none."""
+    parent = {t.name.strip(): t.parent.strip() for t in tables}
+    for name, up in parent.items():
+        if up and up not in parent:
+            return (
+                f"'{name}' hangs from '{up}', which the card does not list: give '{up}' a row "
+                "of its own, or leave parent empty."
+            )
+    for name, up in parent.items():
+        seen, at = {name}, up
+        while at:
+            if at in seen:
+                return f"The parents of '{name}' go round in a circle: one table must have none."
+            seen.add(at)
+            at = parent[at]
+    return ""
 
 
 def _summary_field(f: SummaryFieldIn) -> SummaryField:
@@ -1766,6 +1811,11 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
     )
 
 
+def _summary_table_name(t: SummaryTable) -> str:
+    """A table as ServiceNow writes it: its label with its name in brackets."""
+    return f"{t.label} [{t.name}]" if t.label else t.name
+
+
 def _summary_text(card: SummaryResult) -> str:
     """The card in a few lines, for a client that shows no panel."""
     lines = [f"Showing the card '{card.title}' to the user."]
@@ -1777,9 +1827,20 @@ def _summary_text(card: SummaryResult) -> str:
             value = f" = {f.value}" if f.value else ""
             options = f" [{', '.join(f.options)}]" if f.options else ""
             lines.append(f"   - {f.label}{value}{options}" + (f" ({f.hint})" if f.hint else ""))
-    for t in card.tech:
-        value = f" = {t.value}" if t.value else ""
-        lines.append(f"- {t.name}{value}" + (f": {t.note}" if t.note else "") + f" [{t.source}]")
+    label = {t.name: _summary_table_name(t) for t in card.tables}
+
+    def tree(up: str, depth: int) -> None:
+        for t in card.tables:
+            if t.parent == up:
+                how = (", extends " if t.extends else ", references ") + label[up] if up else ""
+                lines.append("  " * depth + f"- {label[t.name]}{how} [{t.source}]")
+                tree(t.name, depth + 1)
+
+    tree("", 0)
+    for p in card.properties:
+        default = f", default {p.default}" if p.default else ""
+        what = f": {p.description}" if p.description else ""
+        lines.append(f"- {p.name}{default}{what} [{p.source}]")
     lines += [
         f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
         for s in card.sources

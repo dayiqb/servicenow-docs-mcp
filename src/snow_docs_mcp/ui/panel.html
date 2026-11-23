@@ -176,8 +176,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    space and by boxes on one neutral grey, with the panel's margin on both sides. The steps,
    the tables and properties and the pages are three tabs, so the card stays low and shows one
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
-   and the open step's text, form, source and Next sit in one box. A row of names is one box,
-   its copy button inside it. */
+   and the open step's text, form, source and Next sit in one box. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
   margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
 .task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
@@ -305,9 +304,39 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .row-note { display: block; margin-top: var(--s1); }
 .row-box .act { flex: none; background: var(--bg); }
 
-/* States */
-/* States */
-/* States */
+/* Tables and properties: under a heading each when the tab holds both, 32px between them. The
+   tables are a tree, as the schema map and the table hierarchy draw them. Its rows are 32px, as
+   the menu's: the box keeps the card's padding to the letters, (32px - capitals) / 2 of air in a
+   row taken off. A line hangs from each table and bends into the ones under it, 24px in. */
+.tech-part + .tech-part { margin-top: var(--s8); }
+.tech-h { margin-bottom: var(--s4); font: 600 var(--secondary)/1.4 var(--sans); text-box: trim-both cap alphabetic; }
+.schema { --air: calc((32px - 1cap) / 2); padding: calc(var(--pad) - var(--air)) var(--pad); font-size: var(--secondary); }
+.schema ul { margin-left: 8px; padding-left: 16px; }
+.schema li { position: relative; }
+.tbl { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); min-height: 32px; padding: var(--s1) 0; line-height: 24px; min-width: 0; }
+.tbl > .node-icon { margin-top: var(--s1); }
+.tbl-label { color: var(--ink); font-weight: 500; }
+.tbl .nm { display: inline; color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
+.tbl-how { margin-left: auto; padding-left: var(--s4); color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
+.schema ul > li::before { content: ""; position: absolute; left: -16px; top: -6px; width: 12px; height: 22px;
+  border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
+.schema ul > li + li::before { top: 0; height: 16px; }
+.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: -16px; top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
+/* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
+   between rows, as the fields' and the pages' boxes; the box's padding the rest. */
+.props-box { padding: calc(var(--pad) - var(--s4)) var(--pad); }
+/* The name column as wide as the longest name, up to 45%, as the fields' label column; the
+   rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
+.props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); font: 400 var(--secondary)/1.4 var(--sans); }
+.props thead, .props tbody, .props tr { display: contents; }
+.props th, .props td { padding: var(--s4) var(--s6) var(--s4) 0; text-align: left; vertical-align: baseline; text-box: trim-both cap alphabetic; }
+.props th:last-child, .props td:last-child { padding-right: 0; }
+.props th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.props tbody td { border-top: 0.5px solid var(--line); }
+.props .nm { font-weight: 500; }
+.props .dv { color: var(--ink); font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
+.props .pd { color: var(--ink-2); }
+
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }
 .state strong { display: block; color: var(--ink); font-size: var(--body); font-weight: 600; margin-bottom: var(--s1); }
@@ -323,6 +352,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* Narrow: a property's name over its default and what it does, the default named. */
+  .props thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .props, .props tbody, .props tr, .props td { display: block; }
+  .props tr { padding: var(--s4) 0; } .props tbody tr + tr { border-top: 0.5px solid var(--line); }
+  .props th, .props td, .props tbody td { padding: 0; border-top: 0; }
+  .props td + td { margin-top: var(--s2); }
+  .props td[data-label]:empty { display: none; }
+  .props td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-family: var(--sans); }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
@@ -360,9 +397,11 @@ const WORDS = {
     onThisPage: "On this page", docs: "Docs",
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
-    menu: "Menu", menuPath: "Menu path", copy: (name) => "Copy " + name, copied: "Copied",
+    menu: "Menu", menuPath: "Menu path",
     steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
+    tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
+    extends: "extends", references: "references",
   },
   nb: {
     comparing: "Sammenligner Australia og Brazil…", reading: "Leser…", loadingPage: "Åpner siden…",
@@ -381,9 +420,11 @@ const WORDS = {
     onThisPage: "På denne siden", docs: "Dokumentasjon",
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
-    menu: "Meny", menuPath: "Menysti", copy: (name) => "Kopier " + name, copied: "Kopiert",
+    menu: "Meny", menuPath: "Menysti",
     steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
+    tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
+    extends: "utvider", references: "refererer til",
   },
 };
 let lang = "en";
@@ -936,31 +977,11 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
 const nodeIcon = (kind) => el("span", { class: "node-icon is-" + kind }, icon(kind));
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* the frame may not allow it */ }
-  const area = el("textarea", { class: "sr", "aria-hidden": "true" });
-  area.value = text; document.body.append(area); area.select();
-  let done = false;
-  try { done = document.execCommand("copy"); } catch { done = false; }
-  area.remove();
-  return done;
-}
-function copyButton(text, label, T) {
-  // A small button beside what it copies; it turns into a check for a moment once copied.
-  const button = el("button", { class: "ib", type: "button", "aria-label": label, title: label }, icon("copy"));
-  button.addEventListener("click", async () => {
-    if (!(await copyText(text))) { say(T("failed")); return; }
-    button.replaceChildren(icon("check")); button.classList.add("ok"); say(T("copied"));
-    setTimeout(() => { button.replaceChildren(icon("copy")); button.classList.remove("ok"); }, 1600);
-  });
-  return button;
-}
 function pageArrow(url, title, T) {
   // A page opens elsewhere: the arrow up to the right says so; the name says which page.
   const label = T("openPage") + ": " + title;
@@ -976,7 +997,12 @@ function showSummary(result) {
   const cardLang = "en";
   const T = (key, ...args) => { const w = WORDS[cardLang][key] ?? WORDS.en[key]; return typeof w === "function" ? w(...args) : w; };
   document.documentElement.lang = cardLang;
-  const steps = result.steps || [], tech = result.tech || [], sources = result.sources || [];
+  const steps = result.steps || [], sources = result.sources || [];
+  // An older server sent the tables and properties as one list, a dotted name a property; Claude
+  // Desktop draws an old answer's card again with the panel it has now.
+  const legacy = result.tech || [];
+  const tables = result.tables || legacy.filter((r) => !String(r.name).includes(".")).map((r) => ({ name: r.name, label: "", parent: "", extends: false, source: r.source }));
+  const props = result.properties || legacy.filter((r) => String(r.name).includes(".")).map((r) => ({ name: r.name, default: r.value || "", description: r.note || "", source: r.source }));
   const byN = new Map(sources.map((s) => [s.n, s]));
   const where = result.where || [];
   const release = NAME[result.release] || [...new Set(sources.map((s) => NAME[s.release]).filter(Boolean))].join(", ");
@@ -1051,10 +1077,31 @@ function showSummary(result) {
     views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, menu, list) });
   }
 
-  // The tables and properties, and the pages: a box for each row, the action inside it.
-  if (tech.length) views.push({ name: T("tech"), count: String(tech.length), body: el("ul", { class: "row-boxes box" }, tech.map((r) => el("li", { class: "row-box" },
-    el("span", { class: "row-text" }, el("code", { class: "nm" }, breakable(r.name), r.value ? el("span", { class: "eq", text: " = " + r.value }) : null), r.note ? el("span", { class: "row-note", text: r.note }) : null),
-    copyButton(r.value ? r.name + "=" + r.value : r.name, T("copy", r.name), T)))) });
+  // The tables as the schema map and the table hierarchy show them: each under the table it
+  // extends or points to, by its label and its name as the docs write "Task SLA [task_sla]".
+  // The properties as the docs' property tables list them: name, default value, what it does.
+  const known = new Set(tables.map((tb) => tb.name));
+  const under = (up) => tables.filter((tb) => (known.has(tb.parent) && tb.parent !== tb.name ? tb.parent : "") === up);
+  const drawn = new Set();
+  const branch = (up, attrs) => el("ul", attrs, under(up).filter((tb) => !drawn.has(tb.name)).map((tb) => {
+    drawn.add(tb.name);
+    const row = el("div", { class: "tbl" }, nodeIcon("table"),
+      tb.label ? el("span", { class: "tbl-label", text: tb.label }) : null,
+      el("code", { class: "nm" }, breakable(tb.name)),
+      up ? el("span", { class: "tbl-how", text: T(tb.extends ? "extends" : "references") }) : null);
+    return el("li", {}, row, under(tb.name).length ? branch(tb.name, {}) : null);
+  }));
+  const kinds = [];
+  const both = tables.length && props.length;
+  const part = (key, body) => kinds.push(el("section", { class: "tech-part" }, both ? el("h2", { class: "tech-h", text: T(key) }) : null, body));
+  if (tables.length) part("tables", branch("", { class: "schema box", "aria-label": T("tables") }));
+  if (props.length) part("properties", el("div", { class: "props-box box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
+    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ["name", "default", "description"].map((k) => el("th", { scope: "col", role: "columnheader", text: T(k) })))),
+    el("tbody", { role: "rowgroup" }, props.map((pr) => el("tr", { role: "row" },
+      el("td", { role: "cell" }, el("code", { class: "nm" }, breakable(pr.name))),
+      el("td", { role: "cell", "data-label": T("default") }, pr.default ? el("code", { class: "dv", text: pr.default }) : null),
+      el("td", { role: "cell", class: "pd", text: pr.description || "" })))))));
+  if (kinds.length) views.push({ name: T(both ? "tech" : tables.length ? "tables" : "properties"), count: String(tables.length + props.length), body: el("div", { class: "tech-view" }, kinds) });
   if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ul", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
     WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });

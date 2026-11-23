@@ -88,10 +88,13 @@ BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", l
     ] },
     { name: "Save", text: "Select Submit. The SLA attaches to tasks that meet the start condition from now on.", source: 1, fields: [] },
   ],
-  tech: [
-    { name: "task_sla", value: "", note: "one record per SLA timer on a task", source: 3 },
-    { name: "contract_sla", value: "", note: "the SLA definitions", source: 3 },
-    { name: "com.snc.sla.workflow.run_for_breached", value: "true", note: "the workflow also runs for SLAs that are already breached", source: 3 },
+  tables: [
+    { name: "contract_sla", label: "SLA definition", parent: "", extends: false, source: 3 },
+    { name: "task_sla", label: "Task SLA", parent: "contract_sla", extends: false, source: 3 },
+  ],
+  properties: [
+    { name: "com.snc.sla.workflow.run_for_breached", default: "false", description: "Runs the workflow for a task SLA that is already breached when it attaches.", source: 3 },
+    { name: "com.snc.sla.engine.async", default: "false", description: "Runs the SLA engine asynchronously after a task is inserted or updated.", source: 3 },
   ],
   sources: [
     { n: 1, id: "australia:markdown/it-service-management/service-level-management/t_CreateAnSLADefinition.md::Create an SLA definition > Procedure", title: "Create an SLA definition", section: "Procedure", url: "https://www.servicenow.com/docs/r/australia/it-service-management/service-level-management/t_CreateAnSLADefinition.html", release: "australia" },

@@ -245,10 +245,24 @@ class SummaryStepIn(BaseModel):
     fields: list[SummaryFieldIn] = Field([], description="The form fields this step fills.")
 
 
-class SummaryRowIn(BaseModel):
-    name: str = Field(description="A table or property name exactly as the docs write it.")
-    value: str = Field("", description="For a property, the value the docs give; else empty.")
-    note: str = Field("", description="What it is for, in a few words.")
+class SummaryTableIn(BaseModel):
+    name: str = Field(description="The table's name as the docs write it in brackets: task_sla.")
+    label: str = Field("", description="Its label as the docs write it before them: Task SLA.")
+    parent: str = Field(
+        "",
+        description="The name of the table it extends, or whose records its records point to, "
+        "as the docs say; that table needs a row of its own. Else empty.",
+    )
+    extends: bool = Field(
+        False, description="True when it extends parent; false when it refers to it."
+    )
+    source: str = Field(description="The id of the passage that says it.")
+
+
+class SummaryPropertyIn(BaseModel):
+    name: str = Field(description="The property's name exactly as the docs write it.")
+    default: str = Field("", description="Its default value as the docs give it; else empty.")
+    description: str = Field("", description="What it does, in a few words from the docs.")
     source: str = Field(description="The id of the passage that says it.")
 
 
@@ -268,10 +282,18 @@ class SummaryStep(BaseModel):
     fields: list[SummaryField] = []
 
 
-class SummaryRow(BaseModel):
+class SummaryTable(BaseModel):
     name: str
-    value: str = ""
-    note: str = ""
+    label: str = ""
+    parent: str = ""
+    extends: bool = False
+    source: int
+
+
+class SummaryProperty(BaseModel):
+    name: str
+    default: str = ""
+    description: str = ""
     source: int
 
 
@@ -292,7 +314,8 @@ class SummaryResult(BaseModel):
     release: str = Field("", description="The release of every source; empty when they differ.")
     where: list[str] = Field([], description="The menu path, one entry per level.")
     steps: list[SummaryStep] = []
-    tech: list[SummaryRow] = []
+    tables: list[SummaryTable] = []
+    properties: list[SummaryProperty] = []
     sources: list[SummarySource] = []
 
 
