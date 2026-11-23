@@ -422,7 +422,7 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "select", "enter"}
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn"}
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -836,17 +836,33 @@ def test_a_step_that_fills_a_form_lists_its_fields_without_pretending_to_be_a_fo
     assert fields.tag == "dl"
     assert [_text(dt.find(".//*[@class='fl']")) for dt in fields.iter("dt")] == ["Name", "Duration type"]
     assert [_text(r) for r in _by_class(fields, "req")] == ["Required"]
-    assert [_text(d) for d in _by_class(fields, "todo")] == ["Select User specified duration"]
     assert _text(_by_class(root, "hint")[0]).startswith("A fixed time")
     assert not list(root.iter("output")) and not _by_class(root, "caret") and not _by_class(root, "fld")
 
 
 @needs_node
-def test_a_typed_value_says_enter_and_a_field_without_one_says_nothing_to_do():
+def test_each_field_is_its_label_beside_the_value_to_set():
+    """A sentence per field ("Select User specified duration") hid the value in its words: the
+    label stands on the left and the value on the right, so a glance down the right side reads
+    every change the step makes."""
+    root = _card(press=[["button.step-head", 1]])
+    (fields,) = _by_class(root, "fields")
+    rows = _by_class(fields, "field")
+    for row in rows:
+        assert [c.tag for c in row] == ["dt", "dd"]
+    assert [_text(_by_class(r, "val")[0]) for r in rows] == ["Enter your own", "User specified duration"]
+    assert [("own" in _by_class(r, "val")[0].get("class").split()) for r in rows] == [True, False]
+    assert not _by_class(root, "todo")
+    rule = re.search(r"\.field\s*\{([^}]*)\}", _style())
+    assert rule and "grid-template-columns" in rule.group(1)
+
+
+@needs_node
+def test_a_field_without_a_value_says_what_to_do_with_it():
     typed = {"label": "Duration", "value": "4 Hours", "choice": False, "options": [], "required": False, "hint": ""}
     empty = {"label": "Schedule", "value": "", "choice": True, "options": [], "required": False, "hint": "Pick the hours."}
     root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [typed, empty]}])
-    assert [_text(d) for d in _by_class(root, "todo")] == ["Enter 4 Hours"]
+    assert [_text(v) for v in _by_class(root, "val")] == ["4 Hours", "Pick one"]
     assert _text(_by_class(root, "hint")[0]) == "Pick the hours."
 
 

@@ -221,18 +221,20 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .box { border-radius: var(--radius-lg); background: var(--box); }
 .step-body { margin: var(--s1) 0 var(--s3) calc(24px + var(--s3)); padding: var(--s4); }
 .say { max-width: var(--prose); }
-/* The fields a step fills, as a list: the label as the form shows it, Required in words, and
-   what to do with it. Nothing here looks like an input, since nothing here can be typed in. */
-.fields { display: grid; gap: var(--s2); margin-top: var(--s4); }
-/* Each field its own white box inside the step's grey one: one field, one group. */
-.field { padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--bg); }
-.field dd > :first-child { margin-top: var(--s1); }
-.field dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
-.fl { color: var(--ink); font: 600 var(--secondary)/1.4 var(--sans); }
-.field .req { color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
-.field dd { margin: 0; }
-.todo { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
-.todo b { color: var(--field); font-weight: 600; }
+/* The fields a step fills, as label and value: the label as the form shows it, Required in
+   words under it, and on the right what to set, so a glance down the right side reads every
+   change the step makes. Nothing here looks like an input, since nothing here can be typed in.
+   Each field is its own white box; the boxes share the list's two columns, so every value
+   starts on one edge. */
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); row-gap: var(--s2); margin-top: var(--s4); }
+.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline;
+  padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--bg); }
+.field dt { min-width: 0; }
+.fl { display: block; color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
+.field .req { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
+.field dd { min-width: 0; margin: 0; }
+.val { display: block; color: var(--field); font: 600 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
+.val.own { color: var(--ink-2); font-weight: 400; }
 .hint, .opts-row { margin-top: var(--s1); color: var(--ink-2); font-size: var(--secondary); line-height: 1.4; }
 .opts { display: inline; } .opts li { display: inline; } .opts li:not(:last-child)::after { content: ", "; color: var(--ink-2); font-weight: 400; }
 .opts li.on { color: var(--ink); font-weight: 500; }
@@ -305,7 +307,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "Menu", menuPath: "Menu path", copy: (name) => "Copy " + name, copied: "Copied",
-    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", select: "Select", enter: "Enter", options: "Options",
+    steps: "Steps", next: (name) => "Next: " + name, fromPage: "From", required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", options: "Options",
     tech: "Tables and properties", sources: "Sources", openPage: "Open page",
   },
   nb: {
@@ -326,7 +328,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "Meny", menuPath: "Menysti", copy: (name) => "Kopier " + name, copied: "Kopiert",
-    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", select: "Velg", enter: "Skriv", options: "Valg",
+    steps: "Steg", next: (name) => "Neste: " + name, fromPage: "Fra", required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", options: "Valg",
     tech: "Tabeller og egenskaper", sources: "Kilder", openPage: "Åpne siden",
   },
 };
@@ -968,7 +970,7 @@ function showSummary(result) {
       if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
-          f.value ? el("p", { class: "todo" }, T(f.choice ? "select" : "enter") + " ", el("b", { text: f.value })) : null,
+          f.value ? el("span", { class: "val", text: f.value }) : el("span", { class: "val own", text: T(f.choice ? "pickOne" : "enterOwn") }),
           (f.options || []).length ? el("p", { class: "opts-row" }, T("options") + ": ",
             el("ul", { class: "opts", "aria-label": T("options") }, f.options.map((o) => el("li", { class: o === f.value ? "on" : null, text: o })))) : null,
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
