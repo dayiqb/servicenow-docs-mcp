@@ -275,7 +275,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .say-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .say > span:last-child { min-width: 0; max-width: var(--prose); text-box: trim-both cap alphabetic; }
 .say .ui { font-weight: 500; }
-.say .cite { position: relative; }
+.say .cite { position: relative; } /* above the title row's target */
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
@@ -297,14 +297,17 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
-/* The page a step comes from: a small number at the end of its sentence, as answers cite
-   everywhere, the same number the page has in Sources and drawn alike there. It opens the page,
-   and names it on hover and to a screen reader. An inline target in a sentence is exempt from
-   the 24px target size (WCAG 2.2, 2.5.8). */
-.cite, .src-n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 var(--s1); border-radius: 4px;
-  background: var(--box); color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
-.cite { margin-left: var(--s1); vertical-align: 1px; }
-button.cite:hover { color: var(--ink); }
+/* The page a step comes from: a small raised number right after its sentence, as a footnote is
+   cited, the same number the page has in Sources. Not a pill: beside the tabs' counts a pill
+   read as a count. It opens the page, is underlined on hover as a link is, and names the page
+   on hover and to a screen reader. Line height 0, so the raised digit adds no height to the
+   line. An inline target in a sentence is exempt from the 24px target size (WCAG 2.2, 2.5.8);
+   it gets 8px of unseen target round it all the same. */
+.cite { position: relative; margin-left: 0.15em; color: var(--ink-2); font: 500 var(--meta)/0 var(--sans); font-variant-numeric: tabular-nums; vertical-align: super; }
+button.cite::after { content: ""; position: absolute; inset: calc(var(--s2) * -1); }
+button.cite:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+/* In Sources the number heads its row, as a reference list numbers its entries. */
+.src-n { min-width: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 16px; }
 .src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
 
 /* The rows of a tab share one box, as a step's fields do: the card's padding to the letters
@@ -344,15 +347,14 @@ button.cite:hover { color: var(--ink); }
 .props-box { padding: calc(var(--pad) - var(--s4)) var(--pad); }
 /* The name column as wide as the longest name, up to 45%, as the fields' label column; the
    rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
-.props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); font: 400 var(--secondary)/1.4 var(--sans); }
+.props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); color: var(--ink); font: 400 var(--secondary)/1.4 var(--sans); }
 .props thead, .props tbody, .props tr { display: contents; }
 .props th, .props td { padding: var(--s4) var(--s6) var(--s4) 0; text-align: left; vertical-align: baseline; text-box: trim-both cap alphabetic; }
 .props th:last-child, .props td:last-child { padding-right: 0; }
 .props th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
 .props tbody td { border-top: 0.5px solid var(--line); }
-.props .nm { font-weight: 500; }
-.props .dv { color: var(--ink); font: 400 var(--secondary)/1.4 var(--mono); overflow-wrap: anywhere; }
-.props .pd { color: var(--ink-2); }
+/* Every value in one text, as a field's value is. */
+.props .nm, .props .dv { display: inline; color: inherit; font: inherit; overflow-wrap: anywhere; }
 
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }

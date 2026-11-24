@@ -876,9 +876,10 @@ def test_what_to_do_folds_the_fields_under_it():
 
 @needs_node
 def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
-    """As answers cite everywhere: a small number at the end of the sentence, the same number
-    the page has in Sources. No line of its own, no label: the number opens the page and names
-    it to a screen reader and on hover."""
+    """As footnotes are cited: a small raised number right after the sentence, the same number
+    the page has in Sources. No pill, which read as a count beside the tabs' counts; no line of
+    its own, no label. The number opens the page, names it to a screen reader and on hover, and
+    is underlined on hover as a link is."""
     (body,) = _by_class(_card(), "step-body")
     assert not _by_class(body, "from")
     (cite,) = _by_class(body, "cite")
@@ -887,9 +888,17 @@ def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     pages = _card(press=[["button.tab", 3]])
     assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
-    # one look for the number in the sentence and in the list: small, grey, in plain case
-    cite_css = _rule(css, ".cite, .src-n")
-    assert "var(--meta)" in cite_css and "text-transform" not in cite_css
+    cite_css = _rule(css, ".cite")
+    assert "vertical-align: super" in cite_css and "font: 500 var(--meta)/0 var(--sans)" in cite_css
+    assert "color: var(--ink-2)" in cite_css
+    assert "background" not in cite_css and "border-radius" not in cite_css
+    hover = _rule(css, "button.cite:hover")
+    assert "text-decoration: underline" in hover and "color: var(--ink)" in hover
+    # the target is wider than the digit, unseen: 8px round it
+    assert "inset: calc(var(--s2) * -1)" in _rule(css, "button.cite::after")
+    # in Sources the number heads its row, as a reference list numbers its entries
+    src = _rule(css, ".src-n")
+    assert "background" not in src and "color: var(--ink-2)" in src
 
 
 @needs_node
@@ -1022,6 +1031,12 @@ def test_the_properties_are_a_table_of_name_default_and_description():
         "com.snc.sla.workflow.run_for_breached", "false",
         "Runs the workflow for a task SLA that is already breached when it attaches.",
     ]  # fmt: skip
+    # every value in one text, as a field's value is: the card's sans, ink, regular weight; the
+    # name in code type and the description in grey were three looks for one kind of thing
+    css = _style()
+    assert "font: inherit" in _rule(css, ".props .nm, .props .dv") and "color: inherit" in _rule(css, ".props .nm, .props .dv")
+    assert "color: var(--ink)" in _rule(css, ".props")
+    assert not re.search(r"(?:^|[}\n])\s*\.props \.(?:pd|dv)\s*\{", css)
     # on a phone each value says which column it is, as a step's fields name theirs
     assert [td.get("data-label") for td in row] == ["Name", "Default", "Description"]
     assert all([c.tag for c in td] == ["span"] for td in row)  # one value, one grid cell
@@ -1075,9 +1090,6 @@ def test_an_open_steps_only_box_is_its_fields():
     assert "padding" not in _rule(css, ".step-body")
     # the name, what to do and the fields 16px apart, to the letters and the box's edge
     assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
-    # the number sits on the card now: grey there, white on the grey of Sources
-    assert "background: var(--box)" in _rule(css, ".cite, .src-n")
-    assert not re.search(r"(?:^|[}\n])\s*\.src-n\s*\{", css)  # the boxes are white now, as the card is
 
 
 @needs_node
