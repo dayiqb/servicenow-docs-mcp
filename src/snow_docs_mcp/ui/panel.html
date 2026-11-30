@@ -226,7 +226,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   font: 500 var(--secondary)/1.4 var(--sans); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
-.tab-count { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* How many a tab holds, in a grey pill as GitHub's tab counters: a circle round one digit,
+   wider round two. Filled and smaller than a step's number, which is a ring. */
+.tab-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--s1); border-radius: 999px;
+  background: var(--box); color: var(--ink-2); font: 500 var(--meta)/20px var(--sans); font-variant-numeric: tabular-nums; }
 /* What a tab holds starts the card's padding under the tabs' line (24px, 16px on a phone) and
    ends as far over the card's foot. */
 .tab-panel { padding-top: var(--pad); }
@@ -310,10 +313,10 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .src-n { min-width: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 16px; }
 .src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
 
-/* The rows of a tab share one box, as a step's fields do: the card's padding to the letters
-   at its edges (the list's padding less 16px, and 16px in a row whose text is trimmed) and a
-   hairline between rows. */
-.row-boxes { padding: calc(var(--pad) - var(--s4)) var(--pad); }
+/* The rows of a tab stand on the card, as the steps do, with no box: the list gives back the
+   16px over its first row's letters and under its last, so they sit the card's padding from the
+   tabs' line and the card's foot, and a hairline runs between rows. */
+.row-boxes { margin: calc(var(--s4) * -1) 0; }
 .row-box + .row-box { border-top: 0.5px solid var(--line); }
 /* A row: 16px to its letters all round. Its button is centred on the name's capitals and
    overhangs the text by as much above as below (half of 32px less the capitals), so it adds no
@@ -327,10 +330,12 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .row-note { display: block; margin-top: var(--s1); }
 .row-box .act { flex: none; }
 
-/* The tables and the properties, a tab each, so neither needs a heading. The tables are a tree, as the schema map and the table hierarchy draw them. Its rows are 32px, as
-   the menu's: the box keeps the card's padding to the letters, (32px - capitals) / 2 of air in a
-   row taken off. A line hangs from each table and bends into the ones under it, 24px in. */
-.schema { --air: calc((32px - 1cap) / 2); padding: calc(var(--pad) - var(--air)) var(--pad); font-size: var(--secondary); }
+/* The tables and the properties, a tab each, so neither needs a heading, and on the card with
+   no box. The tables are a tree, as the schema map and the table hierarchy draw them. Its rows
+   are 32px, as the menu's: the tree gives back the (32px - capitals) / 2 of air over its first
+   row and under its last, so the letters keep the card's padding. A line hangs from each table
+   and bends into the ones under it, 24px in. */
+.schema { --air: calc((32px - 1cap) / 2); margin: calc(var(--air) * -1) 0; font-size: var(--secondary); }
 .schema ul { margin-left: 8px; padding-left: 16px; }
 .schema li { position: relative; }
 .tbl { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); min-height: 32px; padding: var(--s1) 0; line-height: 24px; min-width: 0; }
@@ -343,8 +348,9 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .schema ul > li + li::before { top: 0; height: 16px; }
 .schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: -16px; top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
 /* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
-   between rows, as the fields' and the pages' boxes; the box's padding the rest. */
-.props-box { padding: calc(var(--pad) - var(--s4)) var(--pad); }
+   between rows, as the fields and the pages; the table gives back the 16px over its first
+   row and under its last, so the card's padding is the rest. */
+.props-box { margin: calc(var(--s4) * -1) 0; }
 /* The name column as wide as the longest name, up to 45%, as the fields' label column; the
    rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
 .props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); color: var(--ink); font: 400 var(--secondary)/1.4 var(--sans); }
@@ -385,7 +391,7 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
-  .dot, .box { border: 1px solid CanvasText; } .step-head.done .dot { forced-color-adjust: none; }
+  .dot, .box { border: 1px solid CanvasText; } .tab-count { outline: 1px solid CanvasText; outline-offset: -1px; } .step-head.done .dot { forced-color-adjust: none; }
   .tab { border-bottom-color: Canvas; } .tab[aria-selected="true"] { border-bottom-color: Highlight; }
 }
 </style>
@@ -1134,15 +1140,15 @@ function showSummary(result) {
     return el("li", {}, row, under(tb.name).length ? branch(tb.name, {}) : null);
   }));
   // A tab each: the tab names what it holds, so the box under it needs no heading.
-  if (tables.length) views.push({ name: T("tables"), count: String(tables.length), body: branch("", { class: "schema box", "aria-label": T("tables") }) });
-  if (props.length) views.push({ name: T("properties"), count: String(props.length), body: el("div", { class: "props-box box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
+  if (tables.length) views.push({ name: T("tables"), count: String(tables.length), body: branch("", { class: "schema", "aria-label": T("tables") }) });
+  if (props.length) views.push({ name: T("properties"), count: String(props.length), body: el("div", { class: "props-box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ["name", "default", "description"].map((k) => el("th", { scope: "col", role: "columnheader", text: T(k) })))),
     el("tbody", { role: "rowgroup" }, props.map((pr) => el("tr", { role: "row" },
       // each value in one span, so on a phone it is one cell beside its column's name
       el("td", { role: "cell", "data-label": T("name") }, el("span", {}, el("code", { class: "nm" }, breakable(pr.name)))),
       el("td", { role: "cell", "data-label": T("default") }, el("span", {}, pr.default ? el("code", { class: "dv", text: pr.default }) : null)),
       el("td", { role: "cell", class: "pd", "data-label": T("description") }, el("span", { text: pr.description || "" }))))))) });
-  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes box" }, sources.map((s) => el("li", { class: "row-box" },
+  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
     WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });

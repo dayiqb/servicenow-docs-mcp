@@ -967,6 +967,20 @@ def test_an_open_step_ends_with_its_fields_and_the_next_step_opens_from_its_name
     assert ".next" not in css
 
 
+def test_a_tabs_count_stands_in_a_filled_pill_not_a_ring():
+    """A bare number after a tab's name read as stray text. The count stands in a grey pill, as
+    GitHub's and Primer's tab counters do: a circle round one digit, wider round two. Filled and
+    smaller, so it does not read as a step's number, which is a ring."""
+    css = _style()
+    count = _rule(css, ".tab-count")
+    for part in ("display: inline-grid", "place-items: center", "min-width: 20px", "height: 20px",
+                 "padding: 0 var(--s1)", "border-radius: 999px", "background: var(--box)",
+                 "color: var(--ink-2)", "font: 500 var(--meta)/20px var(--sans)",
+                 "font-variant-numeric: tabular-nums"):
+        assert part in count, part
+    assert "border:" not in count
+
+
 @needs_node
 def test_the_steps_the_tables_the_properties_and_the_sources_are_four_tabs():
     """One thing at a time, the card stays low: the steps first, the tables, the properties and
@@ -1233,40 +1247,43 @@ def test_the_menu_has_a_box_only_in_the_head():
     assert "box" in alone.get("class").split()
 
 
-def test_the_tables_and_the_pages_are_one_grey_box_with_a_line_between_rows():
-    """As a step's fields are: one box holds the rows, 24px to the letters at its edges (8px
-    round the list, 16px in a row whose text is trimmed), and a hairline between rows."""
+def test_the_pages_stand_on_the_card_with_a_line_between_rows():
+    """No box round the rows of a tab: they stand on the card, as the steps do. The list gives
+    back the 16px over its first row's letters and under its last, so the letters sit the card's
+    padding from the tabs' line and from the card's foot, and a hairline runs between rows."""
     css = _style()
     rows = _rule(css, ".row-boxes")
-    assert "padding: calc(var(--pad) - var(--s4)) var(--pad)" in rows
+    assert "margin: calc(var(--s4) * -1) 0" in rows and "padding" not in rows
     row = _rule(css, ".row-box")
     assert "padding: var(--s4) 0" in row and "background" not in row
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".row-box + .row-box")
 
 
 @needs_node
-def test_the_rows_of_a_tab_share_one_box():
+def test_the_tables_the_properties_and_the_pages_have_no_box():
     root = _card(press=[["button.tab", 3]])
-    (box,) = _by_class(root, "row-boxes")
-    assert "box" in box.get("class").split()
-    assert all("box" not in r.get("class").split() for r in _by_class(box, "row-box"))
+    (rows,) = _by_class(root, "row-boxes")
+    assert "box" not in rows.get("class").split()
+    assert not _by_class(root, "box")
     for tab, kind in ((1, "schema"), (2, "props-box")):
         tech = _card(press=[["button.tab", tab]])
-        assert [b for b in _by_class(tech, "box") if b.tag in ("ul", "div")] == _by_class(tech, kind)
+        assert _by_class(tech, kind) and not _by_class(tech, "box")
 
 
 def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
     """The tree's rows are 32px, as the menu's are: its box keeps the card's padding to the
-    letters ((32px - capitals) / 2 of air in a row taken off), and a line runs from each table
-    down to the ones that hang from it. The properties' box is as the fields' and the pages':
-    16px to the letters in a cell, a hairline between rows, the box's padding the rest."""
+    letters ((32px - capitals) / 2 of air in a row given back), and a line runs from each table
+    down to the ones that hang from it. Neither has a box: the properties are as the pages,
+    16px to the letters in a cell, a hairline between rows, the card's padding the rest."""
     css = _style()
-    assert "padding: calc(var(--pad) - var(--air)) var(--pad)" in _rule(css, ".schema")
+    schema = _rule(css, ".schema")
+    assert "margin: calc(var(--air) * -1) 0" in schema and "padding:" not in schema
     line = _rule(css, ".schema ul > li::before")
     for part in ("border-left", "border-bottom", "border-bottom-left-radius"):
         assert part in line
     assert "border-left" in _rule(css, ".schema ul > li:not(:last-child)::after")
-    assert "padding: calc(var(--pad) - var(--s4)) var(--pad)" in _rule(css, ".props-box")
+    props = _rule(css, ".props-box")
+    assert "margin: calc(var(--s4) * -1) 0" in props and "padding" not in props
     # the name column as wide as the longest name, up to 45%, as the fields' label column: a
     # name broke in two beside a long description
     assert "grid-template-columns: fit-content(45%) auto minmax(0, 1fr)" in _rule(css, ".props")
