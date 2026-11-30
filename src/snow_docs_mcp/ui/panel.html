@@ -271,6 +271,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    as between fields. */
 .say { position: relative; display: flex; align-items: flex-start; gap: var(--s2); padding: var(--pad); }
 .say:has(+ .fields:not([hidden])) { padding-bottom: var(--s4); }
+.say:has(+ .ctx) { padding-bottom: var(--s4); }
+/* The menu path in the box of the step that goes there, under its sentence as the fields are:
+   a thin line between, 16px to the letters either side of it, the card's padding at the foot.
+   A 32px row holds (32px - capitals) / 2 of air over and under its letters, given back here. */
+.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin: 0 var(--pad); padding: calc(var(--s4) - var(--air)) 0 calc(var(--pad) - var(--air)); border-top: 0.5px solid var(--line); }
 .say-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-block: calc((1cap - 16px) / 2); color: var(--ink-2); }
 .say-toggle::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
 .say-toggle:focus-visible { outline: none; }
@@ -381,6 +386,8 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* in a step's box the label over the path, its letters 16px under the line */
+  .step-card > .ctx { padding-top: var(--s4); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
   /* Narrow: a property reads as a step's fields do, each value beside its column's name, every
      value on one edge, 16px to the letters either side of the line between properties. */
   .props thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1089,6 +1096,10 @@ function showSummary(result) {
         : el("span", { class: "cite", title: label, text: String(s.n) });
     };
     const shut = new Set(); // the steps whose fields are folded away, kept while the card is drawn
+    // The path stands in the box of the step that goes there, the first that names where it
+    // ends, under its sentence; where no step does, it opens the steps tab.
+    const end = where.length ? where[where.length - 1].trim().toLowerCase() : "";
+    const goesThere = menu && end ? steps.findIndex((step) => String(step.text || "").replace(/\*\*/g, "").toLowerCase().includes(end)) : -1;
     const body = (step, i) => {
       // What to do leads; the names on screen are set heavier, as the docs set them in bold; the
       // page it comes from is the number after it. Where the step has fields, the line folds them.
@@ -1115,6 +1126,7 @@ function showSummary(result) {
         });
         inside.push(fields);
       }
+      if (i === goesThere) inside.push(menu);
       return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, el("div", { class: "step-card box" }, inside));
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
@@ -1128,7 +1140,7 @@ function showSummary(result) {
       }));
     }
     draw();
-    views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, menu, list) });
+    views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, goesThere < 0 ? menu : null, list) });
   }
 
   // The tables as the schema map and the table hierarchy show them: each under the table it

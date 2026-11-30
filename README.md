@@ -195,9 +195,10 @@ the extension. Long text scrolls inside the panel.
   *Switch to Brazil* shows the same page in the other release.
 - **The task as one card.** When an answer tells you how to set something up or do something
   in the instance, Claude ends it with one card instead of repeating the steps in text. It
-  heads with the task and the menu path, folded to where it ends. Up to four tabs follow:
-  the steps, the tables, the properties and the pages. The steps run down the card; the open
-  one is a box with what to do as its title and the page it comes from as a number. Under the
+  heads with the task; up to four tabs follow: the steps, the tables, the properties and the
+  pages. The steps run down the card; the open one is a box with what to do as its title and
+  the page it comes from as a number. The step that goes to the form holds the menu path under
+  its sentence, folded to where it ends. Under the
   title, folding away, are the fields of the form it fills: each label as the form shows it,
   whether it is required, what to select or enter, and the options and what they mean. The tables stand as a tree, as the schema map draws them: each under the
   table it extends or references, by its label and its name. The properties are a table of

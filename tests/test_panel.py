@@ -830,7 +830,7 @@ def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
     (body,) = _by_class(_card(), "step-body")
     (card,) = list(body)
     assert card.get("class").split() == ["step-card", "box"]
-    (say,) = list(card)
+    say = card[0]  # the menu path follows it in the step that goes there
     assert "say" in say.get("class").split()
     assert not _by_class(say, "say-toggle") and not [c for c in say if c.tag == "svg"]
     (words,) = list(say)
@@ -1136,7 +1136,7 @@ def test_an_open_steps_only_box_is_its_fields():
 def test_the_cards_words_are_english_whatever_the_host_speaks():
     """The card keeps the docs' language: its own words are English in any host, and stay so
     when the host's context arrives after the first draw."""
-    root = _card(context={"locale": "nb-NO"}, press=[["button.step-head", 1]], language="nb")  # an older server
+    root = _card(context={"locale": "nb-NO"}, language="nb")  # an older server
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables", "Properties", "Sources"]
     (body,) = _by_class(root, "step-body")
@@ -1216,18 +1216,46 @@ def test_the_cards_space_is_measured_to_its_letters():
 
 
 @needs_node
-def test_the_menu_opens_the_steps_tab_where_the_task_begins():
-    """Where to go is step zero: the menu box stands at the top of the steps, not in the head,
-    which keeps the task's name and release. Without steps it stays in the head."""
+def test_the_menu_stands_in_the_step_that_goes_there():
+    """The path is what the step that goes there follows, so it stands in that step's box, under
+    its sentence: the first step that names where the path ends. Where no step does, it opens
+    the steps tab; without steps it stays in the head, which keeps the task's name and release."""
     root = _card()
-    head = root.find(".//header")
-    assert not _by_class(head, "ctx")
+    assert not _by_class(root.find(".//header"), "ctx")
     (panel,) = _by_class(root, "tab-panel")
     (view,) = list(panel)
+    assert [c.get("class").split()[0] for c in view] == ["steps"]
+    (card,) = _by_class(root, "step-card")
+    assert [c.get("class").split()[0] for c in card] == ["say", "ctx"]
+    # open a later step and the path goes with the first one
+    assert not _by_class(_card(press=[["button.step-head", 1]]), "ctx")
+    # matched on the words, not the bold or the case
+    named = _card(steps=[{**_CARD["steps"][0], "text": "Navigate to All > SLA > **sla definitions**."}, *_CARD["steps"][1:]])
+    assert _by_class(_by_class(named, "step-card")[0], "ctx")
+    # no step names it: it opens the steps tab
+    elsewhere = _card(steps=[{**_CARD["steps"][0], "text": "Open the form."}, *_CARD["steps"][1:]])
+    (view,) = list(_by_class(elsewhere, "tab-panel")[0])
     assert [c.get("class").split()[0] for c in view] == ["ctx", "steps"]
     assert not _by_class(_card(press=[["button.tab", 1]]), "ctx")  # the tables tab has no menu
     alone = _card(steps=[])
     assert _by_class(alone.find(".//header"), "ctx")
+
+
+def test_the_menu_in_a_step_sits_under_a_line_as_the_fields_do():
+    """In the step's box the path sits under its sentence as the fields do: a thin line between
+    them, 16px from the sentence's letters to the line and from the line to the path's, and the
+    card's padding at the box's foot. A 32px row holds (32px - capitals) / 2 of air over and
+    under its letters, given back here."""
+    css = _style()
+    menu = _rule(css, ".step-card > .ctx")
+    for part in ("--air: calc((32px - 1cap) / 2)", "margin: 0 var(--pad)", "border-top: 0.5px solid var(--line)",
+                 "padding: calc(var(--s4) - var(--air)) 0 calc(var(--pad) - var(--air))"):
+        assert part in menu, part
+    assert "padding-bottom: var(--s4)" in _rule(css, ".say:has(+ .ctx)")
+    # on a phone the label stands over the path, trimmed, its letters 16px under the line
+    narrow = css.split("@media (max-width: 30rem)", 1)[1]
+    assert "padding-top: var(--s4)" in _rule(narrow, ".step-card > .ctx")
+    assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".step-card > .ctx dt")
 
 
 def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
@@ -1267,7 +1295,7 @@ def test_the_menu_in_the_steps_stands_on_the_card_with_its_end_in_grey():
 
 @needs_node
 def test_the_menu_has_a_box_only_in_the_head():
-    (menu,) = _by_class(_card(), "ctx")
+    (menu,) = _by_class(_card(), "ctx")  # in the step's box, so no box of its own
     assert "box" not in menu.get("class").split()
     (alone,) = _by_class(_card(steps=[]), "ctx")
     assert "box" in alone.get("class").split()
