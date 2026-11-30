@@ -196,10 +196,9 @@ the extension. Long text scrolls inside the panel.
 - **The task as one card.** When an answer tells you how to set something up or do something
   in the instance, Claude ends it with one card instead of repeating the steps in text. It
   heads with the task; up to four tabs follow: the steps, the tables, the properties and the
-  pages. The steps run down the card; the open one is a box with what to do as its title and
-  the page it comes from as a number. The step that goes to the form holds the menu path under
-  its sentence, folded to where it ends. Under the
-  title, folding away, are the fields of the form it fills: each label as the form shows it,
+  pages. The steps run down the card, each as its sentence, with the page it comes from as a
+  number. The open one shows a box under it: the menu path, folded to where it ends, in the
+  step that goes to the form, and the fields of the form it fills: each label as the form shows it,
   whether it is required, what to select or enter, and the options and what they mean. The tables stand as a tree, as the schema map draws them: each under the
   table it extends or references, by its label and its name. The properties are a table of
   name, default value and what each one does, as in the docs. Each page is a row with a button

@@ -241,7 +241,7 @@ class SummaryFieldIn(BaseModel):
 
 
 class SummaryStepIn(BaseModel):
-    name: str = Field(description="The step's name for its tab, a word or two: Open, Fill in.")
+    name: str = Field(description="The step in a word or two: Open, Fill in. The card shows the text; the name heads it where only text is shown.")
     text: str = Field(
         description="What to do, in one sentence; the names on screen in **bold**: Select **New**."
     )

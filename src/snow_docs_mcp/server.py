@@ -1633,7 +1633,7 @@ def snow_docs_summary(
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
     Not for searches, reads or browsing along the way, and not for an answer with nothing to
-    do. The card shows the task and the menu path, then the steps as tabs; a step
+    do. The card shows the task, then the steps, each as its sentence; a step
     that fills a form shows those fields as the form shows them, with what to pick and what it
     means. Under it: the tables involved, each under the table it extends or points to, as the
     schema map draws them; the properties with their default values; and the pages it rests on.
@@ -1680,7 +1680,7 @@ def snow_docs_summary(
             if not step.name.strip() or len(step.name.strip()) > SUMMARY_NAME_MAX:
                 return SummaryResult(
                     ok=False,
-                    message=f"'{step.name}': a step's name is a word or two for its tab "
+                    message=f"'{step.name}': a step's name is a word or two "
                     f"(at most {SUMMARY_NAME_MAX} characters); the sentence goes in text.",
                 )
             if len(step.fields) > SUMMARY_MAX_FIELDS:

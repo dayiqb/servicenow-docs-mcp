@@ -673,7 +673,7 @@ def test_the_other_release_is_one_button_on_the_line_that_names_the_release():
     assert [_text(b) for b in root.iter("button")] == ["Switch to Brazil"]
 
 
-# ---- the answer card: the task, its steps as tabs, the form a step fills, and its pages -------
+# ---- the answer card: the task, its steps, the form a step fills, and its pages ----------------
 
 
 _CARD = {
@@ -808,70 +808,58 @@ def test_a_menu_path_of_one_level_does_not_fold():
 
 @needs_node
 def test_the_steps_are_one_list_down_the_card_the_first_open():
-    """Tabs in one row broke at six steps: names wrapped in narrow columns. A list down the card
-    keeps every name on one line however many steps there are."""
+    """A list down the card, each step its sentence: a short name over the same sentence said
+    the step twice ("Fill in", then "Fill in the fields on the form"). The first is open."""
     root = _card()
     (ol,) = _by_class(root, "steps")
     assert ol.tag == "ol"
     heads = _steps(root)
     assert [_text(_by_class(h, "dot")[0]) for h in heads] == ["1", "2", "3"]
-    assert [_text(_by_class(h, "step-name")[0]) for h in heads] == ["Open", "Fill in", "Conditions"]
+    texts = _by_class(root, "step-text")
+    assert [_text(t) for t in texts] == ["Open SLA Definitions and select New.1", "Fill in the form.1",
+                                         "Set when the SLA starts, pauses and stops.2"]
+    assert not _by_class(root, "step-name") and "Fill in" not in [_text(t) for t in texts]
     assert [h.get("aria-expanded") for h in heads] == ["true", "false", "false"]
-    bodies = _by_class(root, "step-body")
-    assert len(bodies) == 1 and "Open SLA Definitions and select New." in _text(bodies[0])
-    assert [_text(c) for c in _by_class(bodies[0], "cite")] == ["1"]
+    # the button is named by the sentence, not the number in its dot
+    assert [h.get("aria-labelledby") for h in heads] == ["step-text-0", "step-text-1", "step-text-2"]
+    assert [_text(c) for c in _by_class(_by_class(root, "step-row")[0], "cite")] == ["1"]
 
 
 @needs_node
 def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
-    """The step's sentence is the action, so it leads, and the names to look for on screen are
-    in a heavier weight, as the docs set them in bold. It heads the step's box, the box's title:
-    a step with nothing to fold has the box too, its text 24px in from the box's edge."""
-    (body,) = _by_class(_card(), "step-body")
-    (card,) = list(body)
-    assert card.get("class").split() == ["step-card", "box"]
-    say = card[0]  # the menu path follows it in the step that goes there
-    assert "say" in say.get("class").split()
-    assert not _by_class(say, "say-toggle") and not [c for c in say if c.tag == "svg"]
-    (words,) = list(say)
-    assert _text(words) == "Open SLA Definitions and select New.1" and "**" not in _text(say)
-    assert [_text(b) for b in _by_class(say, "ui")] == ["SLA Definitions", "New"]
+    """The step's sentence is its row: the dot is the button, and its target covers the whole
+    row, so pressing the words opens the step (WAI-ARIA APG disclosure); the source number sits
+    above that target and still opens its page. The names to look for on screen are heavier,
+    as the docs set them in bold."""
+    (row,) = [r for r in _by_class(_card(), "step-row")][:1]
+    assert [c.get("class").split()[0] for c in row] == ["step-head", "step-text"]
+    (text,) = _by_class(row, "step-text")
+    assert "**" not in _text(text) and [_text(b) for b in _by_class(text, "ui")] == ["SLA Definitions", "New"]
+    assert not _by_class(_by_class(row, "step-head")[0], "cite")  # no button in a button
     css = _style()
-    assert "font-weight: 500" in _rule(css, ".say .ui")
-    head = _rule(css, ".say")
-    assert "padding: var(--pad)" in head and "display: flex" in head and "gap: var(--s2)" in head
+    assert "position: relative" in _rule(css, ".step-row")
+    target = _rule(css, ".step-head::after")
+    assert "position: absolute" in target and "inset: 0" in target
+    assert "position: relative" in _rule(css, ".step-text .cite")
+    assert "font-weight: 500" in _rule(css, ".step-text .ui")
+    assert "max-width: var(--prose)" in _rule(css, ".step-text")
 
 
 @needs_node
-def test_what_to_do_folds_the_fields_under_it():
-    """The sentence heads the step's fields: a chevron where the arrow was, and pressing the
-    line folds the fields away and back, as a disclosure does (WAI-ARIA APG). The whole line is
-    the target; the source number on it still opens its page."""
+def test_an_open_step_shows_its_fields_with_nothing_to_fold():
+    """Opening a step shows its fields: the step's row is the one disclosure, so no chevron in
+    the box folds them a second time. A step with no fields and no menu path has no box: its
+    sentence says it all."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
-    (say,) = _by_class(body, "say")
-    (toggle,) = _by_class(say, "say-toggle")
-    assert toggle.tag == "button" and toggle.get("aria-expanded") == "true"
-    assert toggle.find(".//path").get("d") == "M6 4l4 4-4 4"  # the chevron the menu path uses
     (fields,) = _by_class(body, "fields")
-    assert toggle.get("aria-controls") == fields.get("id") and fields.get("hidden") is None
-    (label,) = [e for e in say.iter() if e.get("id") == toggle.get("aria-labelledby")]
-    assert _text(label) == "Fill in the form."  # its name is the sentence, not the number
-    assert _by_class(say, "cite") and not _by_class(toggle, "cite")
-    shut = _card(press=[["button.step-head", 1], ["button.say-toggle", 0]])
-    (toggle,) = _by_class(shut, "say-toggle")
-    assert (
-        toggle.get("aria-expanded") == "false" and _by_class(shut, "fields")[0].get("hidden") == ""
-    )
-    css = _style()
-    assert "transform: rotate(90deg)" in _rule(css, '.say-toggle[aria-expanded="true"] .chev')
-    assert "margin-block: calc((1cap - 16px) / 2)" in _rule(css, ".say-toggle")  # adds no height
-    assert "position: relative" in _rule(css, ".say")
-    assert "position: absolute" in _rule(css, ".say-toggle::after")
-    assert "inset: 0" in _rule(css, ".say-toggle::after")  # the whole title row, its padding too
-    # with the fields open, 16px from the title to the line over the first field, as between fields
-    assert "padding-bottom: var(--s4)" in _rule(css, ".say:has(+ .fields:not([hidden]))")
-    assert "position: relative" in _rule(css, ".say .cite")  # above the line's target
+    assert fields.get("hidden") is None
+    assert not _by_class(root, "say") and not _by_class(root, "say-toggle") and not _by_class(root, "chev")[1:]
+    head = _steps(root)[1]
+    assert head.get("aria-controls") == body.get("id")
+    bare = _card(press=[["button.step-head", 2]])
+    assert not _by_class(bare, "step-body") and _steps(bare)[2].get("aria-controls") is None
+    assert ".say" not in _style()
 
 
 @needs_node
@@ -880,7 +868,7 @@ def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     the page has in Sources. No pill, which read as a count beside the tabs' counts; no line of
     its own, no label. The number opens the page, names it to a screen reader and on hover, and
     is underlined on hover as a link is."""
-    (body,) = _by_class(_card(), "step-body")
+    body = _by_class(_card(), "step-row")[0]
     assert not _by_class(body, "from")
     (cite,) = _by_class(body, "cite")
     assert cite.tag == "button" and _text(cite) == "1"
@@ -1116,20 +1104,18 @@ def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
 
 @needs_node
 def test_an_open_steps_only_box_is_its_fields():
-    """The step's box holds what to do as its title and the fields under it, the part to read
-    across in pairs."""
+    """The step's box holds its fields alone, the part to read across in pairs, 16px to the
+    letters all round and on both sides of a line: the sentence is the step's row above it."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     assert "box" not in body.get("class").split()
     (card,) = list(body)
     assert "box" in card.get("class").split()
-    assert [c.get("class").split()[0] for c in card] == ["say", "fields"]
-    (fields,) = _by_class(body, "fields")
-    assert "box" not in fields.get("class").split()  # one box: the step's
+    assert [c.get("class").split()[0] for c in card] == ["fields"]
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    # the name, what to do and the fields 16px apart, to the letters and the box's edge
     assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
+    assert "padding: 0 var(--s4)" in _rule(css, ".step-card")
 
 
 @needs_node
@@ -1139,8 +1125,8 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     root = _card(context={"locale": "nb-NO"}, language="nb")  # an older server
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables", "Properties", "Sources"]
-    (body,) = _by_class(root, "step-body")
-    assert [b for b in body.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
+    row = _by_class(root, "step-row")[0]
+    assert [b for b in row.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
 
 
 @needs_node
@@ -1200,7 +1186,7 @@ def test_the_cards_space_is_measured_to_its_letters():
     in a fixed height and reads even already."""
     css = _style()
     trim = "text-box: trim-both cap alphabetic"
-    for selector in (".task-head h1, .task-head .rel", ".say > span:last-child", ".row-text"):
+    for selector in (".task-head h1, .task-head .rel", ".row-text"):
         assert trim in _rule(css, selector), selector
     # the title's capitals stand as far from the top as the text from the sides: 16px of the
     # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
@@ -1226,7 +1212,7 @@ def test_the_menu_stands_in_the_step_that_goes_there():
     (view,) = list(panel)
     assert [c.get("class").split()[0] for c in view] == ["steps"]
     (card,) = _by_class(root, "step-card")
-    assert [c.get("class").split()[0] for c in card] == ["say", "ctx"]
+    assert [c.get("class").split()[0] for c in card] == ["ctx"]
     # open a later step and the path goes with the first one
     assert not _by_class(_card(press=[["button.step-head", 1]]), "ctx")
     # matched on the words, not the bold or the case
@@ -1241,18 +1227,16 @@ def test_the_menu_stands_in_the_step_that_goes_there():
     assert _by_class(alone.find(".//header"), "ctx")
 
 
-def test_the_menu_in_a_step_sits_under_a_line_as_the_fields_do():
-    """In the step's box the path sits under its sentence as the fields do: a thin line between
-    them, 16px from the sentence's letters to the line and from the line to the path's, and the
-    card's padding at the box's foot. A 32px row holds (32px - capitals) / 2 of air over and
-    under its letters, given back here."""
+def test_the_menu_in_a_step_stands_in_its_box_as_the_fields_do():
+    """In the step's box the path has 16px to its letters at the top and the foot, as the
+    fields do; a 32px row holds (32px - capitals) / 2 of air over and under its letters, given
+    back here. Where the box holds the path and fields, a thin line parts them."""
     css = _style()
     menu = _rule(css, ".step-card > .ctx")
-    for part in ("--air: calc((32px - 1cap) / 2)", "margin: 0 var(--pad)", "border-top: 0.5px solid var(--line)",
-                 "padding: calc(var(--s4) - var(--air)) 0 calc(var(--pad) - var(--air))"):
+    for part in ("--air: calc((32px - 1cap) / 2)", "padding: calc(var(--s4) - var(--air)) 0"):
         assert part in menu, part
-    assert "padding-bottom: var(--s4)" in _rule(css, ".say:has(+ .ctx)")
-    # on a phone the label stands over the path, trimmed, its letters 16px under the line
+    assert "border-top: 0.5px solid var(--line)" in _rule(css, ".step-card > * + *")
+    # on a phone the label stands over the path, trimmed, its letters 16px under the box's top
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
     assert "padding-top: var(--s4)" in _rule(narrow, ".step-card > .ctx")
     assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".step-card > .ctx dt")
@@ -1367,7 +1351,7 @@ def test_the_card_has_24px_from_the_tabs_line_and_to_its_foot():
     and an open last step a 12px margin under its box: both are taken off."""
     css = _style()
     assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
-    assert "margin-bottom: -10px" in _rule(css, ".steps > li:last-child > .step-head:last-child")
+    assert "margin-bottom: -10px" in _rule(css, ".steps > li:last-child > .step-row:last-child")
     assert "margin-bottom: 0" in _rule(css, ".steps > li:last-child > .step-body")
 
 
@@ -1395,7 +1379,6 @@ def test_a_box_ends_the_cards_padding_under_its_last_letters_descenders_and_all(
     the card's padding under the letters as they are drawn."""
     css = _style()
     assert "text-box: trim-both cap text" in _rule(css, ".field:last-child > dt, .field:last-child > dd")
-    assert "text-box: trim-both cap text" in _rule(css, ".say:not(:has(+ :not([hidden]))) > span:last-child")
 
 
 def test_the_cards_lines_are_the_hosts_lightest_border_as_its_frame_is():
@@ -1407,21 +1390,16 @@ def test_the_cards_lines_are_the_hosts_lightest_border_as_its_frame_is():
     assert "border: 1.5px solid var(--line)" in _rule(css, ".dot")
 
 
-def test_a_steps_fields_start_where_its_sentence_does_each_with_its_own_piece_of_rail():
-    """The fields under a sentence with a chevron start where the sentence's words do, the
-    chevron's 16px and the 8px after it in: they read as the sentence's own. In the column the
-    chevron leaves, each field has its own short piece of line beside it, on the chevron's
-    centre, from 4px over its capitals to 4px under its last line: no dots, and the pieces part
-    where the fields do. A border, which forced colours keep."""
+def test_a_steps_fields_fill_their_box_16px_from_its_edges_with_no_rail():
+    """With the sentence on the step's row there is no chevron to hang a line from: the fields
+    fill the box, 16px from its edges on both sides (it was 30 on the left, 24 on the right),
+    a thin line between them and none over the first."""
     css = _style()
+    assert "padding" not in _rule(css, ".fields")
     field = _rule(css, ".field")
-    assert "position: relative" in field
-    piece = _rule(css, ".field::before")
-    for part in ("position: absolute", "left: -17.5px", "top: calc(var(--s4) - 4px)", "bottom: calc(var(--s4) - 4px)",
-                 "border-left: 3px solid var(--rail)", "border-radius: 2px"):
-        assert part in piece, part
-    assert ".field:not(:last-child)::after" not in css and ".say-toggle::before" not in css
-    assert "--say-cap" not in css
+    assert "border-top" not in field and "padding: var(--s4) 0" in field
+    assert "border-top: 0.5px solid var(--line)" in _rule(css, ".field + .field")
+    assert ".field::before" not in css and "--say-cap" not in css
 
 
 def test_a_phone_keeps_16px_where_a_wide_card_has_24():
@@ -1433,18 +1411,16 @@ def test_a_phone_keeps_16px_where_a_wide_card_has_24():
 
 
 def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
-    """A box for each field made a stack of boxes; one box holds the step's fields, the card's
-    padding round them (24px, 16px on a phone), and a thin line between them. Every box on the
+    """A box for each field made a stack of boxes; one box holds the step's fields, 16px round
+    them, and a thin line between them. Every box on the
     card is outlined in the card's line colour, not filled: drawn inside its edge, so the space
     to the letters stays as measured."""
     css = _style()
     lst = re.search(r"\.fields\s*\{([^}]*)\}", css).group(1)
     # measured to the letters, not the line box: each field's text is trimmed to its capitals
-    # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
-    # card's padding at the edges and
-    # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
+    # and its baseline, so 16px in a field reads as 16px to the box's edges and either side of
+    # a line (untrimmed, 24px read as 28 above the first label)
     assert "background" not in lst
-    assert "padding: 0 var(--pad) calc(var(--pad) - var(--s4)) calc(var(--pad) + var(--s6))" in lst
     box = _rule(css, ".box")
     # its outline as thin as the lines between the fields, so it reads no heavier than they do
     assert "background" not in box and "box-shadow: inset 0 0 0 0.5px var(--line)" in box
@@ -1452,11 +1428,10 @@ def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
     assert ".box { border: 1px solid CanvasText; }" in css or ".dot, .box { border: 1px solid CanvasText; }" in css
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
     assert "background" not in field and "padding: var(--s4) 0" in field
-    # a line over every field: under the title too, inset as the others are
-    assert "border-top: 0.5px solid var(--line)" in field
+    # a line between fields, none over the first: the box's edge is above it
+    assert "border-top" not in field
     trim = re.search(r"\.field > dt,\s*\.field > dd\s*\{([^}]*)\}", css)
     assert trim and "text-box: trim-both cap alphabetic" in trim.group(1)
-    assert not re.search(r"\.field \+ \.field", css)
 
 
 def _pair(css: str, name: str) -> tuple[str, str]:

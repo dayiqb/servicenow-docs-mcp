@@ -244,66 +244,52 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .steps { margin-top: -10px; }
 /* The last step row keeps 10px of its 44px under its dot, an open last step 12px under its box:
    both taken off, so the card's foot is 24px under what it holds. */
-.steps > li:last-child > .step-head:last-child { margin-bottom: -10px; }
+.steps > li:last-child > .step-row:last-child { margin-bottom: -10px; }
 .steps > li:last-child > .step-body { margin-bottom: 0; }
 
-.step-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s2) 0; }
+/* A step is its sentence: a short name over the same sentence said the step twice. The dot is
+   the button, named by the sentence; its target covers the whole row, so pressing the words
+   opens the step (a disclosure), and the source number sits above that target and still opens
+   its page. The row holds 44px of touch height, 10px over the dot and its first line. */
+.step-row { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s3); align-items: start; min-height: 44px;
+  padding: calc((44px - 24px) / 2) 0; }
+.step-head { display: grid; place-items: center; }
+.step-head::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-sm); }
+.step-head:focus-visible { outline: none; }
+.step-head:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
   color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dot svg { width: 12px; height: 12px; }
-.step-name { min-width: 0; color: var(--ink-2); font: 500 var(--body)/1.5 var(--sans); }
-.step-head:hover .step-name { color: var(--ink); }
+.step-text { min-width: 0; max-width: var(--prose); color: var(--ink-2); font: 400 var(--body)/1.5 var(--sans); }
+.step-text .ui { font-weight: 500; }
+.step-text .cite { position: relative; } /* above the row's target */
+.step-row:hover .step-text { color: var(--ink); }
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
-.step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
+.step-head[aria-expanded="true"] + .step-text { color: var(--ink); }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 /* A box is outlined in the card's line colour, not filled, as thin as the lines between its
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
    the letters stays as measured. */
 .box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 0.5px var(--line); }
-/* The open step under its name, on the card, in one box that starts where the name does (the
-   name's row holds 16px under its baseline). The next step opens from its own name, so the step
-   ends with its box. */
+/* An open step's box, under its sentence and starting where it does, holds what the sentence
+   leaves to the form: the menu path, in the step that goes there, and the fields. 16px to the
+   letters all round, and a thin line between the two. A step with neither has no box. */
 .step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
-/* What to do is the box's title: the sentence, the names on screen heavier, the card's padding
-   to its letters (24px, 16px on a phone). Where the step has fields, a chevron on the first
-   line's capitals folds them away and back (a disclosure, as the menu path's), and the whole
-   title row is its target: the button's ::after covers the row, and the source number sits
-   above it so it still opens its page. With the fields open, 16px to the line over the first,
-   as between fields. */
-.say { position: relative; display: flex; align-items: flex-start; gap: var(--s2); padding: var(--pad); }
-.say:has(+ .fields:not([hidden])) { padding-bottom: var(--s4); }
-.say:has(+ .ctx) { padding-bottom: var(--s4); }
-/* The menu path in the box of the step that goes there, under its sentence as the fields are:
-   a thin line between, 16px to the letters either side of it, the card's padding at the foot.
-   A 32px row holds (32px - capitals) / 2 of air over and under its letters, given back here. */
-.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin: 0 var(--pad); padding: calc(var(--s4) - var(--air)) 0 calc(var(--pad) - var(--air)); border-top: 0.5px solid var(--line); }
-.say-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-block: calc((1cap - 16px) / 2); color: var(--ink-2); }
-.say-toggle::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
-.say-toggle:focus-visible { outline: none; }
-.say-toggle:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
-.say:hover .say-toggle { color: var(--ink); }
-.say-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.say > span:last-child { min-width: 0; max-width: var(--prose); text-box: trim-both cap alphabetic; }
-.say:not(:has(+ :not([hidden]))) > span:last-child { text-box: trim-both cap text; }
-.say .ui { font-weight: 500; }
-.say .cite { position: relative; } /* above the title row's target */
+.step-card { padding: 0 var(--s4); }
+.step-card > * + * { border-top: 0.5px solid var(--line); }
+/* The path's 32px rows hold (32px - capitals) / 2 of air over and under their letters, given
+   back here. */
+.step-card > .ctx { --air: calc((32px - 1cap) / 2); padding: calc(var(--s4) - var(--air)) 0; }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
-   They stand under the step's title in its box, a thin line across both columns over each;
-   the fields share the list's two columns, so every value starts on one edge. The space is
-   measured to the letters, not the line box: each field's text is trimmed to its capitals and
-   its baseline, so the list's padding less 16px under them, and 16px in a field, read as the
-   card's padding at the box's foot (24px, 16px on a phone) and 16px either side of a line. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); padding: 0 var(--pad) calc(var(--pad) - var(--s4)) calc(var(--pad) + var(--s6)); }
-.field { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; border-top: 0.5px solid var(--line); }
-/* The fields start where the sentence's words do, the chevron's 16px and the 8px after it in,
-   so they read as the sentence's own. In the column the chevron leaves, each field has its own
-   short piece of line on the chevron's centre (8px in, 16px left of the fields), from 4px over
-   its capitals to 4px under its last line: no dots, and the pieces part where the fields do.
-   A border, which forced colours keep. */
-.field::before { content: ""; position: absolute; left: -17.5px; top: calc(var(--s4) - 4px); bottom: calc(var(--s4) - 4px);
-  border-left: 3px solid var(--rail); border-radius: 2px; }
+   They fill the step's box, a thin line between them; they share the list's two columns, so
+   every value starts on one edge. The space is measured to the letters, not the line box: each
+   field's text is trimmed to its capitals and its baseline, so 16px in a field reads as 16px to
+   the box's edges and either side of a line. */
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); }
+.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
+.field + .field { border-top: 0.5px solid var(--line); }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 /* Where text ends a box, its last line is trimmed to the descenders, not the baseline, so the
    card's padding at the foot is measured to the letters as drawn: the p of a last label hung
@@ -399,7 +385,7 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
-  /* in a step's box the label over the path, its letters 16px under the line */
+  /* in a step's box the label over the path, its letters 16px under the box's top */
   .step-card > .ctx { padding-top: var(--s4); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
   /* Narrow: a property reads as a step's fields do, each value beside its column's name, every
      value on one edge, 16px to the letters either side of the line between properties. */
@@ -1108,20 +1094,16 @@ function showSummary(result) {
         ? el("button", { class: "cite", type: "button", "aria-label": label, title: label, text: String(s.n), onclick: (e) => openLink(s.url, e.currentTarget) })
         : el("span", { class: "cite", title: label, text: String(s.n) });
     };
-    const shut = new Set(); // the steps whose fields are folded away, kept while the card is drawn
     // The path stands in the box of the step that goes there, the first that names where it
-    // ends, under its sentence; where no step does, it opens the steps tab.
+    // ends; where no step does, it opens the steps tab.
     const end = where.length ? where[where.length - 1].trim().toLowerCase() : "";
     const goesThere = menu && end ? steps.findIndex((step) => String(step.text || "").replace(/\*\*/g, "").toLowerCase().includes(end)) : -1;
     const body = (step, i) => {
-      // What to do leads; the names on screen are set heavier, as the docs set them in bold; the
-      // page it comes from is the number after it. Where the step has fields, the line folds them.
-      const has = (step.fields || []).length > 0;
-      const toggle = has ? el("button", { class: "say-toggle", type: "button", "aria-expanded": String(!shut.has(i)), "aria-controls": "fields-" + i, "aria-labelledby": "say-" + i },
-        el("span", { class: "chev" }, icon("right"))) : null;
-      const inside = [el("p", { class: "say" }, toggle, el("span", {}, el("span", { id: "say-" + i }, onScreen(step.text)), cite(step.source)))];
-      if (has) {
-        const fields = el("dl", { class: "fields", id: "fields-" + i }, step.fields.map((f) => el("div", { class: "field" },
+      // What the sentence leaves to the form: the menu path where this step goes there, and the
+      // fields it fills. A step with neither has no box: its sentence says it all.
+      const inside = [];
+      if (i === goesThere) inside.push(menu);
+      if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
           // the choices only where the pick is left open, on the line that says to pick: once
@@ -1130,26 +1112,21 @@ function showSummary(result) {
           f.value ? el("span", { class: "val", text: f.value })
             : f.choice || (f.options || []).length ? el("span", { class: "val own" }, T("pickOne"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null)
             : null,
-          f.hint ? el("p", { class: "hint", text: f.hint }) : null))));
-        fields.hidden = shut.has(i);
-        toggle.addEventListener("click", () => {
-          fields.hidden = !fields.hidden;
-          if (fields.hidden) shut.add(i); else shut.delete(i);
-          toggle.setAttribute("aria-expanded", String(!fields.hidden));
-        });
-        inside.push(fields);
-      }
-      if (i === goesThere) inside.push(menu);
-      return el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-head-" + i }, el("div", { class: "step-card box" }, inside));
+          f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
+      return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card box" }, inside)) : null;
     };
     const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
     function draw() {
       list.replaceChildren(...steps.map((step, i) => {
         const open = i === at;
-        const headButton = el("button", { class: "step-head" + (i < at ? " done" : ""), type: "button", id: "step-head-" + i, "aria-expanded": String(open), "aria-controls": open ? "step-" + i : null },
-          el("span", { class: "dot", "aria-hidden": "true" }, i < at ? icon("check") : String(i + 1)), el("span", { class: "step-name", text: step.name }));
+        const content = open ? body(step, i) : null;
+        // the dot is the button, named by the sentence beside it; its target covers the row
+        const headButton = el("button", { class: "step-head" + (i < at ? " done" : ""), type: "button", id: "step-head-" + i, "aria-expanded": String(open),
+          "aria-controls": content ? "step-" + i : null, "aria-labelledby": "step-text-" + i },
+          el("span", { class: "dot", "aria-hidden": "true" }, i < at ? icon("check") : String(i + 1)));
         headButton.addEventListener("click", () => go(i));
-        return el("li", { class: "step" }, headButton, open ? body(step, i) : null);
+        const text = el("span", { class: "step-text" }, el("span", { id: "step-text-" + i }, onScreen(step.text)), cite(step.source));
+        return el("li", { class: "step" }, el("div", { class: "step-row" }, headButton, text), content);
       }));
     }
     draw();
