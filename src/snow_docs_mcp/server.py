@@ -1642,7 +1642,9 @@ def snow_docs_summary(
     each page's title and link. Write the whole card in English, in the docs' own words: the
     title, step names, step texts and hints as well as labels, values, menu paths and names,
     so they match what the instance shows; the answer in the chat is where you translate. A field's value is only what the docs say to pick or
-    type: where they give none, leave the value empty and put an example in the hint. Do not
+    type: where they give none, leave the value empty and put an example in the hint. Where
+    the docs name its choices, the field is a list: set choice, and give the choices when no
+    value is picked, or the card cannot tell it from a field to type in. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
     procedure into phases), 8 fields a step, 8 tables and 8 properties.
 

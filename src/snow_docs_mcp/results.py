@@ -224,13 +224,17 @@ class OpenResult(BaseModel):
 
 class SummaryFieldIn(BaseModel):
     label: str = Field(description="The field's label as the form shows it: Duration type.")
-    value: str = Field("", description="What to pick or type, as the form shows it; else empty.")
+    value: str = Field(
+        "", description="What to pick or type, as the form shows it; else empty, and the card shows only the hint."
+    )
     options: list[str] = Field(
         [],
         description="For a list with no value given, its choices as the docs list them; else empty.",
     )
     choice: bool | list[str] = Field(
-        False, description="True when the field is a list to pick from (or the choices themselves)."
+        False,
+        description="True when the field is a list to pick from, as the docs show when they name its choices "
+        "(or the choices themselves).",
     )
     required: bool = Field(False, description="True when the form marks it mandatory.")
     hint: str = Field("", description="What the value means, in a short sentence.")

@@ -218,6 +218,9 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     assert "**bold**" in tool.description
     # an example in the field reads as something to type: examples go in the hint
     assert "leave the value empty" in tool.description and "example" in tool.description
+    # the card cannot tell a list from a field to type in unless it is told: Duration type, a
+    # list, came without choice and read "Enter your own"
+    assert "the docs name its choices" in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True
 
 
@@ -298,3 +301,7 @@ def test_the_tool_asks_for_choices_only_where_the_docs_leave_the_pick_open(docs)
     tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
     field = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["options"]
     assert "no value" in field["description"]
+    choice = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["choice"]
+    assert "name its choices" in choice["description"]
+    value = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["value"]
+    assert "only the hint" in value["description"]

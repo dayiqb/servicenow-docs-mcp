@@ -50,11 +50,11 @@ body {
   --pad: var(--s6); margin: 0;
   /* Corners nest by the rule: a box's radius is the one round it less the space between their
      edges (Cloud Four, "The math behind nesting rounded corners"). Where that comes to 0 or less,
-     square corners do not feel right (Chris Coyier), so each level has a floor from the panel's
-     own radii. The card is the host's frame, its large radius (14px where it sends none), with
+     square corners do not feel right (Chris Coyier), so a box has a floor of 12px: softer than
+     a button's 8px, so it reads as part of the card, not a control. The card is the host's frame, its large radius (14px where it sends none), with
      --pad inside it; every box stands on the card. Set here, where --pad changes with the width. */
   --radius-frame: var(--border-radius-lg, 14px);
-  --radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)));
+  --radius-lg: max(12px, calc(var(--radius-frame) - var(--pad)));
   padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
   background: transparent; color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
@@ -255,9 +255,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
 .step-head[aria-expanded="true"] .step-name { color: var(--ink); font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
-/* A box is outlined in the card's line colour, not filled: the line is drawn inside its edge,
-   so the space to the letters stays as measured. */
-.box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--line); }
+/* A box is outlined in the card's line colour, not filled, as thin as the lines between its
+   fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
+   the letters stays as measured. */
+.box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 0.5px var(--line); }
 /* The open step under its name, on the card, in one box that starts where the name does (the
    name's row holds 16px under its baseline). The next step opens from its own name, so the step
    ends with its box. */
@@ -327,7 +328,10 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .nm { display: block; color: var(--ink); font: 500 var(--secondary)/1.5 var(--mono); overflow-wrap: anywhere; }
 .nm .eq { color: var(--done); }
 .src-title { display: block; color: var(--ink); font-weight: 500; }
-.row-note { display: block; margin-top: var(--s1); }
+/* Under a page's title its address, as a browser's address bar shows it (no scheme), on one
+   line cut with an ellipsis, the whole of it on hover. Clipped across only, so the trimmed line
+   keeps its descenders. */
+.src-url { display: block; margin-top: var(--s1); white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
 .row-box .act { flex: none; }
 
 /* The tables and the properties, a tab each, so neither needs a heading, and on the card with
@@ -425,7 +429,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "All", menuPath: "Menu path",
-    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", enterOwn: "Enter your own", or: "or",
+    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", or: "or",
     sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -448,7 +452,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "All", menuPath: "Menysti",
-    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", enterOwn: "Skriv inn selv", or: "eller",
+    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", or: "eller",
     sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -1097,9 +1101,11 @@ function showSummary(result) {
         el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
         el("dd", {},
           // the choices only where the pick is left open, on the line that says to pick: once
-          // the docs name one, the rest is noise
+          // the docs name one, the rest is noise. Without a value or a list the card says
+          // nothing it was not told; the hint stands alone.
           f.value ? el("span", { class: "val", text: f.value })
-            : el("span", { class: "val own" }, T(f.choice ? "pickOne" : "enterOwn"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null),
+            : f.choice || (f.options || []).length ? el("span", { class: "val own" }, T("pickOne"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null)
+            : null,
           f.hint ? el("p", { class: "hint", text: f.hint }) : null))));
         fields.hidden = shut.has(i);
         toggle.addEventListener("click", () => {
@@ -1150,7 +1156,8 @@ function showSummary(result) {
       el("td", { role: "cell", class: "pd", "data-label": T("description") }, el("span", { text: pr.description || "" }))))))) });
   if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
-    el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }), s.section ? el("span", { class: "row-note", text: s.section }) : null),
+    el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }),
+      WEB.test(String(s.url || "")) ? el("span", { class: "src-url", title: s.url, text: String(s.url).replace(/^https?:\/\//, "") }) : null),
     WEB.test(String(s.url || "")) ? pageArrow(s.url, s.title || s.id, T) : null))) });
   if (views.length) {
     const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": result.title || T("steps") });

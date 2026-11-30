@@ -422,7 +422,7 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed", "pickOne", "enterOwn",
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed",
             "extends", "references"}  # fmt: skip
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
@@ -939,20 +939,29 @@ def test_each_field_is_its_label_beside_the_value_to_set():
     rows = _by_class(fields, "field")
     for row in rows:
         assert [c.tag for c in row] == ["dt", "dd"]
-    assert [_text(_by_class(r, "val")[0]) for r in rows] == ["Enter your own", "User specified duration"]
-    assert [("own" in _by_class(r, "val")[0].get("class").split()) for r in rows] == [True, False]
+    # where the docs give no value and no choices, the card says nothing it was not told
+    assert [[_text(v) for v in _by_class(r, "val")] for r in rows] == [[], ["User specified duration"]]
     assert not _by_class(root, "todo")
     rule = re.search(r"\.field\s*\{([^}]*)\}", _style())
     assert rule and "grid-template-columns" in rule.group(1)
 
 
 @needs_node
-def test_a_field_without_a_value_says_what_to_do_with_it():
-    typed = {"label": "Duration", "value": "4 Hours", "choice": False, "options": [], "required": False, "hint": ""}
-    empty = {"label": "Schedule", "value": "", "choice": True, "options": [], "required": False, "hint": "Pick the hours."}
-    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [typed, empty]}])
-    assert [_text(v) for v in _by_class(root, "val")] == ["4 Hours", "Pick one"]
-    assert _text(_by_class(root, "hint")[0]) == "Pick the hours."
+def test_a_field_without_a_value_says_only_what_the_card_was_told():
+    """"Enter your own" was the card's guess where Claude gave no value and did not mark a list:
+    on Duration type, a list, it told the reader to type. A list (marked, or with its choices
+    given) says Pick one; any other field without a value shows its hint alone."""
+    field = {"value": "", "choice": False, "options": [], "required": False, "hint": ""}
+    typed = {**field, "label": "Duration", "value": "4 Hours"}
+    marked = {**field, "label": "Schedule", "choice": True, "hint": "Pick the hours."}
+    listed = {**field, "label": "Type", "options": ["SLA", "OLA"]}
+    open_ = {**field, "label": "Days", "hint": "Days are 24-hour blocks."}
+    fields = [typed, marked, listed, open_]
+    root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": fields}])
+    rows = _by_class(root, "field")
+    assert [[_text(v) for v in _by_class(r, "val")] for r in rows] == [["4 Hours"], ["Pick one"], ["Pick one: SLA or OLA"], []]
+    assert [_text(h) for h in _by_class(rows[3], "hint")] == ["Days are 24-hour blocks."]
+    assert "Enter your own" not in _text(root)
 
 
 @needs_node
@@ -1000,6 +1009,23 @@ def test_the_steps_the_tables_the_properties_and_the_sources_are_four_tabs():
     assert not _by_class(props, "schema")
     pages = _card(press=[["button.tab", 3]])
     assert [_text(t) for t in _by_class(pages, "src-title")] == ["Create an SLA definition", "SLA conditions"]
+
+
+@needs_node
+def test_a_page_in_sources_shows_its_address_on_one_line_cut_short():
+    """Under the page's title its address, not the section's name: one line, the scheme left off
+    as a browser's address bar does, cut with an ellipsis where it runs out of room, the whole
+    address on hover. A page with no web address has no second line."""
+    rows = _by_class(_card(press=[["button.tab", 3]]), "row-box")
+    assert [[_text(u) for u in _by_class(r, "src-url")] for r in rows] == [["www.servicenow.com/docs/y"], ["www.servicenow.com/docs/z"]]
+    assert [u.get("title") for r in rows for u in _by_class(r, "src-url")] == ["https://www.servicenow.com/docs/y", "https://www.servicenow.com/docs/z"]
+    assert "Procedure" not in _text(rows[0]) and not _by_class(rows[0], "row-note")
+    local = {**_CARD["sources"][0], "url": ""}
+    (row,) = _by_class(_card(press=[["button.tab", 3]], sources=[local]), "row-box")
+    assert not _by_class(row, "src-url")
+    url = _rule(_style(), ".src-url")
+    for part in ("display: block", "white-space: nowrap", "overflow-x: clip", "text-overflow: ellipsis"):
+        assert part in url, part
 
 
 def _row(li: ET.Element) -> ET.Element:
@@ -1321,13 +1347,14 @@ def test_the_boxes_round_by_the_rule_for_nested_corners():
     """A box inside another rounds by the nesting rule: its radius is the outer one less the
     space between their edges (Cloud Four, "The math behind nesting rounded corners"). Where
     that comes to 0 or less, square corners do not feel right (Chris Coyier), so each level has
-    a floor from the panel's own radii: 8px for a box on the card. The card is the host's frame
-    (its large radius, 14px where it sends none) with the panel's padding inside it. Every box
-    now stands on the card, the fields' too, so one level is all there is."""
+    a floor: 12px for a box on the card, a softer corner than the 8px of a button, so the box
+    reads as a part of the card and not a control. The card is the host's frame (its large
+    radius, 14px where it sends none) with the panel's padding inside it. Every box stands on
+    the card, so one level is all there is."""
     css = _style()
     body = _rule(css, "body")
     assert "--radius-frame: var(--border-radius-lg, 14px)" in body
-    assert "--radius-lg: max(var(--radius), calc(var(--radius-frame) - var(--pad)))" in body
+    assert "--radius-lg: max(12px, calc(var(--radius-frame) - var(--pad)))" in body
     assert "--radius-nest" not in css
     assert "border-radius: var(--radius-lg)" in _rule(css, ".box")
     assert "border-radius" not in _rule(css, ".fields")
@@ -1354,7 +1381,8 @@ def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
     # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
     assert "background" not in lst and "padding: 0 var(--pad) calc(var(--pad) - var(--s4))" in lst
     box = _rule(css, ".box")
-    assert "background" not in box and "box-shadow: inset 0 0 0 1px var(--line)" in box
+    # its outline as thin as the lines between the fields, so it reads no heavier than they do
+    assert "background" not in box and "box-shadow: inset 0 0 0 0.5px var(--line)" in box
     # in forced colours a shadow is not drawn: there the box has a border
     assert ".box { border: 1px solid CanvasText; }" in css or ".dot, .box { border: 1px solid CanvasText; }" in css
     field = re.search(r"\.field\s*\{([^}]*)\}", css).group(1)
