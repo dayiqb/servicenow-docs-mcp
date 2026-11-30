@@ -1407,31 +1407,21 @@ def test_the_cards_lines_are_the_hosts_lightest_border_as_its_frame_is():
     assert "border: 1.5px solid var(--line)" in _rule(css, ".dot")
 
 
-def test_a_steps_fields_start_where_its_sentence_does_on_a_broken_rail():
+def test_a_steps_fields_start_where_its_sentence_does_each_with_its_own_piece_of_rail():
     """The fields under a sentence with a chevron start where the sentence's words do, the
     chevron's 16px and the 8px after it in: they read as the sentence's own. In the column the
-    chevron leaves, a line runs down from it with a dot beside each field's label, on its
-    capitals. The line is in pieces that stop 4px short of each dot and of the chevron, as a
-    modern timeline draws it, so no dot is strung on it. Borders, not fills, so forced colours
-    keep them; drawn only while the fields are open."""
+    chevron leaves, each field has its own short piece of line beside it, on the chevron's
+    centre, from 4px over its capitals to 4px under its last line: no dots, and the pieces part
+    where the fields do. A border, which forced colours keep."""
     css = _style()
-    assert re.search(r"@property --say-cap\s*\{[^}]*syntax: \"<length>\"", css)
-    assert "--say-cap: 1cap" in _rule(css, ".say")
     field = _rule(css, ".field")
-    assert "position: relative" in field and "font-size: var(--secondary)" in field
-    dot = _rule(css, ".field::before")
-    for part in ("position: absolute", "left: -19px", "top: calc(var(--s4) + 0.5cap - 3px)", "width: 0", "height: 0",
-                 "border: 3px solid var(--rail)", "border-radius: 50%"):
-        assert part in dot, part
-    piece = _rule(css, ".field:not(:last-child)::after")
-    for part in ("position: absolute", "left: -16.5px", "border-left: 1px solid var(--line)",
-                 "top: calc(var(--s4) + 0.5cap + 7px)", "bottom: calc((var(--s4) + 0.5cap - 7px) * -1)"):
+    assert "position: relative" in field
+    piece = _rule(css, ".field::before")
+    for part in ("position: absolute", "left: -17.5px", "top: calc(var(--s4) - 4px)", "bottom: calc(var(--s4) - 4px)",
+                 "border-left: 3px solid var(--rail)", "border-radius: 2px"):
         assert part in piece, part
-    first = _rule(css, ".say:has(+ .fields:not([hidden])) .say-toggle::before")
-    for part in ("position: absolute", "left: calc(var(--pad) + 7.5px)", "border-left: 1px solid var(--line)",
-                 "font-size: var(--secondary)", "top: calc(var(--pad) + (var(--say-cap) + 16px) / 2 + 4px)",
-                 "bottom: calc((var(--s4) + 0.5cap - 7px) * -1)"):
-        assert part in first, part
+    assert ".field:not(:last-child)::after" not in css and ".say-toggle::before" not in css
+    assert "--say-cap" not in css
 
 
 def test_a_phone_keeps_16px_where_a_wide_card_has_24():
