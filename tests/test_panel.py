@@ -1407,6 +1407,33 @@ def test_the_cards_lines_are_the_hosts_lightest_border_as_its_frame_is():
     assert "border: 1.5px solid var(--line)" in _rule(css, ".dot")
 
 
+def test_a_steps_fields_start_where_its_sentence_does_on_a_broken_rail():
+    """The fields under a sentence with a chevron start where the sentence's words do, the
+    chevron's 16px and the 8px after it in: they read as the sentence's own. In the column the
+    chevron leaves, a line runs down from it with a dot beside each field's label, on its
+    capitals. The line is in pieces that stop 4px short of each dot and of the chevron, as a
+    modern timeline draws it, so no dot is strung on it. Borders, not fills, so forced colours
+    keep them; drawn only while the fields are open."""
+    css = _style()
+    assert re.search(r"@property --say-cap\s*\{[^}]*syntax: \"<length>\"", css)
+    assert "--say-cap: 1cap" in _rule(css, ".say")
+    field = _rule(css, ".field")
+    assert "position: relative" in field and "font-size: var(--secondary)" in field
+    dot = _rule(css, ".field::before")
+    for part in ("position: absolute", "left: -19px", "top: calc(var(--s4) + 0.5cap - 3px)", "width: 0", "height: 0",
+                 "border: 3px solid var(--rail)", "border-radius: 50%"):
+        assert part in dot, part
+    piece = _rule(css, ".field:not(:last-child)::after")
+    for part in ("position: absolute", "left: -16.5px", "border-left: 1px solid var(--line)",
+                 "top: calc(var(--s4) + 0.5cap + 7px)", "bottom: calc((var(--s4) + 0.5cap - 7px) * -1)"):
+        assert part in piece, part
+    first = _rule(css, ".say:has(+ .fields:not([hidden])) .say-toggle::before")
+    for part in ("position: absolute", "left: calc(var(--pad) + 7.5px)", "border-left: 1px solid var(--line)",
+                 "font-size: var(--secondary)", "top: calc(var(--pad) + (var(--say-cap) + 16px) / 2 + 4px)",
+                 "bottom: calc((var(--s4) + 0.5cap - 7px) * -1)"):
+        assert part in first, part
+
+
 def test_a_phone_keeps_16px_where_a_wide_card_has_24():
     """The space under the tabs' line and inside the boxes follows the card's own padding:
     24px wide, 16px on a phone, where 24 would crowd the text."""
@@ -1426,7 +1453,8 @@ def test_a_steps_fields_share_one_outlined_box_with_a_line_between_them():
     # and its baseline, so the list's padding less 16px, and 16px in a field, read as the
     # card's padding at the edges and
     # 16px either side of a line (untrimmed, 24px read as 28 above the first label)
-    assert "background" not in lst and "padding: 0 var(--pad) calc(var(--pad) - var(--s4))" in lst
+    assert "background" not in lst
+    assert "padding: 0 var(--pad) calc(var(--pad) - var(--s4)) calc(var(--pad) + var(--s6))" in lst
     box = _rule(css, ".box")
     # its outline as thin as the lines between the fields, so it reads no heavier than they do
     assert "background" not in box and "box-shadow: inset 0 0 0 0.5px var(--line)" in box

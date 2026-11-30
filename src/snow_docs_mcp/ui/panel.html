@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="light dark">
 <title>ServiceNow Docs</title>
 <style>
+/* A length the rail under a step's chevron reads from the sentence: its capitals' height,
+   fixed where it is set, not where it is used. */
+@property --say-cap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 /* One self-contained page: the host's sandbox allows nothing external. Colors and type come
    from the host's standard variables when it sends them; the values here are the fallback.
 
@@ -270,7 +273,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    title row is its target: the button's ::after covers the row, and the source number sits
    above it so it still opens its page. With the fields open, 16px to the line over the first,
    as between fields. */
-.say { position: relative; display: flex; align-items: flex-start; gap: var(--s2); padding: var(--pad); }
+.say { --say-cap: 1cap; position: relative; display: flex; align-items: flex-start; gap: var(--s2); padding: var(--pad); }
 .say:has(+ .fields:not([hidden])) { padding-bottom: var(--s4); }
 .say:has(+ .ctx) { padding-bottom: var(--s4); }
 /* The menu path in the box of the step that goes there, under its sentence as the fields are:
@@ -295,8 +298,21 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    measured to the letters, not the line box: each field's text is trimmed to its capitals and
    its baseline, so the list's padding less 16px under them, and 16px in a field, read as the
    card's padding at the box's foot (24px, 16px on a phone) and 16px either side of a line. */
-.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); padding: 0 var(--pad) calc(var(--pad) - var(--s4)); }
-.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; border-top: 0.5px solid var(--line); }
+.fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); padding: 0 var(--pad) calc(var(--pad) - var(--s4)) calc(var(--pad) + var(--s6)); }
+.field { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; border-top: 0.5px solid var(--line);
+  font-size: var(--secondary); }
+/* The fields start where the sentence's words do, the chevron's 16px and the 8px after it in,
+   so they read as the sentence's own. In the column the chevron leaves, a line runs down from
+   it with a dot beside each label, on its capitals (the field's 1cap is the label's). The line
+   is in pieces that stop 4px short of each dot and of the chevron, as a modern timeline draws
+   it, so no dot is strung on it. The chevron's centre is 8px in, 16px left of the fields. Drawn
+   with borders, which forced colours keep; only while the fields are open. */
+.field::before { content: ""; position: absolute; left: -19px; top: calc(var(--s4) + 0.5cap - 3px); width: 0; height: 0;
+  border: 3px solid var(--rail); border-radius: 50%; }
+.field:not(:last-child)::after { content: ""; position: absolute; left: -16.5px; top: calc(var(--s4) + 0.5cap + 7px);
+  bottom: calc((var(--s4) + 0.5cap - 7px) * -1); border-left: 1px solid var(--line); }
+.say:has(+ .fields:not([hidden])) .say-toggle::before { content: ""; position: absolute; left: calc(var(--pad) + 7.5px); font-size: var(--secondary);
+  top: calc(var(--pad) + (var(--say-cap) + 16px) / 2 + 4px); bottom: calc((var(--s4) + 0.5cap - 7px) * -1); border-left: 1px solid var(--line); }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 /* Where text ends a box, its last line is trimmed to the descenders, not the baseline, so the
    card's padding at the foot is measured to the letters as drawn: the p of a last label hung
