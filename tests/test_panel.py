@@ -1388,6 +1388,25 @@ def test_the_boxes_round_by_the_rule_for_nested_corners():
     assert "border-radius" not in _rule(css, ".fields")
 
 
+def test_a_box_ends_the_cards_padding_under_its_last_letters_descenders_and_all():
+    """Measured to the baseline, the last line of a box hung its descenders into the box's foot:
+    the p of Stop condition stood 20.5px over the edge where the grey row at the end of a path
+    stood 24. Where text ends a box, its last line is trimmed to the descenders, so the foot is
+    the card's padding under the letters as they are drawn."""
+    css = _style()
+    assert "text-box: trim-both cap text" in _rule(css, ".field:last-child > dt, .field:last-child > dd")
+    assert "text-box: trim-both cap text" in _rule(css, ".say:not(:has(+ :not([hidden]))) > span:last-child")
+
+
+def test_the_cards_lines_are_the_hosts_lightest_border_as_its_frame_is():
+    """The host frames the card in its lightest border; the card drew its lines, the tabs' rule,
+    the step box and the step rings in the host's primary border, the strongest, so they stood
+    darker than the frame round them. Every line on the card is the host's tertiary border."""
+    css = _style()
+    assert "--line: var(--color-border-tertiary, var(--color-border-primary, var(--color-border-default," in css
+    assert "border: 1.5px solid var(--line)" in _rule(css, ".dot")
+
+
 def test_a_phone_keeps_16px_where_a_wide_card_has_24():
     """The space under the tabs' line and inside the boxes follows the card's own padding:
     24px wide, 16px on a phone, where 24 would crowd the text."""
