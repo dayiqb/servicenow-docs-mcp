@@ -1193,7 +1193,8 @@ def test_an_open_steps_only_box_is_its_fields():
     assert [c.get("class").split()[0] for c in card] == ["fields"]
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
+    # as far from the card's right edge as from its left: the dot's column and its gap both sides
+    assert "margin: 0 calc(24px + var(--s3)) var(--s3)" in _rule(css, ".step-body")
     assert "padding: 0 var(--s4)" in _rule(css, ".step-card")
 
 
@@ -1398,8 +1399,9 @@ def test_the_tables_the_properties_and_the_pages_have_no_box():
 def test_every_tab_holds_its_words_on_the_steps_edge():
     """The steps set the edge: a 24px column for the dot, 12px, then the words. The tables put
     their icon in that column and their names on the edge, a table under another one column
-    further in, the line from the icon above bending into it; the pages put their number in it;
-    the properties, with no mark, start on the edge."""
+    further in, the line from the icon above bending into it; the pages put their number in it.
+    The properties have no mark: an empty column read as a stray indent, so they keep the card's
+    padding on both sides."""
     css = _style()
     icon = _rule(css, ".tbl > .node-icon")
     assert "width: 24px" in icon and "margin: var(--s1) var(--s1) 0 0" in icon  # 24 + 4 + 8
@@ -1427,7 +1429,8 @@ def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
         assert part in line
     assert "border-left" in _rule(css, ".schema ul > li:not(:last-child)::after")
     props = _rule(css, ".props-box")
-    assert "margin: calc(var(--s4) * -1) 0 calc(var(--s4) * -1) calc(24px + var(--s3))" in props and "padding" not in props
+    # a table with no mark: it takes the card's padding on both sides, not the steps' edge
+    assert "margin: calc(var(--s4) * -1) 0" in props and "padding" not in props
     # the name column as wide as the longest name, up to 45%, as the fields' label column: a
     # name broke in two beside a long description
     assert "grid-template-columns: fit-content(45%) auto minmax(0, 1fr)" in _rule(css, ".props")

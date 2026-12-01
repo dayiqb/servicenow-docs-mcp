@@ -277,7 +277,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* An open step's box, under its sentence and starting where it does, holds what the sentence
    leaves to the form: the menu path, in the step that goes there, and the fields. 16px to the
    letters all round, and a thin line between the two. A step with neither has no box. */
-.step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
+.step-body { margin: 0 calc(24px + var(--s3)) var(--s3); } /* as far in from the right as from the left */
 .step-card { padding: 0 var(--s4); }
 .step-card > * + * { border-top: 0.5px solid var(--line); }
 /* The path's 32px rows hold (32px - capitals) / 2 of air over and under their letters, given
@@ -384,7 +384,7 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 /* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
    between rows, as the fields and the pages; the table gives back the 16px over its first
    row and under its last, so the card's padding is the rest. */
-.props-box { margin: calc(var(--s4) * -1) 0 calc(var(--s4) * -1) calc(24px + var(--s3)); }
+.props-box { margin: calc(var(--s4) * -1) 0; } /* no mark, so not the steps' edge: the card's padding both sides */
 /* The name column as wide as the longest name, up to 45%, as the fields' label column; the
    rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
 .props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); color: var(--ink); font: 400 var(--secondary)/1.4 var(--sans); }
