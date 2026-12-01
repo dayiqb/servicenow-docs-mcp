@@ -1431,14 +1431,41 @@ def test_every_tab_holds_its_words_on_the_steps_edge():
     padding on both sides."""
     css = _style()
     icon = _rule(css, ".tbl > .node-icon")
-    assert "width: 24px" in icon and "margin: var(--s1) var(--s1) 0 0" in icon  # 24 + 4 + 8
-    assert "margin-left: 12px; padding-left: 24px" in _rule(css, ".schema ul")  # 36 in
+    assert "position: absolute" in icon and "width: 24px" in icon and "left: 0" in icon
+    # a table's label stands on the edge, a level under another one 24px further in
+    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-label")
+    # the line drops from under the icon (or, a level down, 24px left of its table's label) and
+    # bends into the label 4px short of it
     line = _rule(css, ".schema ul > li::before")
-    assert "left: -24px" in line and "width: 24px" in line
-    assert "left: -24px" in _rule(css, ".schema ul > li:not(:last-child)::after")
+    assert "left: calc(11.5px + 24px * (var(--d) - 1))" in line and "width: 44px" in line
+    assert "left: calc(11.5px + 24px * (var(--d) - 1))" in _rule(css, ".schema ul > li:not(:last-child)::after")
     slot = _rule(css, ".src-slot")
     assert "width: 24px" in slot and "justify-content: center" in slot
     assert "gap: var(--s3)" in _rule(css, ".row-box")
+
+
+@needs_node
+def test_the_tables_names_stand_in_one_column_and_only_the_top_table_has_an_icon():
+    """Each level indented its whole row, so the names stood at a different edge on each level.
+    The rows share the tree's columns (subgrid all the way down): the label indents with its
+    level, the name stands in one column whatever the level, how it hangs at the right. The
+    lists stay nested, so a screen reader still hears which table hangs from which. One icon,
+    on the top table: the line from it says the rest are tables too."""
+    css = _style()
+    assert "grid-template-columns: fit-content(60%) minmax(0, 1fr) auto" in _rule(css, ".schema")
+    for selector in (".schema ul", ".schema li", ".tbl"):
+        assert "grid-template-columns: subgrid" in _rule(css, selector), selector
+    root = _card(press=[["button.tab", 1]])
+    (tree,) = _by_class(root, "schema")
+    (top,) = list(tree)
+    assert top.get("style") == "--d: 0" and len(_by_class(_row(top), "node-icon")) == 1
+    (kids,) = [c for c in top if c.tag == "ul"]
+    (child,) = list(kids)
+    assert child.get("style") == "--d: 1" and not _by_class(_row(child), "node-icon")
+    # a table without a label keeps its level: its name stands in the label's place
+    bare = _card(press=[["button.tab", 1]], tables=[{"name": "task_sla", "label": "", "parent": "", "extends": False, "source": 1}])
+    (label,) = _by_class(_by_class(bare, "tbl")[0], "tbl-label")
+    assert _text(label) == "task_sla" and _by_class(label, "nm")
 
 
 def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():

@@ -372,21 +372,26 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
    row and under its last, so the letters keep the card's padding. A line hangs from each table
    and bends into the ones under it, 24px in. */
 /* Every tab holds its words on the steps' edge: a 24px column for the mark, 12px, then the
-   words. The tables' icon stands in that column and the first one the card's padding under the
-   tabs' line, as the first step's dot does (its row's 4px and the icon's own 4px given back);
-   a table under another sits one column further in. */
-.schema { margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
-.schema ul { margin-left: 12px; padding-left: 24px; }
-.schema li { position: relative; }
-.tbl { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); min-height: 32px; padding: var(--s1) 0; line-height: 24px; min-width: 0; }
-.tbl > .node-icon { width: 24px; margin: var(--s1) var(--s1) 0 0; }
-.tbl-label { color: var(--ink); font-weight: 500; }
-.tbl .nm { display: inline; color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
-.tbl-how { margin-left: auto; padding-left: var(--s4); color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
-.schema ul > li::before { content: ""; position: absolute; left: -24px; top: -6px; width: 24px; height: 22px;
+   words. The tables are a tree whose rows share its columns all the way down (subgrid): the
+   label indents with its level, 24px a level, the name stands in one column whatever the
+   level, how it hangs at the right. The lists stay nested, so a screen reader hears which
+   table hangs from which. One icon, on the top table, in the mark's column, the card's padding
+   under the tabs' line as the first step's dot is (the row's 4px and the icon's own 4px given
+   back); the line from it says the rest are tables too. */
+.schema { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; column-gap: var(--s2); margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
+.schema ul { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.schema li { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.tbl { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; min-height: 32px; padding: var(--s1) 0; line-height: 24px; }
+.tbl > .node-icon { position: absolute; left: 0; top: calc(var(--s1) * 2); width: 24px; }
+.tbl-label { grid-column: 1; min-width: 0; padding-left: calc(24px + var(--s3) + 24px * var(--d)); color: var(--ink); font-weight: 500; }
+.tbl .nm { grid-column: 2; display: inline; min-width: 0; color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); overflow-wrap: anywhere; }
+.tbl-how { grid-column: 3; padding-left: var(--s4); color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
+/* The line drops from under the icon (a level down, 24px left of its table's label) and bends
+   into the label 4px short of it: 44px across, 6px into the row above. */
+.schema ul > li::before { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: -6px; width: 44px; height: 22px;
   border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
 .schema ul > li + li::before { top: 0; height: 16px; }
-.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: -24px; top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
+.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
 /* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
    between rows, as the fields and the pages; the table gives back the 16px over its first
    row and under its last, so the card's padding is the rest. */
@@ -1186,13 +1191,15 @@ function showSummary(result) {
   const known = new Set(tables.map((tb) => tb.name));
   const under = (up) => tables.filter((tb) => (known.has(tb.parent) && tb.parent !== tb.name ? tb.parent : "") === up);
   const drawn = new Set();
-  const branch = (up, attrs) => el("ul", attrs, under(up).filter((tb) => !drawn.has(tb.name)).map((tb) => {
+  const branch = (up, attrs, d = 0) => el("ul", attrs, under(up).filter((tb) => !drawn.has(tb.name)).map((tb) => {
     drawn.add(tb.name);
-    const row = el("div", { class: "tbl" }, nodeIcon("table"),
-      tb.label ? el("span", { class: "tbl-label", text: tb.label }) : null,
-      el("code", { class: "nm" }, breakable(tb.name)),
+    // one icon, on the top table; the level sets how far the label stands in
+    const row = el("div", { class: "tbl" }, d ? null : nodeIcon("table"),
+      // without a label the name stands in the label's place, so it keeps its level
+      tb.label ? [el("span", { class: "tbl-label", text: tb.label }), el("code", { class: "nm" }, breakable(tb.name))]
+        : el("span", { class: "tbl-label" }, el("code", { class: "nm" }, breakable(tb.name))),
       up ? el("span", { class: "tbl-how", text: T(tb.extends ? "extends" : "references") }) : null);
-    return el("li", {}, row, under(tb.name).length ? branch(tb.name, {}) : null);
+    return el("li", { style: "--d: " + d }, row, under(tb.name).length ? branch(tb.name, {}, d + 1) : null);
   }));
   // A tab each: the tab names what it holds, so the box under it needs no heading.
   if (tables.length) views.push({ name: T("tables"), count: String(tables.length), body: branch("", { class: "schema", "aria-label": T("tables") }) });
