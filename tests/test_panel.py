@@ -1184,9 +1184,10 @@ def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
 @needs_node
 def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     """A box in the card was a frame in a frame: the open step's fields stand on the card, on
-    the step's edge, the pairs read across with a thin line between them. 16px from the
-    sentence's baseline to the first label's capitals, closer than step to step, so the fields
-    read as the sentence's own: the row's 10px and the line's 6px under its baseline are that."""
+    the step's edge, the pairs read across with a thin line between them. 24px from the
+    sentence's baseline to the first label's capitals (the row's 10px, the line's 6px under its
+    baseline and 8px), and 32px from the last field to the next step, as from step to step: the
+    fields sit closer to their own sentence than to the next one. 16 and 42 read backwards."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     (card,) = list(body)
@@ -1194,9 +1195,9 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     assert [c.get("class").split()[0] for c in card] == ["fields"]
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    assert "margin: 0 0 var(--s3) calc(24px + var(--s3))" in _rule(css, ".step-body")
+    assert "margin: 0 0 0 calc(24px + var(--s3))" in _rule(css, ".step-body")
     assert not re.search(r"(?:^|[}\n])\s*\.step-card\s*\{", css)  # no frame, no padding of its own
-    assert "padding-top: 0" in _rule(css, ".fields > .field:first-child")
+    assert "padding-top: var(--s2)" in _rule(css, ".fields > .field:first-child")
 
 
 @needs_node
@@ -1314,27 +1315,28 @@ def test_the_menu_in_a_step_stands_under_its_sentence_as_the_fields_do():
     its letters, given back. Where the step holds the path and fields, a thin line parts them."""
     css = _style()
     menu = _rule(css, ".step-card > .ctx")
-    for part in ("--air: calc((32px - 1cap) / 2)", "margin-top: calc(var(--air) * -1)",
+    for part in ("--air: calc((32px - 1cap) / 2)", "margin-top: calc(var(--s2) - var(--air))",
                  "padding: 0 0 calc(var(--s4) - var(--air))"):
         assert part in menu, part
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".step-card > * + *")
     assert ".step-card .path-tree" not in css and ".step-card .path-toggle" not in css
     # on a phone the label stands over the path, trimmed, its letters on the same 16px
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
-    assert "margin-top: 0" in _rule(narrow, ".step-card > .ctx")
+    assert "margin-top: var(--s2)" in _rule(narrow, ".step-card > .ctx")
     assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".step-card > .ctx dt")
 
 
 def test_a_rail_runs_from_step_to_step_through_the_dots():
-    """The steps are a vertical stepper: a line through the dots' centres runs from 4px under one
-    dot to 4px over the next, short between closed steps, down beside an open step's fields. It
-    says the fields belong to the step and the steps come in order. None after the last step."""
+    """The steps are a vertical stepper: a line through the dots' centres runs from 6px under one
+    dot to 6px over the next, short between closed steps, down beside an open step's fields. It
+    says the fields belong to the step and the steps come in order. None after the last step.
+    At 4px it read as joined to the dots; 8px would leave a 4px dash between closed steps."""
     css = _style()
     # the open step's body margin stays in its item, so the line reaches 4px over the next dot
     assert "position: relative" in _rule(css, ".steps > li") and "display: flow-root" in _rule(css, ".steps > li")
     rail = _rule(css, ".steps > li:not(:last-child)::before")
     for part in ('content: ""', "position: absolute", "left: 11.5px", "border-left: 1px solid var(--line)",
-                 "top: calc((44px - 24px) / 2 + 24px + var(--s1))", "bottom: calc(((44px - 24px) / 2 - var(--s1)) * -1)"):
+                 "top: calc((44px - 24px) / 2 + 24px + 6px)", "bottom: calc(((44px - 24px) / 2 - 6px) * -1)"):
         assert part in rail, part
 
 

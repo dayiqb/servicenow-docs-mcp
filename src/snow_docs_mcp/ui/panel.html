@@ -274,22 +274,24 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
    the letters stays as measured. */
 .box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 0.5px var(--line); }
-/* The steps are a vertical stepper: a line through the dots' centres runs from 4px under one
-   dot to 4px over the next, short between closed steps, down beside an open step's fields, so
+/* The steps are a vertical stepper: a line through the dots' centres runs from 6px under one
+   dot to 6px over the next (at 4px it read as joined to the dots; 8px would leave a 4px dash
+   between closed steps), short between closed steps, down beside an open step's fields, so
    the fields read as the step's and the steps in order. None after the last step. */
 .steps > li { position: relative; display: flow-root; } /* holds the body's margin, so the line reaches the next dot */
-.steps > li:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: calc((44px - 24px) / 2 + 24px + var(--s1));
-  bottom: calc(((44px - 24px) / 2 - var(--s1)) * -1); border-left: 1px solid var(--line); }
+.steps > li:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: calc((44px - 24px) / 2 + 24px + 6px);
+  bottom: calc(((44px - 24px) / 2 - 6px) * -1); border-left: 1px solid var(--line); }
 /* An open step's body stands on the card, on its edge, under its sentence: the menu path, in
    the step that goes there, and the fields, a thin line between the two. No box: a frame in
    the card was a frame in a frame. A step with neither has no body. */
-.step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
+.step-body { margin: 0 0 0 calc(24px + var(--s3)); }
 .step-card > * + * { border-top: 0.5px solid var(--line); }
-/* Its first letters 16px under the sentence's baseline, closer than step to step: the row's
-   10px and the 6px of the sentence's line under its baseline are that. The path's 32px rows
-   hold (32px - capitals) / 2 of air over and under their letters, given back. */
-.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--air) * -1); padding: 0 0 calc(var(--s4) - var(--air)); }
-.fields > .field:first-child { padding-top: 0; }
+/* Its first letters 24px under the sentence's baseline (the row's 10px, the 6px of the
+   sentence's line under its baseline, and 8px), and 32px from its last letters to the next
+   step's, as from step to step: closer to its own sentence than to the next. The path's 32px
+   rows hold (32px - capitals) / 2 of air over and under their letters, given back. */
+.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--s2) - var(--air)); padding: 0 0 calc(var(--s4) - var(--air)); }
+.fields > .field:first-child { padding-top: var(--s2); }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
@@ -413,7 +415,7 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
   /* in a step the label over the path, its letters 16px under the sentence's baseline */
-  .step-card > .ctx { margin-top: 0; } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
+  .step-card > .ctx { margin-top: var(--s2); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
   /* Narrow: a property reads as a step's fields do, each value beside its column's name, every
      value on one edge, 16px to the letters either side of the line between properties. */
   .props thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
