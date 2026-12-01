@@ -1357,7 +1357,13 @@ def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     head = _rule(css, ".task-head")
     assert "border-bottom" not in head and "padding-bottom" not in head
     tabs = _rule(css, ".tabs")
-    assert "border-bottom: 1px solid var(--line)" in tabs and "padding: 0 var(--pad)" in tabs
+    # the tabs scroll inside the card's padding, so on a phone they are cut 16px from the edge,
+    # not at it; the hairline still runs edge to edge, as the top of what they hold
+    assert "border-bottom" not in tabs and "padding: 0" not in tabs and "var(--pad) * -1" not in tabs
+    assert "overflow-x: auto" in tabs
+    panel = _rule(css, ".tab-panel")
+    for part in ("margin-inline: calc(var(--pad) * -1)", "padding-inline: var(--pad)", "border-top: 1px solid var(--line)"):
+        assert part in panel, part
     # 32px from the title's baseline to the tabs' capitals: the line's air over them taken off
     assert "calc(var(--s8) - (1lh - 1cap) / 2)" in tabs
     tab = _rule(css, ".tab")

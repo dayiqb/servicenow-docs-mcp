@@ -220,8 +220,10 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    (the air their line holds over its capitals taken off). The tabs are words; the one shown has
    a 2px stroke standing on one hairline, edge to edge, that sets them apart from what they
    hold. The stroke is a border, which forced colours keep (they drop shadows). */
-.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin: calc(var(--s8) - (1lh - 1cap) / 2) calc(var(--pad) * -1) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line);
-  font: 300 var(--secondary)/1.4 var(--sans); scrollbar-width: none; scroll-padding-inline: var(--pad); }
+/* The tabs scroll inside the card's padding, so on a phone they are cut 16px from its edge, not
+   at it; the hairline under them runs edge to edge as the top of what they hold. */
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin-top: calc(var(--s8) - (1lh - 1cap) / 2);
+  font: 300 var(--secondary)/1.4 var(--sans); scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s2); border-bottom: 2px solid transparent; color: var(--ink-2);
   font: 300 var(--secondary)/1.4 var(--sans); }
@@ -233,7 +235,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   background: var(--box); color: var(--ink-2); font: 500 var(--meta)/20px var(--sans); font-variant-numeric: tabular-nums; }
 /* What a tab holds starts the card's padding under the tabs' line (24px, 16px on a phone) and
    ends as far over the card's foot. */
-.tab-panel { padding-top: var(--pad); }
+.tab-panel { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); padding-top: var(--pad); border-top: 1px solid var(--line); }
 /* The menu at the top of the steps: 24px from the tabs' line to its letters, and 16px from
    them, or from the grey row where an open path ends, to the first step's dot. A 32px row holds
    (32px - capitals) / 2 of air over and under its letters. */
