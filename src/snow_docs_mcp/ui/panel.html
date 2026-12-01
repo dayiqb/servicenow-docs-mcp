@@ -274,28 +274,29 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
    the letters stays as measured. */
 .box { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 0.5px var(--line); }
-/* An open step's box, under its sentence and starting where it does, holds what the sentence
-   leaves to the form: the menu path, in the step that goes there, and the fields. 16px to the
-   letters all round, and a thin line between the two. A step with neither has no box. */
-.step-body { margin: 0 calc(24px + var(--s3)) var(--s3); } /* as far in from the right as from the left */
-.step-card { padding: 0 var(--s4); }
+/* The steps are a vertical stepper: a line through the dots' centres runs from 4px under one
+   dot to 4px over the next, short between closed steps, down beside an open step's fields, so
+   the fields read as the step's and the steps in order. None after the last step. */
+.steps > li { position: relative; display: flow-root; } /* holds the body's margin, so the line reaches the next dot */
+.steps > li:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: calc((44px - 24px) / 2 + 24px + var(--s1));
+  bottom: calc(((44px - 24px) / 2 - var(--s1)) * -1); border-left: 1px solid var(--line); }
+/* An open step's body stands on the card, on its edge, under its sentence: the menu path, in
+   the step that goes there, and the fields, a thin line between the two. No box: a frame in
+   the card was a frame in a frame. A step with neither has no body. */
+.step-body { margin: 0 0 var(--s3) calc(24px + var(--s3)); }
 .step-card > * + * { border-top: 0.5px solid var(--line); }
-/* The path's 32px rows hold (32px - capitals) / 2 of air over and under their letters, given
-   back here. */
-.step-card > .ctx { --air: calc((32px - 1cap) / 2); padding: calc(var(--s4) - var(--air)) 0; }
-/* The grey row where an open path ends, and the closed path's hover, reach 8px into the box's
-   16px on the left; on the right and at the foot alike, so the row stands 8px from the box on
-   three sides. */
-.step-card .path-tree { padding-bottom: calc(var(--air) - var(--s2)); }
-.step-card .path-tree li { margin-right: calc(var(--s2) * -1); }
-.step-card .path-toggle { width: calc(100% + var(--s2) * 2); }
+/* Its first letters 16px under the sentence's baseline, closer than step to step: the row's
+   10px and the 6px of the sentence's line under its baseline are that. The path's 32px rows
+   hold (32px - capitals) / 2 of air over and under their letters, given back. */
+.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--air) * -1); padding: 0 0 calc(var(--s4) - var(--air)); }
+.fields > .field:first-child { padding-top: 0; }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
-   They fill the step's box, a thin line between them; they share the list's two columns, so
-   every value starts on one edge. The space is measured to the letters, not the line box: each
-   field's text is trimmed to its capitals and its baseline, so 16px in a field reads as 16px to
-   the box's edges and either side of a line. */
+   They stand on the step's edge, a thin line between them; they share the list's two columns,
+   so every value starts on one edge. The space is measured to the letters, not the line box:
+   each field's text is trimmed to its capitals and its baseline, so 16px in a field reads as
+   16px either side of a line. */
 .fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); }
 .field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
 .field + .field { border-top: 0.5px solid var(--line); }
@@ -411,8 +412,8 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
-  /* in a step's box the label over the path, its letters 16px under the box's top */
-  .step-card > .ctx { padding-top: var(--s4); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* in a step the label over the path, its letters 16px under the sentence's baseline */
+  .step-card > .ctx { margin-top: 0; } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
   /* Narrow: a property reads as a step's fields do, each value beside its column's name, every
      value on one edge, 16px to the letters either side of the line between properties. */
   .props thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1153,7 +1154,7 @@ function showSummary(result) {
             : (f.options || []).length ? el("span", { class: "val own" }, choiceList(f.options, T))
             : null,
           f.hint && !tipped ? el("p", { class: "hint", text: f.hint }) : null)); })));
-      return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card box" }, inside)) : null;
+      return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card" }, inside)) : null;
     };
     // pressing the open step closes it, as a disclosure does; what is done stays done
     const go = (i) => { if (i === shown) shown = -1; else shown = at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
