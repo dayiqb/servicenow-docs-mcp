@@ -440,12 +440,15 @@ def test_type_sizes_and_spacing_stay_on_the_scale():
     ]
     for shorthand in re.findall(r"font:\s*([^;]+);", css):
         assert re.match(
-            r"(?:inherit|(?:300|400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
+            r"(?:inherit|(?:200|300|400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
         ), shorthand
     assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"400", "500", "600"}
-    # light only for the closed steps' sentences: the rest keeps to three weights
+    # light only for the closed steps' sentences and the tabs: the rest keeps to three weights
     light = re.findall(r"([^{}]+)\{[^}]*font:\s*300 ", css)
-    assert [b.strip() for b in light] == [".step-text"], light
+    assert sorted(b.strip().splitlines()[-1].strip() for b in light) == [".step-text", ".tab", ".tabs"], light
+    # and the hint under a field's value lighter still, 200: a note on the value
+    lightest = re.findall(r"([^{}]+)\{[^}]*font:\s*200 ", css)
+    assert [b.strip().splitlines()[-1].strip() for b in lightest] == [".field .hint"], lightest
     for name, value in re.findall(r"(?<![\w-])(padding|margin|gap)(?:-[a-z]+)?:\s*([^;]+);", css):
         for size in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?)px", value):
             assert float(size) % 4 == 0, (name, value)
@@ -1290,8 +1293,11 @@ def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     assert "calc(var(--s8) - (1lh - 1cap) / 2)" in tabs
     tab = _rule(css, ".tab")
     assert "border-bottom: 2px solid transparent" in tab and "background" not in tab
+    # the tabs' names light, 300, as the closed steps are; the one shown 500
+    assert "font: 300 var(--secondary)/1.4 var(--sans)" in tab and "font: 300 var(--secondary)/1.4 var(--sans)" in tabs
     shown = _rule(css, '.tab[aria-selected="true"]')
     assert "border-bottom-color: var(--ink)" in shown and "background" not in shown
+    assert "font-weight: 500" in shown
     assert "padding-top: var(--pad)" in _rule(css, ".tab-panel")
     assert "margin-top: -10px" in _rule(css, ".steps")
 

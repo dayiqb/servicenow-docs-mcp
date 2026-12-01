@@ -221,12 +221,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    a 2px stroke standing on one hairline, edge to edge, that sets them apart from what they
    hold. The stroke is a border, which forced colours keep (they drop shadows). */
 .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin: calc(var(--s8) - (1lh - 1cap) / 2) calc(var(--pad) * -1) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line);
-  font: 500 var(--secondary)/1.4 var(--sans); scrollbar-width: none; scroll-padding-inline: var(--pad); }
+  font: 300 var(--secondary)/1.4 var(--sans); scrollbar-width: none; scroll-padding-inline: var(--pad); }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s2); border-bottom: 2px solid transparent; color: var(--ink-2);
-  font: 500 var(--secondary)/1.4 var(--sans); }
+  font: 300 var(--secondary)/1.4 var(--sans); }
 .tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
 /* How many a tab holds, in a grey pill as GitHub's tab counters: a circle round one digit,
    wider round two. Filled and smaller than a step's number, which is a ring. */
 .tab-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--s1); border-radius: 999px;
@@ -313,7 +313,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val { display: block; font: 400 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
 .val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
-.field .hint { margin-top: var(--s1); color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
+.field .hint { margin-top: var(--s1); color: var(--ink-2); font: 200 var(--meta)/1.4 var(--sans); }
 /* The page a step comes from: a small raised number right after its sentence, as a footnote is
    cited, the same number the page has in Sources. Not a pill: beside the tabs' counts a pill
    read as a count. It opens the page, is underlined on hover as a link is, and names the page
