@@ -1197,7 +1197,8 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     assert [c.get("class").split()[0] for c in card] == ["fields"]
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    assert "margin: 0 0 calc(var(--s2) * -1) calc(24px + var(--s3))" in _rule(css, ".step-body")
+    # the dot's column and its gap on the right too, so the lines between fields sit centred
+    assert "margin: 0 calc(24px + var(--s3)) calc(var(--s2) * -1)" in _rule(css, ".step-body")
     assert not re.search(r"(?:^|[}\n])\s*\.step-card\s*\{", css)  # no frame, no padding of its own
     assert "padding-top: var(--s2)" in _rule(css, ".fields > .field:first-child")
 

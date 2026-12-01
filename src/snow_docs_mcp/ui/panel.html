@@ -285,7 +285,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* An open step's body stands on the card, on its edge, under its sentence: the menu path, in
    the step that goes there, and the fields, a thin line between the two. No box: a frame in
    the card was a frame in a frame. A step with neither has no body. */
-.step-body { margin: 0 0 calc(var(--s2) * -1) calc(24px + var(--s3)); }
+.step-body { margin: 0 calc(24px + var(--s3)) calc(var(--s2) * -1); } /* as far in from the right as from the left */
 .step-card > * + * { border-top: 0.5px solid var(--line); }
 /* Its first letters 24px under the sentence's baseline (the row's 10px, the 6px of the
    sentence's line under its baseline, and 8px), and as much from its last letters to the next
