@@ -1276,12 +1276,20 @@ def test_the_cards_space_is_measured_to_its_letters():
     trim = "text-box: trim-both cap alphabetic"
     for selector in (".task-head h1, .task-head .rel", ".row-text"):
         assert trim in _rule(css, selector), selector
-    # the title's capitals stand as far from the top as the text from the sides: 16px of the
-    # body's top padding and 8px more (narrow: 12px and 4px, against 16px sides)
+    # the title's capitals stand 24px from the card's top, wide and on a phone alike: 16px of
+    # the body's top padding and 8px more (on a phone it was 12 and 4, too tight at 16)
     assert "margin-top: var(--s2)" in _rule(css, ".task-head")
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
-    assert "margin-top: var(--s1)" in _rule(narrow, ".task-head")
+    assert "margin-top: var(--s1)" not in _rule(narrow, ".task-head")
     assert "margin-top: var(--s1)" in _rule(narrow, ".task-head .rel")  # 8px under the title
+    body = re.search(r"body\s*\{([^}]*)\}", narrow).group(1)  # the media rule opens on it
+    assert "padding: calc(var(--s4) + var(--safe-top, 0px))" in body
+    # 24px from the last line's letters to the card's foot: 20px under the line, whose 24px
+    # holds about 5px under the baseline
+    assert "calc(var(--s4) + var(--s1) + var(--safe-bottom, 0px))" in body
+    # with the release under the title, the tabs stand 16px under it, not 32: the head is
+    # one block, the tabs the next
+    assert "margin-top: var(--s4)" in _rule(narrow, ".tabs")
     # a row: 16px to its letters all round; the copy or open button centred on the name's
     # capitals, overhanging the text by as much above as below so it adds no height
     assert "padding: var(--s4) 0" in _rule(css, ".row-box")

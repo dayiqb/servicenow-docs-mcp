@@ -415,9 +415,12 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (max-width: 44rem) { .doc.with-toc { display: block; } .doc.with-toc .toc { max-height: 12rem; margin-bottom: var(--s6); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); } }
 @media (max-width: 30rem) { body { --pad: var(--s4);
-  padding: calc(var(--s3) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s4) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px)); }
-  /* Narrow: the release under the title. */
-  .task-head { grid-template-columns: minmax(0, 1fr); margin-top: var(--s1); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
+  padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s4) + var(--s1) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px)); }
+  /* Narrow: the title's capitals 24px from the card's top as wide, 24px from the last line's
+     letters to its foot (20px under the line, whose 24px holds about 5px under the baseline),
+     the release under the title and the tabs 16px under it: the head is one block. */
+  .task-head { grid-template-columns: minmax(0, 1fr); } .task-head .rel { grid-row: 2; margin-top: var(--s1); }
+  .tabs { margin-top: var(--s4); }
   /* Narrow: each label over its value, so the menu tree has the box's whole width. */
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
