@@ -898,6 +898,30 @@ def test_opening_a_step_closes_the_one_before_and_marks_it_done():
 
 
 @needs_node
+def test_pressing_the_open_step_closes_it_and_keeps_what_is_done():
+    """A disclosure opens and closes from the same press: the open step's row closes it, and no
+    step is open then. The steps before it stay done; the next press opens a step again."""
+    root = _card(press=[["button.step-head", 1], ["button.step-head", 1]])
+    heads = _steps(root)
+    assert [h.get("aria-expanded") for h in heads] == ["false", "false", "false"]
+    assert not _by_class(root, "step-body")
+    assert [("done" in (h.get("class") or "").split()) for h in heads] == [True, False, False]
+    first = _card(press=[["button.step-head", 0]])
+    assert [h.get("aria-expanded") for h in _steps(first)] == ["false", "false", "false"]
+    again = _card(press=[["button.step-head", 0], ["button.step-head", 0]])
+    assert _steps(again)[0].get("aria-expanded") == "true"
+
+
+def test_the_open_step_reads_heavier_than_the_others():
+    """The open step's sentence is set at 500, its names on screen at 600, so it stands out from
+    the closed ones at 400 and 500 by weight as well as colour: three weights in all."""
+    css = _style()
+    shown = _rule(css, '.step-head[aria-expanded="true"] + .step-text')
+    assert "color: var(--ink)" in shown and "font-weight: 500" in shown
+    assert "font-weight: 600" in _rule(css, '.step-head[aria-expanded="true"] + .step-text .ui')
+
+
+@needs_node
 def test_fifteen_steps_stay_one_line_each():
     many = [{**_CARD["steps"][0], "name": f"Step {i}"} for i in range(1, 16)]
     root = _card(steps=many)

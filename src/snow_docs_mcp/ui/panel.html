@@ -265,7 +265,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-text .cite { position: relative; } /* above the row's target */
 .step-row:hover .step-text { color: var(--ink); }
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
-.step-head[aria-expanded="true"] + .step-text { color: var(--ink); }
+.step-head[aria-expanded="true"] + .step-text { color: var(--ink); font-weight: 500; }
+.step-head[aria-expanded="true"] + .step-text .ui { font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 /* A box is outlined in the card's line colour, not filled, as thin as the lines between its
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
@@ -1089,7 +1090,7 @@ function showSummary(result) {
   if (steps.length) {
     // One list down the card; the open step shows its body, the steps above it count as done.
     const list = el("ol", { class: "steps", "aria-label": T("steps") });
-    let at = 0;
+    let at = 0, shown = 0; // the step reached (those above it are done) and the one open, -1 for none
     const cite = (n) => {
       // the page's number in Sources, at the end of the sentence; it opens the page
       const s = byN.get(n);
@@ -1121,10 +1122,11 @@ function showSummary(result) {
           f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
       return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card box" }, inside)) : null;
     };
-    const go = (i) => { at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
+    // pressing the open step closes it, as a disclosure does; what is done stays done
+    const go = (i) => { if (i === shown) shown = -1; else shown = at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
     function draw() {
       list.replaceChildren(...steps.map((step, i) => {
-        const open = i === at;
+        const open = i === shown;
         const content = open ? body(step, i) : null;
         // the dot is the button, named by the sentence beside it; its target covers the row
         const headButton = el("button", { class: "step-head" + (i < at ? " done" : ""), type: "button", id: "step-head-" + i, "aria-expanded": String(open),
