@@ -285,11 +285,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* An open step's body stands on the card, on its edge, under its sentence: the menu path, in
    the step that goes there, and the fields, a thin line between the two. No box: a frame in
    the card was a frame in a frame. A step with neither has no body. */
-.step-body { margin: 0 0 0 calc(24px + var(--s3)); }
+.step-body { margin: 0 0 calc(var(--s2) * -1) calc(24px + var(--s3)); }
 .step-card > * + * { border-top: 0.5px solid var(--line); }
 /* Its first letters 24px under the sentence's baseline (the row's 10px, the 6px of the
-   sentence's line under its baseline, and 8px), and 32px from its last letters to the next
-   step's, as from step to step: closer to its own sentence than to the next. The path's 32px
+   sentence's line under its baseline, and 8px), and as much from its last letters to the next
+   step's capitals (its 16px less 8, the next row's 10px and 6px): even above and below. The path's 32px
    rows hold (32px - capitals) / 2 of air over and under their letters, given back. */
 .step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--s2) - var(--air)); padding: 0 0 calc(var(--s4) - var(--air)); }
 .fields > .field:first-child { padding-top: var(--s2); }
@@ -328,7 +328,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    choices stand as values; a field with neither shows its hint, smaller and in italics, as an
    example of what to enter. */
 .val { display: block; font: 400 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
-.val, .opt { color: var(--field); font-weight: 400; } /* lighter than the label: the colour tells them apart */
+.val, .opt { color: var(--field); font-weight: 300; } /* lighter than the label: the colour tells them apart */
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 200 var(--meta)/1.4 var(--sans); font-style: italic; }
 /* The page a step comes from: a small raised number right after its sentence, as a footnote is

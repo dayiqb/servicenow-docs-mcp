@@ -442,7 +442,9 @@ def test_type_sizes_and_spacing_stay_on_the_scale():
         assert re.match(
             r"(?:inherit|(?:200|300|400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
         ), shorthand
-    assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"400", "500", "600"}
+    assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"300", "400", "500", "600"}
+    # light as a weight of its own only for a field's value
+    assert [b.strip().splitlines()[-1].strip() for b in re.findall(r"([^{}]+)\{[^}]*font-weight:\s*300", css)] == [".val, .opt"]
     # light only for the closed steps' sentences and the tabs: the rest keeps to three weights
     light = re.findall(r"([^{}]+)\{[^}]*font:\s*300 ", css)
     assert sorted(b.strip().splitlines()[-1].strip() for b in light) == [".step-text", ".tab", ".tabs"], light
@@ -1186,8 +1188,8 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     """A box in the card was a frame in a frame: the open step's fields stand on the card, on
     the step's edge, the pairs read across with a thin line between them. 24px from the
     sentence's baseline to the first label's capitals (the row's 10px, the line's 6px under its
-    baseline and 8px), and 32px from the last field to the next step, as from step to step: the
-    fields sit closer to their own sentence than to the next one. 16 and 42 read backwards."""
+    baseline and 8px), and as much from the last field to the next step's capitals (its 16px
+    less 8, the next row's 10px and 6px): even above and below. 16 and 42 read backwards."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     (card,) = list(body)
@@ -1195,7 +1197,7 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     assert [c.get("class").split()[0] for c in card] == ["fields"]
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
-    assert "margin: 0 0 0 calc(24px + var(--s3))" in _rule(css, ".step-body")
+    assert "margin: 0 0 calc(var(--s2) * -1) calc(24px + var(--s3))" in _rule(css, ".step-body")
     assert not re.search(r"(?:^|[}\n])\s*\.step-card\s*\{", css)  # no frame, no padding of its own
     assert "padding-top: var(--s2)" in _rule(css, ".fields > .field:first-child")
 
@@ -1228,8 +1230,8 @@ def test_a_list_field_left_to_the_user_lists_its_choices_and_one_with_a_value_do
     # every value, given or one to pick from, is drawn alike
     rule = re.search(r"\.val,\s*\.opt\s*\{([^}]*)\}", _style())
     # lighter than the label: the colour tells a value from its label, so weight need not; the
-    # step's sentence 600, the labels 500, the values 400 read in that order
-    assert rule and "var(--field)" in rule.group(1) and "font-weight: 400" in rule.group(1)
+    # step's sentence 600, the labels 500, the values 300 read in that order
+    assert rule and "var(--field)" in rule.group(1) and "font-weight: 300" in rule.group(1)
     assert "font: 500 var(--secondary)/1.4 var(--sans)" in _rule(_style(), ".fl")
 
 
