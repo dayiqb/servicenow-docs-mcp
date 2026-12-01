@@ -1037,10 +1037,15 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  check: "M3.5 8.5l3 3 6-6.5", help: "M8 1.75a6.25 6.25 0 1 1 0 12.5a6.25 6.25 0 1 1 0-12.5zM6.25 6.25a1.75 1.75 0 1 1 2.6 1.53c-.5.28-.85.62-.85 1.22v.25M8 11.25v.01", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+// The (?) by a field's label: Lucide's circle-help (lucide.dev, ISC licence), on its own 24px
+// grid. Drawn at 16px with a 1.5 stroke its lines come out about 1px.
+const helpIcon = () => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" },
+  svg("circle", { cx: "12", cy: "12", r: "10", fill: "none", stroke: "currentColor", "stroke-width": "1.5" }),
+  svg("path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
 const nodeIcon = (kind) => el("span", { class: "node-icon is-" + kind }, icon(kind));
 function pageArrow(url, title, T) {
   // A page opens elsewhere: the arrow up to the right says so; the name says which page.
@@ -1125,7 +1130,7 @@ function showSummary(result) {
       // a toggletip: hover, focus or a tap shows the note; Esc hides it until the pointer or
       // the focus leaves
       const wrap = el("span", { class: "tip-wrap" });
-      const button = el("button", { class: "tip", type: "button", "aria-label": T("about", label), "aria-describedby": id }, icon("help"));
+      const button = el("button", { class: "tip", type: "button", "aria-label": T("about", label), "aria-describedby": id }, helpIcon());
       button.addEventListener("keydown", (e) => { if (e.key === "Escape") wrap.classList.add("tip-off"); });
       button.addEventListener("blur", () => wrap.classList.remove("tip-off"));
       wrap.addEventListener("mouseleave", () => wrap.classList.remove("tip-off"));

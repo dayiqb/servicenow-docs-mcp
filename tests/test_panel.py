@@ -1017,6 +1017,11 @@ def test_a_fields_hint_opens_from_a_question_mark_beside_its_label():
                  "font: 400 var(--meta)/1.4 var(--sans)"):
         assert part in text, part
     assert "Escape" in panel_html() and "tip-off" in panel_html()
+    # the icon is Lucide's circle-help on its 24px grid, drawn at 16px with a 1.5 stroke, so its
+    # lines come out about 1px: the 16px one drawn by hand at 1.5 read thick and blurred
+    html = panel_html()
+    assert "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" in html and 'viewBox: "0 0 24 24"' in html
+    assert "help:" not in html.split("const ICON = {", 1)[1].split("};", 1)[0]
 
 
 @needs_node
