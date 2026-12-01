@@ -53,7 +53,7 @@ STEPS = [
                 "required": True,
                 "hint": "Set from impact and urgency.",
             },
-            {"label": "Short description", "required": True, "hint": "A summary of the issue, e.g. Email is down."},
+            {"label": "Short description", "value": "Email is down in the London office", "required": True, "hint": "A summary of the issue, e.g. Email is down."},
         ],
     },
 ]
@@ -95,7 +95,7 @@ def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
     }
     assert fields[1] == {
         "label": "Short description",
-        "value": "",
+        "value": "Email is down in the London office",
         "choice": False,
         "options": [],
         "required": True,
@@ -216,11 +216,10 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     assert "as the form shows them" in tool.description
     # the names on screen in bold, as the docs set them, so the card can make them stand out
     assert "**bold**" in tool.description
-    # an example in the field reads as something to type: examples go in the hint
-    assert "leave the value empty" in tool.description and "example" in tool.description
-    # the card cannot tell a list from a field to type in unless it is told: Duration type, a
-    # list, came without choice and read "Enter your own"
-    assert "the docs name its choices" in tool.description
+    # the card shows the end result: each field's value for this user's task, and Claude asks
+    # first for what it cannot tell, instead of handing the pick back as a list
+    assert "for this user's task" in tool.description and "ask the user" in tool.description
+    assert "leave the value empty" not in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True
 
 
@@ -230,6 +229,8 @@ def test_the_answer_rules_end_an_answer_with_the_card():
     rule = ANSWER_RULES.split("12. ", 1)[1]
     assert rule.startswith("End an answer") and "snow_docs_summary" in rule and "once" in rule
     assert "do not repeat" in rule
+    # the card shows the end result: fill each field for the user's task, ask for what is missing
+    assert "for the user's task" in rule and "ask the user" in rule
 
 
 def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
@@ -240,12 +241,17 @@ def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
     assert "browser pane" in figures
 
 
-def test_a_list_field_left_to_the_user_carries_its_choices_as_the_docs_list_them(docs):
-    field = {"label": "Target", "options": ["Response", "Resolution"]}
-    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+def test_a_value_is_one_of_the_choices_the_docs_list(docs):
+    """The docs' choices are a check on the value, not something to show: a value that is not
+    one of them is sent back, naming them."""
+    ok = {"label": "Target", "value": "resolution", "options": ["Response", "Resolution"]}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [ok]}]})
     assert r["ok"], r["message"]
     (got,) = r["steps"][0]["fields"]
-    assert got["options"] == ["Response", "Resolution"] and got["choice"] is True
+    assert got["value"] == "resolution" and got["options"] == [] and got["choice"] is True
+    wrong = {**ok, "value": "Breach"}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [wrong]}]})
+    assert not r["ok"] and "'Target'" in r["message"] and "Response, Resolution" in r["message"]
 
 
 def test_a_field_the_docs_give_a_value_for_carries_no_other_choices(docs):
@@ -257,33 +263,34 @@ def test_a_field_the_docs_give_a_value_for_carries_no_other_choices(docs):
     assert got["value"] == "SLA" and got["options"] == [] and got["choice"] is True
 
 
-def test_a_field_with_nothing_to_show_is_sent_back_for_a_hint(docs):
-    """A field with no value, no choices and no hint left its right side empty on the card, and
-    Name read as unfinished. The card does not guess ("Enter your own" told the reader to type
-    into a list); the tool asks Claude for what the docs say about the field instead."""
+def test_every_field_needs_its_value_for_the_task(docs):
+    """The card shows the end result: what to set in each field for this user's task. A field
+    with no value, whether it gives choices, a hint or nothing, is sent back: Claude fills it
+    from what it knows of the user and the request, and asks the user what it cannot tell."""
     bare = {"label": "Name", "required": True}
-    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [bare]}]})
-    assert not r["ok"] and "'Name'" in r["message"] and "hint" in r["message"]
-    for enough in ({**bare, "hint": "Name that identifies it, e.g. Priority 1 resolution."},
-                   {**bare, "value": "P1 resolution"}, {**bare, "choice": True}, {**bare, "options": ["A", "B"]}):
-        assert call(**{**CARD, "steps": [{**STEPS[1], "fields": [enough]}]})["ok"], enough
+    for without in (bare, {**bare, "hint": "Name that identifies it."}, {**bare, "choice": True},
+                    {**bare, "options": ["A", "B"]}):
+        r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [without]}]})
+        assert not r["ok"] and "'Name'" in r["message"] and "ask the user" in r["message"], without
+    assert call(**{**CARD, "steps": [{**STEPS[1], "fields": [{**bare, "value": "P1 resolution"}]}]})["ok"]
 
 
 def test_options_given_as_choice_are_taken_as_options(docs):
     """Claude reads `choice` as the choices: a list there is the options, not an error."""
-    field = {"label": "Duration type", "choice": ["User specified duration", "Relative duration"]}
+    field = {"label": "Duration type", "value": "User specified duration",
+             "choice": ["User specified duration", "Relative duration"]}
     r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
     assert r["ok"], r["message"]
     (got,) = r["steps"][0]["fields"]
-    assert (
-        got["options"] == ["User specified duration", "Relative duration"] and got["choice"] is True
-    )
+    assert got["options"] == [] and got["choice"] is True
+    off = call(**{**CARD, "steps": [{**STEPS[1], "fields": [{**field, "value": "Sometimes"}]}]})
+    assert not off["ok"]
 
 
-def test_the_text_result_names_the_options(docs):
-    field = {"label": "Type", "options": ["SLA", "OLA"]}
+def test_the_text_result_gives_the_value(docs):
+    field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA"]}
     text = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]}).content[0].text
-    assert "SLA, OLA" in text
+    assert "Type: SLA" in text and "OLA" not in text
 
 
 def test_the_card_names_no_role(docs):
@@ -305,15 +312,12 @@ def test_a_caller_that_still_gives_a_role_gets_its_card(docs):
     assert r["ok"] and "role" not in r
 
 
-def test_the_tool_asks_for_choices_only_where_the_docs_leave_the_pick_open(docs):
+def test_the_tool_asks_for_the_value_for_the_task_and_the_choices_to_check_it(docs):
     async def go():
         async with Client(mcp) as client:
             return await client.list_tools()
 
     tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
-    field = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["options"]
-    assert "no value" in field["description"]
-    choice = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["choice"]
-    assert "name its choices" in choice["description"]
-    value = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]["value"]
-    assert "only the hint" in value["description"]
+    props = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]
+    assert "for this user's task" in props["value"]["description"] and "ask the user" in props["value"]["description"]
+    assert "check" in props["options"]["description"]

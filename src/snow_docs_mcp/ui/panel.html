@@ -320,12 +320,13 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
   padding: var(--s2) var(--s3); border-radius: var(--radius-sm); outline: 1px solid transparent; background: var(--ink); color: var(--bg); font: 400 var(--meta)/1.4 var(--sans); }
 .tip-wrap:is(:hover, :focus-within):not(.tip-off) .tip-text { display: block; }
 .field dd { min-width: 0; margin: 0; }
-/* What to set: a value the docs give, or what to do ("Pick one:") with the choices drawn as
-   values are. Under it the hint, smaller: a note on the value, not a third instruction. */
+/* What to set for the user's task. A card an older server drew may leave the pick open: its
+   choices stand as values; a field with neither shows its hint, smaller and in italics, as an
+   example of what to enter. */
 .val { display: block; font: 400 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
 .val, .opt { color: var(--field); font-weight: 600; }
 .val.own { color: var(--ink-2); font-weight: 400; }
-.field .hint { margin-top: var(--s1); color: var(--ink-2); font: 200 var(--meta)/1.4 var(--sans); }
+.field .hint { margin-top: var(--s1); color: var(--ink-2); font: 200 var(--meta)/1.4 var(--sans); font-style: italic; }
 /* The page a step comes from: a small raised number right after its sentence, as a footnote is
    cited, the same number the page has in Sources. Not a pill: beside the tabs' counts a pill
    read as a count. It opens the page, is underlined on hover as a link is, and names the page
@@ -337,7 +338,7 @@ button.cite::after { content: ""; position: absolute; inset: calc(var(--s2) * -1
 button.cite:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 /* In Sources the number heads its row, as a reference list numbers its entries. */
 .src-n { min-width: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 16px; }
-.src-slot { flex: none; display: flex; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
+.src-slot { flex: none; display: flex; justify-content: center; width: 24px; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
 
 /* The rows of a tab stand on the card, as the steps do, with no box: the list gives back the
    16px over its first row's letters and under its last, so they sit the card's padding from the
@@ -364,22 +365,26 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
    are 32px, as the menu's: the tree gives back the (32px - capitals) / 2 of air over its first
    row and under its last, so the letters keep the card's padding. A line hangs from each table
    and bends into the ones under it, 24px in. */
-.schema { --air: calc((32px - 1cap) / 2); margin: calc(var(--air) * -1) 0; font-size: var(--secondary); }
-.schema ul { margin-left: 8px; padding-left: 16px; }
+/* Every tab holds its words on the steps' edge: a 24px column for the mark, 12px, then the
+   words. The tables' icon stands in that column and the first one the card's padding under the
+   tabs' line, as the first step's dot does (its row's 4px and the icon's own 4px given back);
+   a table under another sits one column further in. */
+.schema { margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
+.schema ul { margin-left: 12px; padding-left: 24px; }
 .schema li { position: relative; }
 .tbl { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); min-height: 32px; padding: var(--s1) 0; line-height: 24px; min-width: 0; }
-.tbl > .node-icon { margin-top: var(--s1); }
+.tbl > .node-icon { width: 24px; margin: var(--s1) var(--s1) 0 0; }
 .tbl-label { color: var(--ink); font-weight: 500; }
 .tbl .nm { display: inline; color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); }
 .tbl-how { margin-left: auto; padding-left: var(--s4); color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
-.schema ul > li::before { content: ""; position: absolute; left: -16px; top: -6px; width: 12px; height: 22px;
+.schema ul > li::before { content: ""; position: absolute; left: -24px; top: -6px; width: 24px; height: 22px;
   border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
 .schema ul > li + li::before { top: 0; height: 16px; }
-.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: -16px; top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
+.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: -24px; top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
 /* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
    between rows, as the fields and the pages; the table gives back the 16px over its first
    row and under its last, so the card's padding is the rest. */
-.props-box { margin: calc(var(--s4) * -1) 0; }
+.props-box { margin: calc(var(--s4) * -1) 0 calc(var(--s4) * -1) calc(24px + var(--s3)); }
 /* The name column as wide as the longest name, up to 45%, as the fields' label column; the
    rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
 .props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); color: var(--ink); font: 400 var(--secondary)/1.4 var(--sans); }
@@ -456,7 +461,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "All", menuPath: "Menu path",
-    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, pickOne: "Pick one", or: "or",
+    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, or: "or",
     sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -479,7 +484,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "All", menuPath: "Menysti",
-    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, pickOne: "Velg én", or: "eller",
+    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, or: "eller",
     sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -1137,15 +1142,15 @@ function showSummary(result) {
       if (i === goesThere) inside.push(menu);
       if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f, j) => {
         // a note on a value or choices opens from the label; without either, it is what to enter
-        const tipped = Boolean(f.hint) && Boolean(f.value || f.choice || (f.options || []).length);
+        const tipped = Boolean(f.hint) && Boolean(f.value || (f.options || []).length);
         return el("div", { class: "field" },
         el("dt", {}, tipped ? tip(f.label, f.hint, "tip-" + i + "-" + j) : el("span", { class: "fl", text: f.label })),
         el("dd", {},
-          // the choices only where the pick is left open, on the line that says to pick: once
-          // the docs name one, the rest is noise. Without a value or a list the card says
-          // nothing it was not told; the hint stands alone.
+          // the value for the user's task; the tool sends back a field without one. A card an
+          // older server drew may still leave the pick open: its choices stand as values, with
+          // no "Pick one", and a field with neither shows its hint as an example
           f.value ? el("span", { class: "val", text: f.value })
-            : f.choice || (f.options || []).length ? el("span", { class: "val own" }, T("pickOne"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null)
+            : (f.options || []).length ? el("span", { class: "val own" }, choiceList(f.options, T))
             : null,
           f.hint && !tipped ? el("p", { class: "hint", text: f.hint }) : null)); })));
       return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card box" }, inside)) : null;

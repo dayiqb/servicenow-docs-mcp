@@ -74,17 +74,17 @@ BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", l
   steps: [
     { name: "Open", text: "Navigate to **SLA Definitions** and select **New**.", source: 1, fields: [] },
     { name: "Fill in", text: "Fill in the fields on the form.", source: 1, fields: [
-      { label: "Name", value: "", choice: false, required: true, hint: "Name that identifies the SLA definition, e.g. Priority 1 resolution." },
+      { label: "Name", value: "P1 resolution 4h", choice: false, required: true, hint: "Name that identifies the SLA definition, e.g. Priority 1 resolution." },
       { label: "Type", value: "SLA", choice: true, required: true, hint: "" },
-      { label: "Target", value: "", choice: true, options: ["Response", "Resolution"], required: true, hint: "What the SLA times: the first response or the resolution." },
+      { label: "Target", value: "Resolution", choice: true, options: ["Response", "Resolution"], required: true, hint: "What the SLA times: the first response or the resolution." },
       { label: "Table", value: "Incident [incident]", choice: true, required: true, hint: "" },
       { label: "Duration type", value: "User specified duration", choice: true, required: false, hint: "A fixed time. A relative duration is calculated from the start time by a script." },
-      { label: "Schedule", value: "", choice: true, required: false, hint: "Time counts only within the schedule; without one, every hour counts." },
+      { label: "Schedule", value: "8-5 weekdays excluding holidays", choice: true, required: false, hint: "Time counts only within the schedule; without one, every hour counts." },
     ] },
     { name: "Conditions", text: "Set when the SLA starts, pauses and stops.", source: 2, fields: [
-      { label: "Start condition", value: "", choice: false, required: true, hint: "When the SLA is attached to the task." },
-      { label: "Pause condition", value: "", choice: false, required: false, hint: "The clock stops until the condition no longer holds." },
-      { label: "Stop condition", value: "", choice: false, required: false, hint: "When the SLA is complete, e.g. State is Resolved." },
+      { label: "Start condition", value: "Priority is 1 - Critical", choice: false, required: true, hint: "When the SLA is attached to the task." },
+      { label: "Pause condition", value: "State is On Hold", choice: false, required: false, hint: "The clock stops until the condition no longer holds." },
+      { label: "Stop condition", value: "State is Resolved", choice: false, required: false, hint: "When the SLA is complete." },
     ] },
     { name: "Save", text: "Select **Submit**. The SLA attaches to tasks that meet the start condition from now on.", source: 1, fields: [] },
   ],

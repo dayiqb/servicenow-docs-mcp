@@ -969,9 +969,9 @@ def test_each_field_is_its_label_beside_the_value_to_set():
 
 @needs_node
 def test_a_field_without_a_value_says_only_what_the_card_was_told():
-    """"Enter your own" was the card's guess where Claude gave no value and did not mark a list:
-    on Duration type, a list, it told the reader to type. A list (marked, or with its choices
-    given) says Pick one; any other field without a value shows its hint alone."""
+    """The tool now sends back a field with no value; a card an older server drew may still
+    have one. It says nothing it was not told and no "Pick one": a list's choices stand as
+    values, and a field with neither shows its hint on the right, in italics, as an example."""
     field = {"value": "", "choice": False, "options": [], "required": False, "hint": ""}
     typed = {**field, "label": "Duration", "value": "4 Hours"}
     marked = {**field, "label": "Schedule", "choice": True, "hint": "Pick the hours."}
@@ -980,9 +980,11 @@ def test_a_field_without_a_value_says_only_what_the_card_was_told():
     fields = [typed, marked, listed, open_]
     root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": fields}])
     rows = _by_class(root, "field")
-    assert [[_text(v) for v in _by_class(r, "val")] for r in rows] == [["4 Hours"], ["Pick one"], ["Pick one: SLA or OLA"], []]
+    assert [[_text(v) for v in _by_class(r, "val")] for r in rows] == [["4 Hours"], [], ["SLA or OLA"], []]
+    assert [_text(h) for h in _by_class(rows[1], "hint")] == ["Pick the hours."]
     assert [_text(h) for h in _by_class(rows[3], "hint")] == ["Days are 24-hour blocks."]
-    assert "Enter your own" not in _text(root)
+    assert "Enter your own" not in _text(root) and "Pick one" not in _text(root)
+    assert "font-style: italic" in _rule(_style(), ".field .hint")
 
 
 @needs_node
@@ -997,7 +999,7 @@ def test_a_fields_label_opens_its_note_from_a_dotted_underline():
     field = {"value": "", "choice": False, "options": [], "required": False}
     valued = {**field, "label": "Duration type", "value": "User specified duration", "hint": "A fixed time."}
     listed = {**field, "label": "Target", "options": ["Response", "Resolution"], "hint": "What the SLA times."}
-    typed = {**field, "label": "Name", "hint": "Name that identifies it, e.g. P1."}
+    typed = {**field, "label": "Name", "hint": "Name that identifies it, e.g. P1."}  # an older card: no value
     steps = [_CARD["steps"][0], {**_CARD["steps"][1], "fields": [valued, listed, typed]}]
     rows = _by_class(_card(press=[["button.step-head", 1]], steps=steps), "field")
     for row, (label, note) in zip(rows[:2], (("Duration type", "A fixed time."), ("Target", "What the SLA times.")), strict=True):
@@ -1214,9 +1216,9 @@ def test_a_list_field_left_to_the_user_lists_its_choices_and_one_with_a_value_do
     three = {"label": "Type", "value": "", "choice": True, "options": ["SLA", "OLA", "Underpinning contract"], "required": False, "hint": ""}
     given = {"label": "Type", "value": "SLA", "choice": True, "options": ["SLA", "OLA"], "required": False, "hint": ""}
     root = _card(press=[["button.step-head", 1]], steps=[_CARD["steps"][0], {**_CARD["steps"][1], "fields": [open_, three, given]}])
-    # what to do and what to pick on one line, the choices drawn as values are: then the hint
+    # no "Pick one": the choices stand as values, drawn as a given value is
     assert [_text(v) for v in _by_class(root, "val")] == [
-        "Pick one: Response or Resolution", "Pick one: SLA, OLA or Underpinning contract", "SLA",
+        "Response or Resolution", "SLA, OLA or Underpinning contract", "SLA",
     ]  # fmt: skip
     assert [_text(o) for o in _by_class(root, "opt")] == ["Response", "Resolution", "SLA", "OLA", "Underpinning contract"]
     assert not _by_class(root, "opts-row")
@@ -1393,6 +1395,23 @@ def test_the_tables_the_properties_and_the_pages_have_no_box():
         assert _by_class(tech, kind) and not _by_class(tech, "box")
 
 
+def test_every_tab_holds_its_words_on_the_steps_edge():
+    """The steps set the edge: a 24px column for the dot, 12px, then the words. The tables put
+    their icon in that column and their names on the edge, a table under another one column
+    further in, the line from the icon above bending into it; the pages put their number in it;
+    the properties, with no mark, start on the edge."""
+    css = _style()
+    icon = _rule(css, ".tbl > .node-icon")
+    assert "width: 24px" in icon and "margin: var(--s1) var(--s1) 0 0" in icon  # 24 + 4 + 8
+    assert "margin-left: 12px; padding-left: 24px" in _rule(css, ".schema ul")  # 36 in
+    line = _rule(css, ".schema ul > li::before")
+    assert "left: -24px" in line and "width: 24px" in line
+    assert "left: -24px" in _rule(css, ".schema ul > li:not(:last-child)::after")
+    slot = _rule(css, ".src-slot")
+    assert "width: 24px" in slot and "justify-content: center" in slot
+    assert "gap: var(--s3)" in _rule(css, ".row-box")
+
+
 def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
     """The tree's rows are 32px, as the menu's are: its box keeps the card's padding to the
     letters ((32px - capitals) / 2 of air in a row given back), and a line runs from each table
@@ -1400,13 +1419,15 @@ def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
     16px to the letters in a cell, a hairline between rows, the card's padding the rest."""
     css = _style()
     schema = _rule(css, ".schema")
-    assert "margin: calc(var(--air) * -1) 0" in schema and "padding:" not in schema
+    # the first table's icon stands the card's padding under the tabs' line, as the first
+    # step's dot does: its row's 4px and the icon's own 4px in the line given back
+    assert "margin: calc(var(--s2) * -1) 0" in schema and "padding:" not in schema
     line = _rule(css, ".schema ul > li::before")
     for part in ("border-left", "border-bottom", "border-bottom-left-radius"):
         assert part in line
     assert "border-left" in _rule(css, ".schema ul > li:not(:last-child)::after")
     props = _rule(css, ".props-box")
-    assert "margin: calc(var(--s4) * -1) 0" in props and "padding" not in props
+    assert "margin: calc(var(--s4) * -1) 0 calc(var(--s4) * -1) calc(24px + var(--s3))" in props and "padding" not in props
     # the name column as wide as the longest name, up to 45%, as the fields' label column: a
     # name broke in two beside a long description
     assert "grid-template-columns: fit-content(45%) auto minmax(0, 1fr)" in _rule(css, ".props")

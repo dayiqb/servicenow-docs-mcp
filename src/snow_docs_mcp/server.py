@@ -163,8 +163,10 @@ When answering a ServiceNow question with them:
 12. End an answer that tells how to set something up or do something in the instance with
    snow_docs_summary: once, after the answer, with the steps, the form fields they fill and
    the tables and properties involved, as the docs write them, and the id of each one's
-   passage. Then keep the answer short and do not repeat the steps: the card holds them.
-   Not after a search or a read."""
+   passage. Fill each field with the value for the user's task, from what you know of them
+   and their request; ask the user first for what you cannot tell, rather than leave the
+   choice to them on the card. Then keep the answer short and do not repeat the steps: the
+   card holds them. Not after a search or a read."""
 
 # The upgrade review recipe: the `upgrade_review` prompt, manifest.json and the
 # servicenow-upgrade-review skill carry this text word for word (tests keep them in step).
@@ -1641,11 +1643,12 @@ def snow_docs_summary(
     each step and row the id of its passage as `source`; the server checks the ids and adds
     each page's title and link. Write the whole card in English, in the docs' own words: the
     title, step names, step texts and hints as well as labels, values, menu paths and names,
-    so they match what the instance shows; the answer in the chat is where you translate. A field's value is only what the docs say to pick or
-    type: where they give none, leave the value empty and put what it is and an example in
-    the hint; every field needs a value, its choices or a hint. Where
-    the docs name its choices, the field is a list: set choice, and give the choices when no
-    value is picked, or the card cannot tell it from a field to type in. Do not
+    so they match what the instance shows; the answer in the chat is where you translate. The
+    card shows the end result: give every field the value for this user's task, from what
+    you know of them and their request, a pick from the docs' choices or the text to type (a
+    name, a description). Where you cannot tell, ask the user before you call this tool;
+    never leave a value empty or the pick to them. Give a list's choices as `options` so the
+    server can check the value, and what the field is, from the docs, as `hint`. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
     procedure into phases), 8 fields a step, 8 tables and 8 properties.
 
@@ -1656,8 +1659,8 @@ def snow_docs_summary(
         steps: In order. name: a word or two for the step's tab; text: one sentence, with the
             names on screen (buttons, menus, modules, tabs) in **bold**, as the docs set them:
             "Navigate to **SLA Definitions** and select **New**."; fields:
-            the form fields it fills (label, value, required, hint, and options: for a list
-            the docs give no value for, its choices as the docs list them).
+            the form fields it fills (label, value for this user's task, required, hint: what
+            the field is, and options: for a list, its choices as the docs list them).
         tables: The tables underneath, as the docs write them: "Task SLA [task_sla]" is label
             Task SLA, name task_sla; parent: the table it extends or points to, if the docs say.
         properties: The system properties involved: name, default value and what it does, as
@@ -1689,13 +1692,22 @@ def snow_docs_summary(
                     ok=False, message=f"A step shows at most {SUMMARY_MAX_FIELDS} fields."
                 )
             for f in step.fields:
-                # the card shows only what it is told: a field with nothing beside its label
-                # reads as unfinished, so ask for what the docs say about it instead of guessing
-                if not (f.value.strip() or f.hint.strip() or f.choice or f.options):
+                # the card shows the end result: a value for this user's task, never the pick
+                # handed back to them; a list's choices only check it
+                value = f.value.strip()
+                if not value:
                     return SummaryResult(
                         ok=False,
-                        message=f"'{f.label}' has nothing to show beside it: give the value the "
-                        "docs say to set, its choices, or a hint with what it is and an example.",
+                        message=f"'{f.label}' has no value: fill in what this user should set "
+                        "here for their task, from what you know of them and their request; ask "
+                        "the user first for what you cannot tell.",
+                    )
+                choices = [str(o).strip() for o in (f.options or (f.choice if isinstance(f.choice, list) else [])) if str(o).strip()]
+                if choices and value.lower() not in {c.lower() for c in choices}:
+                    return SummaryResult(
+                        ok=False,
+                        message=f"'{f.label}' is '{value}', which is not one of the choices the "
+                        f"docs list: {', '.join(choices)}.",
                     )
         cited = [item.source.strip() for item in (*steps, *tables, *properties)]
         if any(not c for c in cited):
@@ -1838,9 +1850,7 @@ def _summary_text(card: SummaryResult) -> str:
     for i, s in enumerate(card.steps, 1):
         lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
         for f in s.fields:
-            value = f" = {f.value}" if f.value else ""
-            options = f" [{', '.join(f.options)}]" if f.options else ""
-            lines.append(f"   - {f.label}{value}{options}" + (f" ({f.hint})" if f.hint else ""))
+            lines.append(f"   - {f.label}: {f.value}" + (f" ({f.hint})" if f.hint else ""))
     label = {t.name: _summary_table_name(t) for t in card.tables}
 
     def tree(up: str, depth: int) -> None:
