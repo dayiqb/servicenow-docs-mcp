@@ -1227,7 +1227,10 @@ def test_a_list_field_left_to_the_user_lists_its_choices_and_one_with_a_value_do
     assert not _by_class(root, "opts-row")
     # every value, given or one to pick from, is drawn alike
     rule = re.search(r"\.val,\s*\.opt\s*\{([^}]*)\}", _style())
-    assert rule and "var(--field)" in rule.group(1) and "600" in rule.group(1)
+    # lighter than the label: the colour tells a value from its label, so weight need not; the
+    # step's sentence 600, the labels 500, the values 400 read in that order
+    assert rule and "var(--field)" in rule.group(1) and "font-weight: 400" in rule.group(1)
+    assert "font: 500 var(--secondary)/1.4 var(--sans)" in _rule(_style(), ".fl")
 
 
 def test_a_hint_reads_as_a_note_under_the_value_not_a_third_instruction():
@@ -1326,18 +1329,20 @@ def test_the_menu_in_a_step_stands_under_its_sentence_as_the_fields_do():
     assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".step-card > .ctx dt")
 
 
-def test_a_rail_runs_from_step_to_step_through_the_dots():
-    """The steps are a vertical stepper: a line through the dots' centres runs from 6px under one
-    dot to 6px over the next, short between closed steps, down beside an open step's fields. It
-    says the fields belong to the step and the steps come in order. None after the last step.
-    At 4px it read as joined to the dots; 8px would leave a 4px dash between closed steps."""
+def test_a_rail_runs_down_from_the_open_step_beside_its_fields_only():
+    """A line through the open step's dot runs from 6px under it down beside the fields it opened,
+    to 6px over the next dot, or to the last field where it is the last step: it ties the
+    fields to their step. None between closed steps, where short dashes read as joined dots,
+    and none on a step with nothing under it. 6px clear of the dots: at 4px it read as joined."""
     css = _style()
-    # the open step's body margin stays in its item, so the line reaches 4px over the next dot
+    # the open step's body margin stays in its item, so the line reaches 6px over the next dot
     assert "position: relative" in _rule(css, ".steps > li") and "display: flow-root" in _rule(css, ".steps > li")
-    rail = _rule(css, ".steps > li:not(:last-child)::before")
+    rail = _rule(css, ".steps > li:has(> .step-body)::before")
     for part in ('content: ""', "position: absolute", "left: 11.5px", "border-left: 1px solid var(--line)",
                  "top: calc((44px - 24px) / 2 + 24px + 6px)", "bottom: calc(((44px - 24px) / 2 - 6px) * -1)"):
         assert part in rail, part
+    assert "bottom: 0" in _rule(css, ".steps > li:last-child:has(> .step-body)::before")
+    assert ".steps > li:not(:last-child)::before" not in css
 
 
 def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
