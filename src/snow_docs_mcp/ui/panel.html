@@ -280,6 +280,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* The path's 32px rows hold (32px - capitals) / 2 of air over and under their letters, given
    back here. */
 .step-card > .ctx { --air: calc((32px - 1cap) / 2); padding: calc(var(--s4) - var(--air)) 0; }
+/* The grey row where an open path ends, and the closed path's hover, reach 8px into the box's
+   16px on the left; on the right and at the foot alike, so the row stands 8px from the box on
+   three sides. */
+.step-card .path-tree { padding-bottom: calc(var(--air) - var(--s2)); }
+.step-card .path-tree li { margin-right: calc(var(--s2) * -1); }
+.step-card .path-toggle { width: calc(100% + var(--s2) * 2); }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.

@@ -1236,6 +1236,11 @@ def test_the_menu_in_a_step_stands_in_its_box_as_the_fields_do():
     for part in ("--air: calc((32px - 1cap) / 2)", "padding: calc(var(--s4) - var(--air)) 0"):
         assert part in menu, part
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".step-card > * + *")
+    # the grey row where an open path ends, and the closed path's hover, stand 8px from the box
+    # on the left, the right and the foot alike (it was 8, 16 and 16)
+    assert "margin-right: calc(var(--s2) * -1)" in _rule(css, ".step-card .path-tree li")
+    assert "width: calc(100% + var(--s2) * 2)" in _rule(css, ".step-card .path-toggle")
+    assert "padding-bottom: calc(var(--air) - var(--s2))" in _rule(css, ".step-card .path-tree")
     # on a phone the label stands over the path, trimmed, its letters 16px under the box's top
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
     assert "padding-top: var(--s4)" in _rule(narrow, ".step-card > .ctx")
