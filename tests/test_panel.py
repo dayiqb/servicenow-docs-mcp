@@ -986,8 +986,8 @@ def test_a_field_without_a_value_says_only_what_the_card_was_told():
 
 
 @needs_node
-def test_a_fields_hint_opens_from_a_question_mark_beside_its_label():
-    """Where a field has a value or choices, its hint is a note on them: it opens from a (?)
+def test_a_fields_hint_opens_from_an_info_mark_beside_its_label():
+    """Where a field has a value or choices, its hint is a note on them: it opens from an (i)
     beside the label instead of a line under the value. A toggletip: it shows on hover, on
     keyboard focus and on a tap (no hover on a phone), stays while the pointer is over it, and
     Esc hides it (WCAG 1.4.13). The button is named for the field and described by the note.
@@ -1017,10 +1017,12 @@ def test_a_fields_hint_opens_from_a_question_mark_beside_its_label():
                  "font: 400 var(--meta)/1.4 var(--sans)"):
         assert part in text, part
     assert "Escape" in panel_html() and "tip-off" in panel_html()
-    # the icon is Lucide's circle-help on its 24px grid, drawn at 16px with a 1.5 stroke, so its
-    # lines come out about 1px: the 16px one drawn by hand at 1.5 read thick and blurred
+    # the icon is a filled info mark (the user's more-info icon, 512px grid): filled shapes, not
+    # strokes, so the i reads solid and the ring thin and sharp at 16px; the stroked (?) read
+    # thick and blurred, its dot a speck
     html = panel_html()
-    assert "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" in html and 'viewBox: "0 0 24 24"' in html
+    assert 'viewBox: "0 0 512 512"' in html and "M256 0c70.69 0 134.69 28.66 181.02 74.98" in html
+    assert "M9.09 9a3 3 0 0 1 5.83 1" not in html
     assert "help:" not in html.split("const ICON = {", 1)[1].split("};", 1)[0]
 
 
