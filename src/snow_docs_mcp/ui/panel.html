@@ -223,7 +223,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* The tabs scroll inside the card's padding, so on a phone they are cut 16px from its edge, not
    at it; the hairline under them runs edge to edge as the top of what they hold. */
 .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s6); margin-top: calc(var(--s8) - (1lh - 1cap) / 2);
-  font: 300 var(--secondary)/1.4 var(--sans); scrollbar-width: none; }
+  font: 300 var(--secondary)/1.4 var(--sans); scrollbar-width: none;
+  --fade-s: 0px; --fade-e: 0px; mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
+/* Where the tabs scroll, a side fades where more tabs lie past it: none on the left at the
+   start, none on the right at the end, both in between. The script reads the scroll. */
+.tabs.fade-start { --fade-s: var(--s8); }
+.tabs.fade-end { --fade-e: var(--s8); }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s2); border-bottom: 2px solid transparent; color: var(--ink-2);
   font: 300 var(--secondary)/1.4 var(--sans); }
@@ -1242,6 +1247,14 @@ function showSummary(result) {
       tabs.append(tab);
     });
     pick(shown);
+    // fade a side where more tabs lie past it; a side with nothing past it keeps a hard edge
+    const fade = () => {
+      tabs.classList.toggle("fade-start", tabs.scrollLeft > 1);
+      tabs.classList.toggle("fade-end", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
+    };
+    tabs.addEventListener("scroll", fade, { passive: true });
+    if (typeof ResizeObserver === "function") new ResizeObserver(fade).observe(tabs);
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(fade);
     parts.push(tabs, panel);
   }
   app.replaceChildren(...parts);

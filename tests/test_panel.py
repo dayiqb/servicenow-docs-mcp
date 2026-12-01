@@ -1356,6 +1356,23 @@ def test_a_rail_runs_down_from_the_open_step_beside_its_fields_only():
     assert ".steps > li:not(:last-child)::before" not in css
 
 
+def test_the_tabs_fade_out_only_on_a_side_that_hides_more():
+    """Where the tabs scroll, a side fades where more tabs lie past it: none on the left at the
+    start, none on the right at the end, both in between. A mask the tabs' scroll turns on and
+    off by side; a script reads the scroll, so it works in every host, and a side with nothing
+    past it keeps a hard edge."""
+    css = _style()
+    tabs = _rule(css, ".tabs")
+    assert "--fade-s: 0px" in tabs and "--fade-e: 0px" in tabs
+    assert "mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent)" in tabs
+    assert "--fade-s: var(--s8)" in _rule(css, ".tabs.fade-start")
+    assert "--fade-e: var(--s8)" in _rule(css, ".tabs.fade-end")
+    html = panel_html()
+    assert 'tabs.classList.toggle("fade-start", tabs.scrollLeft > 1)' in html
+    assert 'tabs.classList.toggle("fade-end", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1)' in html
+    assert 'tabs.addEventListener("scroll", fade' in html
+
+
 def test_the_tabs_are_underlined_on_one_line_under_a_head_without_one():
     """The head is the task and its release, set apart from the tabs by 24px of air, not a
     line. The tabs are words; the one shown has a 2px stroke standing on one hairline, edge to
