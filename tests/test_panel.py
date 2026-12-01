@@ -1188,8 +1188,9 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     """A box in the card was a frame in a frame: the open step's fields stand on the card, on
     the step's edge, the pairs read across with a thin line between them. 24px from the
     sentence's baseline to the first label's capitals (the row's 10px, the line's 6px under its
-    baseline and 8px), and as much from the last field to the next step's capitals (its 16px
-    less 8, the next row's 10px and 6px): even above and below. 16 and 42 read backwards."""
+    baseline and 8px), and 32px from the last field to the next step's capitals, as from step to
+    step: closer to its own sentence than to the next. 16 and 42 read backwards; 24 under the
+    fields read tight."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     (card,) = list(body)
@@ -1198,7 +1199,7 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     css = _style()
     assert "padding" not in _rule(css, ".step-body")
     # the dot's column and its gap on the right too, so the lines between fields sit centred
-    assert "margin: 0 calc(24px + var(--s3)) calc(var(--s2) * -1)" in _rule(css, ".step-body")
+    assert "margin: 0 calc(24px + var(--s3))" in _rule(css, ".step-body")
     assert not re.search(r"(?:^|[}\n])\s*\.step-card\s*\{", css)  # no frame, no padding of its own
     assert "padding-top: var(--s2)" in _rule(css, ".fields > .field:first-child")
 
@@ -1457,12 +1458,14 @@ def test_every_tab_holds_its_words_on_the_steps_edge():
     css = _style()
     icon = _rule(css, ".tbl > .node-icon")
     assert "position: absolute" in icon and "width: 24px" in icon and "left: 0" in icon
-    # a table's label stands on the edge, a level under another one 24px further in
-    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-label")
+    # a table's label and name stand on the edge, a level under another one 24px further in
+    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-text")
     # the line drops from under the icon (or, a level down, 24px left of its table's label) and
     # bends into the label 4px short of it
     line = _rule(css, ".schema ul > li::before")
     assert "left: calc(11.5px + 24px * (var(--d) - 1))" in line and "width: 44px" in line
+    # it starts 4px under the icon, up through the name line and the row's foot above it
+    assert "top: calc((var(--meta) * 1.4 + var(--s1)) * -1)" in line and "height: calc(16px + var(--meta) * 1.4 + var(--s1))" in line
     assert "left: calc(11.5px + 24px * (var(--d) - 1))" in _rule(css, ".schema ul > li:not(:last-child)::after")
     slot = _rule(css, ".src-slot")
     assert "width: 24px" in slot and "justify-content: center" in slot
@@ -1470,24 +1473,28 @@ def test_every_tab_holds_its_words_on_the_steps_edge():
 
 
 @needs_node
-def test_the_tables_names_stand_in_one_column_and_only_the_top_table_has_an_icon():
-    """Each level indented its whole row, so the names stood at a different edge on each level.
-    The rows share the tree's columns (subgrid all the way down): the label indents with its
-    level, the name stands in one column whatever the level, how it hangs at the right. The
-    lists stay nested, so a screen reader still hears which table hangs from which. One icon,
-    on the top table: the line from it says the rest are tables too."""
+def test_a_table_is_its_label_over_its_name_and_only_the_top_table_has_an_icon():
+    """A shared column for the names put them on one edge only while the labels were short: a
+    long label pushed every name right. A table is its label, and under it its name, smaller,
+    grey and in monospace, both on the row's own edge, indented with its level: every row reads
+    straight however long a label is. How it hangs stands at the right of the first line. One
+    icon, on the top table: the line from it says the rest are tables too."""
     css = _style()
-    assert "grid-template-columns: fit-content(60%) minmax(0, 1fr) auto" in _rule(css, ".schema")
-    for selector in (".schema ul", ".schema li", ".tbl"):
-        assert "grid-template-columns: subgrid" in _rule(css, selector), selector
+    assert "subgrid" not in _rule(css, ".schema li") and "grid-template-columns" not in _rule(css, ".schema")
+    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-text")
+    assert "display: block" in _rule(css, ".tbl-label") and "line-height: 24px" in _rule(css, ".tbl-label")
+    name = _rule(css, ".tbl .nm")
+    assert "display: block" in name and "font: 400 var(--meta)/1.4 var(--mono)" in name and "color: var(--ink-2)" in name
     root = _card(press=[["button.tab", 1]])
     (tree,) = _by_class(root, "schema")
     (top,) = list(tree)
     assert top.get("style") == "--d: 0" and len(_by_class(_row(top), "node-icon")) == 1
+    (text,) = _by_class(_row(top), "tbl-text")
+    assert [c.get("class") for c in text] == ["tbl-label", "nm"]
     (kids,) = [c for c in top if c.tag == "ul"]
     (child,) = list(kids)
     assert child.get("style") == "--d: 1" and not _by_class(_row(child), "node-icon")
-    # a table without a label keeps its level: its name stands in the label's place
+    # a table without a label: its name on the first line, in the label's place
     bare = _card(press=[["button.tab", 1]], tables=[{"name": "task_sla", "label": "", "parent": "", "extends": False, "source": 1}])
     (label,) = _by_class(_by_class(bare, "tbl")[0], "tbl-label")
     assert _text(label) == "task_sla" and _by_class(label, "nm")

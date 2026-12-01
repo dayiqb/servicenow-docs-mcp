@@ -292,11 +292,12 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 /* An open step's body stands on the card, on its edge, under its sentence: the menu path, in
    the step that goes there, and the fields, a thin line between the two. No box: a frame in
    the card was a frame in a frame. A step with neither has no body. */
-.step-body { margin: 0 calc(24px + var(--s3)) calc(var(--s2) * -1); } /* as far in from the right as from the left */
+.step-body { margin: 0 calc(24px + var(--s3)); } /* as far in from the right as from the left */
 .step-card > * + * { border-top: 0.5px solid var(--line); }
 /* Its first letters 24px under the sentence's baseline (the row's 10px, the 6px of the
-   sentence's line under its baseline, and 8px), and as much from its last letters to the next
-   step's capitals (its 16px less 8, the next row's 10px and 6px): even above and below. The path's 32px
+   sentence's line under its baseline, and 8px), and 32px from its last letters to the next
+   step's capitals, as from step to step: closer to its own sentence than to the next (24
+   under the fields read tight). The path's 32px
    rows hold (32px - capitals) / 2 of air over and under their letters, given back. */
 .step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--s2) - var(--air)); padding: 0 0 calc(var(--s4) - var(--air)); }
 .fields > .field:first-child { padding-top: var(--s2); }
@@ -377,23 +378,27 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
    row and under its last, so the letters keep the card's padding. A line hangs from each table
    and bends into the ones under it, 24px in. */
 /* Every tab holds its words on the steps' edge: a 24px column for the mark, 12px, then the
-   words. The tables are a tree whose rows share its columns all the way down (subgrid): the
-   label indents with its level, 24px a level, the name stands in one column whatever the
-   level, how it hangs at the right. The lists stay nested, so a screen reader hears which
-   table hangs from which. One icon, on the top table, in the mark's column, the card's padding
-   under the tabs' line as the first step's dot is (the row's 4px and the icon's own 4px given
-   back); the line from it says the rest are tables too. */
-.schema { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; column-gap: var(--s2); margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
-.schema ul { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
-.schema li { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
-.tbl { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; min-height: 32px; padding: var(--s1) 0; line-height: 24px; }
+   words. The tables are a tree: a table is its label, and under it its name, smaller, grey
+   and in monospace, both on the row's own edge, indented 24px a level, so every row reads
+   straight however long a label is (a shared column for the names held only while the labels
+   were short). How it hangs stands at the right of the first line. One icon, on the top table,
+   in the mark's column, the card's padding under the tabs' line as the first step's dot is
+   (the row's 4px and the icon's own 4px given back); the line from it says the rest are
+   tables too. */
+.schema { margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
+.schema li { position: relative; }
+.tbl { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); align-items: start; padding: var(--s1) 0; }
 .tbl > .node-icon { position: absolute; left: 0; top: calc(var(--s1) * 2); width: 24px; }
-.tbl-label { grid-column: 1; min-width: 0; padding-left: calc(24px + var(--s3) + 24px * var(--d)); color: var(--ink); font-weight: 500; }
-.tbl .nm { grid-column: 2; display: inline; min-width: 0; color: var(--ink-2); font: 400 var(--secondary)/24px var(--mono); overflow-wrap: anywhere; }
-.tbl-how { grid-column: 3; padding-left: var(--s4); color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
-/* The line drops from under the icon (a level down, 24px left of its table's label) and bends
-   into the label 4px short of it: 44px across, 6px into the row above. */
-.schema ul > li::before { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: -6px; width: 44px; height: 22px;
+.tbl-text { min-width: 0; padding-left: calc(24px + var(--s3) + 24px * var(--d)); }
+.tbl-label { display: block; line-height: 24px; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.tbl .nm { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--mono); overflow-wrap: anywhere; }
+.tbl-label .nm { display: inline; font: 400 var(--secondary)/24px var(--mono); } /* a table with no label: its name in the label's place */
+.tbl-how { color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
+/* The line drops from 4px under the icon (a level down, 24px left of its table's label), up
+   through the name line and the row's foot above, and bends into the label 4px short of it,
+   44px across. */
+.schema ul > li::before { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: calc((var(--meta) * 1.4 + var(--s1)) * -1); width: 44px;
+  height: calc(16px + var(--meta) * 1.4 + var(--s1));
   border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
 .schema ul > li + li::before { top: 0; height: 16px; }
 .schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
@@ -1203,9 +1208,9 @@ function showSummary(result) {
     drawn.add(tb.name);
     // one icon, on the top table; the level sets how far the label stands in
     const row = el("div", { class: "tbl" }, d ? null : nodeIcon("table"),
-      // without a label the name stands in the label's place, so it keeps its level
-      tb.label ? [el("span", { class: "tbl-label", text: tb.label }), el("code", { class: "nm" }, breakable(tb.name))]
-        : el("span", { class: "tbl-label" }, el("code", { class: "nm" }, breakable(tb.name))),
+      // its label over its name; without a label the name stands in the label's place
+      el("div", { class: "tbl-text" }, tb.label ? [el("span", { class: "tbl-label", text: tb.label }), el("code", { class: "nm" }, breakable(tb.name))]
+        : el("span", { class: "tbl-label" }, el("code", { class: "nm" }, breakable(tb.name)))),
       up ? el("span", { class: "tbl-how", text: T(tb.extends ? "extends" : "references") }) : null);
     return el("li", { style: "--d: " + d }, row, under(tb.name).length ? branch(tb.name, {}, d + 1) : null);
   }));
