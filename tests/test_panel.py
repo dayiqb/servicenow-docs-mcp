@@ -440,12 +440,12 @@ def test_type_sizes_and_spacing_stay_on_the_scale():
     ]
     for shorthand in re.findall(r"font:\s*([^;]+);", css):
         assert re.match(
-            r"(?:inherit|(?:400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
+            r"(?:inherit|(?:300|400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
         ), shorthand
-    assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"400", "500", "600", "700"}
-    # bold only where a step is open: the rest keeps to three weights
-    bold = re.findall(r"([^{}]+)\{[^}]*font-weight:\s*700", css)
-    assert bold and all('.step-head[aria-expanded="true"] + .step-text' in b for b in bold), bold
+    assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"400", "500", "600"}
+    # light only for the closed steps' sentences: the rest keeps to three weights
+    light = re.findall(r"([^{}]+)\{[^}]*font:\s*300 ", css)
+    assert [b.strip() for b in light] == [".step-text"], light
     for name, value in re.findall(r"(?<![\w-])(padding|margin|gap)(?:-[a-z]+)?:\s*([^;]+);", css):
         for size in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?)px", value):
             assert float(size) % 4 == 0, (name, value)
@@ -844,7 +844,7 @@ def test_what_to_do_leads_the_step_with_the_names_on_screen_in_bold():
     target = _rule(css, ".step-head::after")
     assert "position: absolute" in target and "inset: 0" in target
     assert "position: relative" in _rule(css, ".step-text .cite")
-    assert "font-weight: 500" in _rule(css, ".step-text .ui")
+    assert "font-weight: 400" in _rule(css, ".step-text .ui")  # over the closed sentence's 300
     assert "max-width: var(--prose)" in _rule(css, ".step-text")
 
 
@@ -916,12 +916,14 @@ def test_pressing_the_open_step_closes_it_and_keeps_what_is_done():
 
 
 def test_the_open_step_reads_heavier_than_the_others():
-    """The open step's sentence is bold, 700, its names on screen with it, so it stands out from
-    the closed ones at 400 and 500 by weight as well as colour (500 and 600 read too close)."""
+    """The open step's sentence is 600, its names on screen with it; the closed ones are light,
+    300, their names 400. The open step stands out by weight as well as colour."""
     css = _style()
     shown = _rule(css, '.step-head[aria-expanded="true"] + .step-text')
-    assert "color: var(--ink)" in shown and "font-weight: 700" in shown
-    assert "font-weight: 700" in _rule(css, '.step-head[aria-expanded="true"] + .step-text .ui')
+    assert "color: var(--ink)" in shown and "font-weight: 600" in shown
+    assert "font-weight: 600" in _rule(css, '.step-head[aria-expanded="true"] + .step-text .ui')
+    assert "font: 300 var(--body)/1.5 var(--sans)" in _rule(css, ".step-text")
+    assert "font-weight: 400" in _rule(css, ".step-text .ui")
 
 
 @needs_node

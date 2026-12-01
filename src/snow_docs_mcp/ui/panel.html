@@ -260,14 +260,15 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
   color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dot svg { width: 12px; height: 12px; }
-.step-text { min-width: 0; max-width: var(--prose); color: var(--ink-2); font: 400 var(--body)/1.5 var(--sans); }
-.step-text .ui { font-weight: 500; }
+.step-text { min-width: 0; max-width: var(--prose); color: var(--ink-2); font: 300 var(--body)/1.5 var(--sans); }
+.step-text .ui { font-weight: 400; }
 .step-text .cite { position: relative; } /* above the row's target */
 .step-row:hover .step-text { color: var(--ink); }
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
-/* The open step's sentence in bold, its names with it: 500 and 600 read too close to the rest. */
-.step-head[aria-expanded="true"] + .step-text { color: var(--ink); font-weight: 700; }
-.step-head[aria-expanded="true"] + .step-text .ui { font-weight: 700; }
+/* The closed steps are light, 300, their names 400; the open step's sentence is 600, its names
+   with it, so it stands out by weight as well as colour. */
+.step-head[aria-expanded="true"] + .step-text { color: var(--ink); font-weight: 600; }
+.step-head[aria-expanded="true"] + .step-text .ui { font-weight: 600; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 /* A box is outlined in the card's line colour, not filled, as thin as the lines between its
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
