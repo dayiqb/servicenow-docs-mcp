@@ -944,7 +944,7 @@ def test_a_step_that_fills_a_form_lists_its_fields_without_pretending_to_be_a_fo
     root = _card(press=[["button.step-head", 1]])
     (fields,) = _by_class(root, "fields")
     assert fields.tag == "dl"
-    assert [_text(dt.find(".//*[@class='fl']")) for dt in fields.iter("dt")] == ["Name", "Duration type"]
+    assert [_text(_by_class(dt, "fl")[0]) for dt in fields.iter("dt")] == ["Name", "Duration type"]
     assert not _by_class(fields, "req") and "Required" not in _text(fields)
     assert ".req" not in _style()
     assert not list(root.iter("output")) and not _by_class(root, "caret") and not _by_class(root, "fld")
@@ -986,22 +986,25 @@ def test_a_field_without_a_value_says_only_what_the_card_was_told():
 
 
 @needs_node
-def test_a_fields_hint_opens_from_an_info_mark_beside_its_label():
-    """Where a field has a value or choices, its hint is a note on them: it opens from an (i)
-    beside the label instead of a line under the value. A toggletip: it shows on hover, on
-    keyboard focus and on a tap (no hover on a phone), stays while the pointer is over it, and
-    Esc hides it (WCAG 1.4.13). The button is named for the field and described by the note.
-    A field with neither keeps its hint on the right: there it is what to enter."""
+def test_a_fields_label_opens_its_note_from_a_dotted_underline():
+    """Where a field has a value or choices, its hint is a note on them: the label itself opens
+    it, underlined in dots as an abbreviation with a title is, so no mark of its own stands in
+    the label column (a ringed i read as borrowed, and as a cousin of the step rings). A
+    toggletip: it shows on hover, on keyboard focus and on a tap (no hover on a phone), stays
+    while the pointer is over it, and Esc hides it (WCAG 1.4.13). The button is named by the
+    label and described by the note. A field with neither keeps its hint on the right: there it
+    is what to enter."""
     field = {"value": "", "choice": False, "options": [], "required": False}
     valued = {**field, "label": "Duration type", "value": "User specified duration", "hint": "A fixed time."}
     listed = {**field, "label": "Target", "options": ["Response", "Resolution"], "hint": "What the SLA times."}
     typed = {**field, "label": "Name", "hint": "Name that identifies it, e.g. P1."}
     steps = [_CARD["steps"][0], {**_CARD["steps"][1], "fields": [valued, listed, typed]}]
     rows = _by_class(_card(press=[["button.step-head", 1]], steps=steps), "field")
-    for row, note in zip(rows[:2], ("A fixed time.", "What the SLA times."), strict=True):
+    for row, (label, note) in zip(rows[:2], (("Duration type", "A fixed time."), ("Target", "What the SLA times.")), strict=True):
         dt = row.find("dt")
         (button,) = _by_class(dt, "tip")
-        assert button.tag == "button" and button.get("aria-label") == "About " + _text(_by_class(dt, "fl")[0])
+        assert button.tag == "button" and _text(button) == label and "fl" in button.get("class").split()
+        assert button.get("aria-label") is None and button.find(".//svg") is None
         (text,) = _by_class(dt, "tip-text")
         assert text.get("role") == "tooltip" and _text(text) == note
         assert button.get("aria-describedby") == text.get("id")
@@ -1009,21 +1012,21 @@ def test_a_fields_hint_opens_from_an_info_mark_beside_its_label():
     assert not _by_class(rows[2], "tip") and _text(_by_class(rows[2], "hint")[0]) == "Name that identifies it, e.g. P1."
     assert len({_by_class(r, "tip-text")[0].get("id") for r in rows[:2]}) == 2  # one id each
     css = _style()
+    tip = _rule(css, ".tip")
+    for part in ("text-decoration: underline dotted 1px", "text-decoration-color: var(--ink-2)", "text-underline-offset: 3px"):
+        assert part in tip, part
+    assert "text-decoration-color: var(--ink)" in _rule(css, ".tip:hover, .tip:focus-visible")
     assert "display: none" in _rule(css, ".tip-text")
-    shown = _rule(css, ".tip-wrap:is(:hover, :focus-within):not(.tip-off) .tip-text")
-    assert "display: block" in shown
+    assert "display: block" in _rule(css, ".tip-wrap:is(:hover, :focus-within):not(.tip-off) .tip-text")
     text = _rule(css, ".tip-text")
     for part in ("position: absolute", "bottom: calc(100% + var(--s2))", "background: var(--ink)", "color: var(--bg)",
                  "font: 400 var(--meta)/1.4 var(--sans)"):
         assert part in text, part
-    assert "Escape" in panel_html() and "tip-off" in panel_html()
-    # the icon is a filled info mark (the user's more-info icon, 512px grid): filled shapes, not
-    # strokes, so the i reads solid and the ring thin and sharp at 16px; the stroked (?) read
-    # thick and blurred, its dot a speck
     html = panel_html()
-    assert 'viewBox: "0 0 512 512"' in html and "M256 0c70.69 0 134.69 28.66 181.02 74.98" in html
-    assert "M9.09 9a3 3 0 0 1 5.83 1" not in html
-    assert "help:" not in html.split("const ICON = {", 1)[1].split("};", 1)[0]
+    assert "Escape" in html and "tip-off" in html
+    # hidden with Esc, it comes back on any new pointer or focus, not only when one leaves
+    assert '[[button, "focus"], [button, "blur"], [wrap, "mouseenter"], [wrap, "mouseleave"]]' in html
+    assert "helpIcon" not in html and ".tip svg" not in css and '"about"' not in html
 
 
 @needs_node

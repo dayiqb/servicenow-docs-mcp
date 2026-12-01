@@ -199,8 +199,8 @@ the extension. Long text scrolls inside the panel.
   pages. The steps run down the card, each as its sentence, with the page it comes from as a
   number. The open one shows a box under it: the menu path, folded to where it ends, in the
   step that goes to the form, and the fields of the form it fills: each label as the form shows it,
-  what to select or enter, and the options, with what each field means behind an (i) beside
-  its label. The tables stand as a tree, as the schema map draws them: each under the
+  what to select or enter, and the options, with what each field means behind its label,
+  underlined in dots. The tables stand as a tree, as the schema map draws them: each under the
   table it extends or references, by its label and its name. The properties are a table of
   name, default value and what each one does, as in the docs. Each page is a row with a button
   that opens it. The card is always in English, in the docs' own words, so every label and term
