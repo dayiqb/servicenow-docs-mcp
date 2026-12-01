@@ -53,7 +53,7 @@ STEPS = [
                 "required": True,
                 "hint": "Set from impact and urgency.",
             },
-            {"label": "Short description", "required": True},
+            {"label": "Short description", "required": True, "hint": "A summary of the issue, e.g. Email is down."},
         ],
     },
 ]
@@ -99,7 +99,7 @@ def test_the_card_holds_the_task_its_steps_and_their_fields(docs):
         "choice": False,
         "options": [],
         "required": True,
-        "hint": "",
+        "hint": "A summary of the issue, e.g. Email is down.",
     }
     assert r["steps"][0]["fields"] == []
 
@@ -255,6 +255,18 @@ def test_a_field_the_docs_give_a_value_for_carries_no_other_choices(docs):
     r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
     (got,) = r["steps"][0]["fields"]
     assert got["value"] == "SLA" and got["options"] == [] and got["choice"] is True
+
+
+def test_a_field_with_nothing_to_show_is_sent_back_for_a_hint(docs):
+    """A field with no value, no choices and no hint left its right side empty on the card, and
+    Name read as unfinished. The card does not guess ("Enter your own" told the reader to type
+    into a list); the tool asks Claude for what the docs say about the field instead."""
+    bare = {"label": "Name", "required": True}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [bare]}]})
+    assert not r["ok"] and "'Name'" in r["message"] and "hint" in r["message"]
+    for enough in ({**bare, "hint": "Name that identifies it, e.g. Priority 1 resolution."},
+                   {**bare, "value": "P1 resolution"}, {**bare, "choice": True}, {**bare, "options": ["A", "B"]}):
+        assert call(**{**CARD, "steps": [{**STEPS[1], "fields": [enough]}]})["ok"], enough
 
 
 def test_options_given_as_choice_are_taken_as_options(docs):

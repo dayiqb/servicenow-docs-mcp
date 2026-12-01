@@ -1642,7 +1642,8 @@ def snow_docs_summary(
     each page's title and link. Write the whole card in English, in the docs' own words: the
     title, step names, step texts and hints as well as labels, values, menu paths and names,
     so they match what the instance shows; the answer in the chat is where you translate. A field's value is only what the docs say to pick or
-    type: where they give none, leave the value empty and put an example in the hint. Where
+    type: where they give none, leave the value empty and put what it is and an example in
+    the hint; every field needs a value, its choices or a hint. Where
     the docs name its choices, the field is a list: set choice, and give the choices when no
     value is picked, or the card cannot tell it from a field to type in. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
@@ -1687,6 +1688,15 @@ def snow_docs_summary(
                 return SummaryResult(
                     ok=False, message=f"A step shows at most {SUMMARY_MAX_FIELDS} fields."
                 )
+            for f in step.fields:
+                # the card shows only what it is told: a field with nothing beside its label
+                # reads as unfinished, so ask for what the docs say about it instead of guessing
+                if not (f.value.strip() or f.hint.strip() or f.choice or f.options):
+                    return SummaryResult(
+                        ok=False,
+                        message=f"'{f.label}' has nothing to show beside it: give the value the "
+                        "docs say to set, its choices, or a hint with what it is and an example.",
+                    )
         cited = [item.source.strip() for item in (*steps, *tables, *properties)]
         if any(not c for c in cited):
             return SummaryResult(

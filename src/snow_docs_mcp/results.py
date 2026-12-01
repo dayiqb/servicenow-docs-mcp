@@ -237,7 +237,9 @@ class SummaryFieldIn(BaseModel):
         "(or the choices themselves).",
     )
     required: bool = Field(False, description="True when the form marks it mandatory.")
-    hint: str = Field("", description="What the value means, in a short sentence.")
+    hint: str = Field(
+        "", description="What the value means, in a short sentence; with no value, what to enter and an example."
+    )
 
 
 class SummaryStepIn(BaseModel):

@@ -230,7 +230,7 @@ def test_version_is_2_21_0_everywhere() -> None:
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     versions = {__version__, MANIFEST["version"], plugin["version"]}
     versions |= {p["version"] for p in market["plugins"]}
-    assert versions == {"2.29.0"}
+    assert versions == {"2.30.0"}
 
 
 def test_instructions_and_readme_name_the_compare_tool() -> None:
