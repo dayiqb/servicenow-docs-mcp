@@ -265,8 +265,9 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .step-text .cite { position: relative; } /* above the row's target */
 .step-row:hover .step-text { color: var(--ink); }
 .step-head[aria-expanded="true"] .dot { border-color: var(--ink); color: var(--ink); }
-.step-head[aria-expanded="true"] + .step-text { color: var(--ink); font-weight: 500; }
-.step-head[aria-expanded="true"] + .step-text .ui { font-weight: 600; }
+/* The open step's sentence in bold, its names with it: 500 and 600 read too close to the rest. */
+.step-head[aria-expanded="true"] + .step-text { color: var(--ink); font-weight: 700; }
+.step-head[aria-expanded="true"] + .step-text .ui { font-weight: 700; }
 .step-head.done .dot { background: var(--done); border-color: var(--done); color: var(--on-done); }
 /* A box is outlined in the card's line colour, not filled, as thin as the lines between its
    fields so it reads no heavier than they do: the line is drawn inside its edge, so the space to
