@@ -304,9 +304,23 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    card's padding at the foot is measured to the letters as drawn: the p of a last label hung
    3.5px into it, against the grey row at the end of a path. */
 .field:last-child > dt, .field:last-child > dd { text-box: trim-both cap text; }
-.field dt { min-width: 0; }
-.fl { display: block; color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
-.field .req { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--sans); }
+.field dt { position: relative; min-width: 0; }
+/* The label as the form shows it; no Required under it, the form marks its mandatory fields. */
+.fl { color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
+/* Where a field has a value or choices, its hint is a note on them: it opens from a (?) beside
+   the label, a toggletip. It shows on hover, on keyboard focus and on a tap (a phone has no
+   hover), stays while the pointer is over it, and Esc hides it (WCAG 1.4.13). The icon sits on
+   the label's capitals; its target is 24px, unseen. The note opens above the label, from its
+   left edge, so the chat's frame does not cut it off at the foot. A transparent outline, which
+   forced colours draw, keeps its edge there. */
+.tip-wrap { margin-left: var(--s1); }
+.tip { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; vertical-align: calc(0.5cap - 8px); color: var(--ink-2); }
+.tip::after { content: ""; position: absolute; inset: calc(var(--s1) * -1); }
+.tip:hover, .tip:focus-visible { color: var(--ink); }
+.tip svg { width: 16px; height: 16px; }
+.tip-text { display: none; position: absolute; left: 0; bottom: calc(100% + var(--s2)); z-index: 2; width: max-content; max-width: min(18rem, calc(100vw - 5rem));
+  padding: var(--s2) var(--s3); border-radius: var(--radius-sm); outline: 1px solid transparent; background: var(--ink); color: var(--bg); font: 400 var(--meta)/1.4 var(--sans); }
+.tip-wrap:is(:hover, :focus-within):not(.tip-off) .tip-text { display: block; }
 .field dd { min-width: 0; margin: 0; }
 /* What to set: a value the docs give, or what to do ("Pick one:") with the choices drawn as
    values are. Under it the hint, smaller: a note on the value, not a third instruction. */
@@ -444,7 +458,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 section" : n + " sections"),
     makingCard: "Making the card…", stoppedSummary: "The card was stopped",
     menu: "All", menuPath: "Menu path",
-    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, required: "Required", pickOne: "Pick one", or: "or",
+    steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, about: (field) => "About " + field, pickOne: "Pick one", or: "or",
     sources: "Sources", openPage: "Open page",
     tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
     extends: "extends", references: "references",
@@ -467,7 +481,7 @@ const WORDS = {
     nSections: (n) => (n === 1 ? "1 seksjon" : n + " seksjoner"),
     makingCard: "Lager kortet…", stoppedSummary: "Kortet ble stoppet",
     menu: "All", menuPath: "Menysti",
-    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, required: "Påkrevd", pickOne: "Velg én", or: "eller",
+    steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, about: (field) => "Om " + field, pickOne: "Velg én", or: "eller",
     sources: "Kilder", openPage: "Åpne siden",
     tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
     extends: "utvider", references: "refererer til",
@@ -1023,7 +1037,7 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
+  check: "M3.5 8.5l3 3 6-6.5", help: "M8 1.75a6.25 6.25 0 1 1 0 12.5a6.25 6.25 0 1 1 0-12.5zM6.25 6.25a1.75 1.75 0 1 1 2.6 1.53c-.5.28-.85.62-.85 1.22v.25M8 11.25v.01", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -1107,13 +1121,27 @@ function showSummary(result) {
     // ends; where no step does, it opens the steps tab.
     const end = where.length ? where[where.length - 1].trim().toLowerCase() : "";
     const goesThere = menu && end ? steps.findIndex((step) => String(step.text || "").replace(/\*\*/g, "").toLowerCase().includes(end)) : -1;
+    const tip = (label, text, id) => {
+      // a toggletip: hover, focus or a tap shows the note; Esc hides it until the pointer or
+      // the focus leaves
+      const wrap = el("span", { class: "tip-wrap" });
+      const button = el("button", { class: "tip", type: "button", "aria-label": T("about", label), "aria-describedby": id }, icon("help"));
+      button.addEventListener("keydown", (e) => { if (e.key === "Escape") wrap.classList.add("tip-off"); });
+      button.addEventListener("blur", () => wrap.classList.remove("tip-off"));
+      wrap.addEventListener("mouseleave", () => wrap.classList.remove("tip-off"));
+      wrap.append(button, el("span", { class: "tip-text", role: "tooltip", id, text }));
+      return wrap;
+    };
     const body = (step, i) => {
       // What the sentence leaves to the form: the menu path where this step goes there, and the
       // fields it fills. A step with neither has no box: its sentence says it all.
       const inside = [];
       if (i === goesThere) inside.push(menu);
-      if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f) => el("div", { class: "field" },
-        el("dt", {}, el("span", { class: "fl", text: f.label }), f.required ? el("span", { class: "req", text: T("required") }) : null),
+      if ((step.fields || []).length) inside.push(el("dl", { class: "fields" }, step.fields.map((f, j) => {
+        // a note on a value or choices opens from the label; without either, it is what to enter
+        const tipped = Boolean(f.hint) && Boolean(f.value || f.choice || (f.options || []).length);
+        return el("div", { class: "field" },
+        el("dt", {}, el("span", { class: "fl", text: f.label }), tipped ? tip(f.label, f.hint, "tip-" + i + "-" + j) : null),
         el("dd", {},
           // the choices only where the pick is left open, on the line that says to pick: once
           // the docs name one, the rest is noise. Without a value or a list the card says
@@ -1121,7 +1149,7 @@ function showSummary(result) {
           f.value ? el("span", { class: "val", text: f.value })
             : f.choice || (f.options || []).length ? el("span", { class: "val own" }, T("pickOne"), (f.options || []).length ? [": ", choiceList(f.options, T)] : null)
             : null,
-          f.hint ? el("p", { class: "hint", text: f.hint }) : null)))));
+          f.hint && !tipped ? el("p", { class: "hint", text: f.hint }) : null)); })));
       return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card box" }, inside)) : null;
     };
     // pressing the open step closes it, as a disclosure does; what is done stays done

@@ -939,13 +939,14 @@ def test_fifteen_steps_stay_one_line_each():
 @needs_node
 def test_a_step_that_fills_a_form_lists_its_fields_without_pretending_to_be_a_form():
     """Boxes that look like inputs, a caret and a red star read as a form to fill in here. The
-    fields are a list: the label as the form shows it, Required in words, and what to do."""
+    fields are a list: the label as the form shows it and what to do. No Required under the
+    label: the form marks its mandatory fields itself."""
     root = _card(press=[["button.step-head", 1]])
     (fields,) = _by_class(root, "fields")
     assert fields.tag == "dl"
     assert [_text(dt.find(".//*[@class='fl']")) for dt in fields.iter("dt")] == ["Name", "Duration type"]
-    assert [_text(r) for r in _by_class(fields, "req")] == ["Required"]
-    assert _text(_by_class(root, "hint")[0]).startswith("A fixed time")
+    assert not _by_class(fields, "req") and "Required" not in _text(fields)
+    assert ".req" not in _style()
     assert not list(root.iter("output")) and not _by_class(root, "caret") and not _by_class(root, "fld")
 
 
@@ -982,6 +983,40 @@ def test_a_field_without_a_value_says_only_what_the_card_was_told():
     assert [[_text(v) for v in _by_class(r, "val")] for r in rows] == [["4 Hours"], ["Pick one"], ["Pick one: SLA or OLA"], []]
     assert [_text(h) for h in _by_class(rows[3], "hint")] == ["Days are 24-hour blocks."]
     assert "Enter your own" not in _text(root)
+
+
+@needs_node
+def test_a_fields_hint_opens_from_a_question_mark_beside_its_label():
+    """Where a field has a value or choices, its hint is a note on them: it opens from a (?)
+    beside the label instead of a line under the value. A toggletip: it shows on hover, on
+    keyboard focus and on a tap (no hover on a phone), stays while the pointer is over it, and
+    Esc hides it (WCAG 1.4.13). The button is named for the field and described by the note.
+    A field with neither keeps its hint on the right: there it is what to enter."""
+    field = {"value": "", "choice": False, "options": [], "required": False}
+    valued = {**field, "label": "Duration type", "value": "User specified duration", "hint": "A fixed time."}
+    listed = {**field, "label": "Target", "options": ["Response", "Resolution"], "hint": "What the SLA times."}
+    typed = {**field, "label": "Name", "hint": "Name that identifies it, e.g. P1."}
+    steps = [_CARD["steps"][0], {**_CARD["steps"][1], "fields": [valued, listed, typed]}]
+    rows = _by_class(_card(press=[["button.step-head", 1]], steps=steps), "field")
+    for row, note in zip(rows[:2], ("A fixed time.", "What the SLA times."), strict=True):
+        dt = row.find("dt")
+        (button,) = _by_class(dt, "tip")
+        assert button.tag == "button" and button.get("aria-label") == "About " + _text(_by_class(dt, "fl")[0])
+        (text,) = _by_class(dt, "tip-text")
+        assert text.get("role") == "tooltip" and _text(text) == note
+        assert button.get("aria-describedby") == text.get("id")
+        assert not _by_class(row.find("dd"), "hint")
+    assert not _by_class(rows[2], "tip") and _text(_by_class(rows[2], "hint")[0]) == "Name that identifies it, e.g. P1."
+    assert len({_by_class(r, "tip-text")[0].get("id") for r in rows[:2]}) == 2  # one id each
+    css = _style()
+    assert "display: none" in _rule(css, ".tip-text")
+    shown = _rule(css, ".tip-wrap:is(:hover, :focus-within):not(.tip-off) .tip-text")
+    assert "display: block" in shown
+    text = _rule(css, ".tip-text")
+    for part in ("position: absolute", "bottom: calc(100% + var(--s2))", "background: var(--ink)", "color: var(--bg)",
+                 "font: 400 var(--meta)/1.4 var(--sans)"):
+        assert part in text, part
+    assert "Escape" in panel_html() and "tip-off" in panel_html()
 
 
 @needs_node
