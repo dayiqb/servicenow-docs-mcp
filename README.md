@@ -17,7 +17,7 @@ It adds eleven read-only tools to Claude:
 | `snow_docs_sdk_status` | Shows whether the ServiceNow SDK is installed, its version and the instances it is set up for |
 | `snow_docs_sdk_explain` | Reads the ServiceNow SDK's own documentation (Fluent) for the installed version |
 | `snow_docs_open` | Shows a page to you as a readable document, in a panel |
-| `snow_docs_summary` | Ends an answer about a task with one card: where and who, the steps with the form they fill, and their pages |
+| `snow_docs_summary` | Ends an answer about a task with one card: where, the steps with the form they fill, how it then runs, and their pages |
 | `snow_docs_status` | Shows download/update progress and which docs snapshot is loaded |
 
 Claude writes the answer from the passages and cites them. The server itself runs no AI model
@@ -195,17 +195,18 @@ the extension. Long text scrolls inside the panel.
   *Switch to Brazil* shows the same page in the other release.
 - **The task as one card.** When an answer tells you how to set something up or do something
   in the instance, Claude ends it with one card instead of repeating the steps in text. It
-  heads with the task; up to four tabs follow: the steps, the tables, the properties and the
-  pages. The steps run down the card, each as its sentence, with the page it comes from as a
-  number. The open one shows a box under it: the menu path, folded to where it ends, in the
-  step that goes to the form, and the fields of the form it fills: each label as the form shows it,
-  what to select or enter, and the options, with what each field means behind its label,
-  underlined in dots. The tables stand as a tree, as the schema map draws them: each under the
-  table it extends or references, by its label and its name. The properties are a table of
-  name, default value and what each one does, as in the docs. Each page is a row with a button
-  that opens it. The card is always in English, in the docs' own words, so every label and term
-  matches what the instance shows; the answer in the chat is in your language. The server checks every page the card cites, so it only shows
-  pages the docs tools returned.
+  heads with the task; up to three tabs follow: Steps, How it works and Sources. The steps run
+  down the card, each as its sentence, with the page it comes from as a number. The open one
+  shows a box under it: the menu path, folded to where it ends, in the step that goes to the
+  form, and the fields of the form it fills: each label as the form shows it, what to select or
+  enter, and the options, with what each field means behind its label, underlined in dots.
+  How it works shows what was set up then runs, as lanes: one row an actor, each box a field
+  and the value it takes, arrows for what sets off what; on a phone the lanes turn to columns.
+  It has no other text, and a screen reader reads it as a list. Each source is a row with a
+  button that opens its page. The card is always in English, in the docs' own words, so every
+  label and term matches what the instance shows; the answer in the chat is in your language.
+  The server checks every page the card cites, and that every word in How it works is in the
+  passage its box cites, so the card only shows what the docs tools returned.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says
   how many of its sections changed; it opens to those sections, and a section opens to the two
   releases side by side, with the words that differ marked.
