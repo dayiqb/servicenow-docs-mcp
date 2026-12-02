@@ -1095,18 +1095,18 @@ def test_how_it_works_reads_as_a_list():
 
 @needs_node
 def test_how_it_works_reads_in_time_order():
-    """Column by column, as the figure reads: what sets off a value comes in that value's
-    column, before the step on from it."""
+    """By when the change happens, the column of the box an arrow points at: there, the cause
+    (an arrow across lanes) before the step into the value."""
     root = _card(press=[["button.tab", 1]])
     (ol,) = list(_by_class(root, "flow")[0].iter("ol"))
     assert [_text(li) for li in ol] == [
         "Caller, State New, sets off SLA, Stage In progress",
-        "SLA, Stage In progress, then Stage Paused",
         "Assigned to, State On Hold, sets off SLA, Stage Paused",
-        "SLA, Stage Paused, then Stage In progress",
+        "SLA, Stage In progress, then Stage Paused",
         "Assigned to, State In Progress, sets off SLA, Stage In progress",
-        "SLA, Stage In progress, then Stage Completed",
+        "SLA, Stage Paused, then Stage In progress",
         "Assigned to, State Resolved, sets off SLA, Stage Completed",
+        "SLA, Stage In progress, then Stage Completed",
     ]
 
 

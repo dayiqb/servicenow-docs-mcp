@@ -394,16 +394,16 @@ def _how_it_works(message):
 
 
 def test_the_text_result_tells_how_it_works_in_time_order(docs):
-    """Column by column, as the figure reads left to right: what sets off a value comes in the
-    same column as that value, before the step on from it."""
+    """By when the change happens, the column of the box an arrow points at: there, the cause
+    (an arrow across lanes) before the step into the value."""
     assert _how_it_works(call(**CARD, flow=SLA_FLOW)["message"]) == [
         "Caller State: New -> SLA Stage: In progress",
-        "SLA Stage: In progress -> SLA Stage: Paused",
         "Assigned to State: On Hold -> SLA Stage: Paused",
-        "SLA Stage: Paused -> SLA Stage: In progress",
+        "SLA Stage: In progress -> SLA Stage: Paused",
         "Assigned to State: In Progress -> SLA Stage: In progress",
-        "SLA Stage: In progress -> SLA Stage: Completed",
+        "SLA Stage: Paused -> SLA Stage: In progress",
         "Assigned to State: Resolved -> SLA Stage: Completed",
+        "SLA Stage: In progress -> SLA Stage: Completed",
     ]
 
 

@@ -1855,8 +1855,8 @@ def _summary_text(card: SummaryResult) -> str:
             b = by_id[box_id]
             return f"{b.lane} {b.field}: {b.value}"
 
-        # in time order, as the figure reads: column by column; what sets off a value shares
-        # its column, so it comes before the step on from it
+        # in time order: by the column of the box an arrow points at (when the change happens),
+        # there the cause (across lanes) before the step into the value, then by where it leaves
         lane_at = {lane: i for i, lane in enumerate(card.flow.lanes)}
         col = flow_columns(card.flow)
         if not card.flow.arrows:  # nothing leads anywhere: the boxes themselves
@@ -1864,7 +1864,7 @@ def _summary_text(card: SummaryResult) -> str:
                 lines.append(end(b.id))
         for a in sorted(
             card.flow.arrows,
-            key=lambda a: (col[a.from_], col[a.to], by_id[a.from_].lane == by_id[a.to].lane),
+            key=lambda a: (col[a.to], by_id[a.from_].lane == by_id[a.to].lane, col[a.from_]),
         ):
             lines.append(f"{end(a.from_)} -> {end(a.to)}")
     lines += [

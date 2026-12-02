@@ -1343,14 +1343,15 @@ function flowSvg(flow, width, measure) {
   return figure;
 }
 // The How it works tab: the hidden list, then the figure drawn into its host at the host's width.
-// The list reads in time order, as the figure does: column by column, and in a column what sets
-// off a value before the step on from it. With no arrows it names the boxes.
+// The list reads in time order: by the column of the box an arrow points at (when the change
+// happens), there the cause (across lanes) before the step into the value, then by where it
+// leaves. With no arrows it names the boxes.
 function flowView(flow, T) {
   const known = flowKnown(flow), col = flowColumns(known);
   const box = Object.fromEntries(flow.boxes.map((b) => [b.id, b]));
   const say = (b) => b.field + " " + b.value, along = (a) => box[a.from].lane === box[a.to].lane;
   const laneAt = Object.fromEntries(flow.lanes.map((l, i) => [l, i]));
-  const arrows = [...known.arrows].sort((a, b) => col[a.from] - col[b.from] || col[a.to] - col[b.to] || along(a) - along(b));
+  const arrows = [...known.arrows].sort((a, b) => col[a.to] - col[b.to] || along(a) - along(b) || col[a.from] - col[b.from]);
   const boxes = [...flow.boxes].sort((a, b) => col[a.id] - col[b.id] || laneAt[a.lane] - laneAt[b.lane]);
   const list = el("ol", { class: "sr" }, arrows.length
     ? arrows.map((a) => el("li", { text: along(a)
