@@ -31,24 +31,37 @@ def _roots(flow: FlowIn) -> dict[str, str]:
     return {b.id: find(b.id) for b in flow.boxes}
 
 
-def _has_cycle(flow: FlowIn) -> bool:
-    """True when the arrows within one lane lead back to where they started."""
+def _cycle(flow: FlowIn) -> list[str]:
+    """The ids of the boxes on a loop of the arrows, or [] when time only moves forward.
+
+    The nodes are the tie groups; the edges are the arrows within a lane.
+    """
     lane = {b.id: b.lane for b in flow.boxes}
-    out: dict[str, list[str]] = {b.id: [] for b in flow.boxes}
+    root = _roots(flow)
+    out: dict[str, list[str]] = {r: [] for r in set(root.values())}
     for a in flow.arrows:
         if lane[a.from_] == lane[a.to]:
-            out[a.from_].append(a.to)
+            out[root[a.from_]].append(root[a.to])
     state: dict[str, int] = {}  # 1 on the path, 2 done
+    path: list[str] = []
 
-    def visit(x: str) -> bool:
+    def visit(x: str) -> list[str]:
         state[x] = 1
+        path.append(x)
         for y in out[x]:
-            if state.get(y) == 1 or (y not in state and visit(y)):
-                return True
+            if state.get(y) == 1:
+                return path[path.index(y) :]
+            if y not in state and (found := visit(y)):
+                return found
         state[x] = 2
-        return False
+        path.pop()
+        return []
 
-    return any(b.id not in state and visit(b.id) for b in flow.boxes)
+    for r in out:
+        if r not in state and (found := visit(r)):
+            loop = set(found)
+            return [b.id for b in flow.boxes if root[b.id] in loop]
+    return []
 
 
 def columns(flow: FlowIn) -> dict[str, int]:
@@ -70,7 +83,11 @@ def shape_problem(flow: FlowIn) -> str:
             f"The flow has {len(flow.lanes)} lanes; use at most {MAX_LANES} lanes. "
             "Merge or drop a lane and send the flow again."
         )
+    if not flow.lanes:
+        return f"The flow has no lanes; it needs 1 to {MAX_LANES} lanes. Add the lanes the boxes sit in."
     for name in flow.lanes:
+        if not name.strip():
+            return "A lane has an empty name. Give every lane a name."
         if flow.lanes.count(name) > 1:
             return f'The lane "{name}" is listed twice. List each lane once.'
     if len(flow.boxes) > MAX_BOXES:
@@ -97,19 +114,21 @@ def shape_problem(flow: FlowIn) -> str:
                     "Use the id of a box in boxes."
                 )
     for b in flow.boxes:
-        if len(b.value) > MAX_WORDS:
-            return (
-                f'The value of box {b.id} ("{b.value}") is {len(b.value)} characters; '
-                f"use at most {MAX_WORDS} characters. Shorten it to the value as the docs write it."
-            )
-        if b.value.rstrip().endswith("."):
-            return f'The value of box {b.id} ends with a full stop. Write it without one: "{b.value.rstrip().rstrip(".")}".'
-        if "\n" in b.field or "\n" in b.value:
-            return f"The field and the value of box {b.id} must each be on one line. Remove the line break."
-    if _has_cycle(flow):
+        for what, text in (("field", b.field), ("value", b.value)):
+            if "\n" in text:
+                return f"The {what} of box {b.id} must be on one line. Remove the line break."
+            if len(text) > MAX_WORDS:
+                return (
+                    f'The {what} of box {b.id} ("{text}") is {len(text)} characters; '
+                    f"use at most {MAX_WORDS} characters. Shorten it to the words the docs use."
+                )
+            if text.rstrip().endswith("."):
+                return f'The {what} of box {b.id} ends with a full stop. Write it without one: "{text.rstrip().rstrip(".")}".'
+    loop = _cycle(flow)
+    if loop:
         return (
-            "The arrows within one lane lead back to a box they came from. "
-            "Arrows within a lane must go forward, from earlier to later; remove or turn the one that returns."
+            f"The arrows lead back to where they started, through the boxes {', '.join(loop)}. "
+            "Time must only move forward; remove or turn the arrow that returns."
         )
 
     root = _roots(flow)

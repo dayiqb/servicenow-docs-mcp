@@ -105,6 +105,8 @@ def _long_chain(n):
     ("flow", "expected"),
     [
         (_flow(["A", "B", "C", "D"], []), "at most 3 lanes"),
+        (_flow([], []), "1 to 3 lanes"),
+        (_flow(["A", " "], []), "empty name"),
         (_flow(["A", "A"], []), "twice"),
         (_with_boxes(13), "at most 12 boxes"),
         (_flow(["A"], [_box("b1", "Nowhere")]), "Nowhere"),
@@ -112,6 +114,8 @@ def _long_chain(n):
         (_flow(["A"], [_box("b1", "A")], [("b1", "ghost")]), "ghost"),
         (_flow(["A"], [_box("b1", "A", value="x" * 25)]), "24 characters"),
         (_flow(["A"], [_box("b1", "A", value="Paused.")]), "full stop"),
+        (_flow(["A"], [_box("b1", "A", field="x" * 25)]), "24 characters"),
+        (_flow(["A"], [_box("b1", "A", field="State.")]), "full stop"),
         (_flow(["A"], [_box("b1", "A", field="State\nmore")]), "one line"),
         (
             _sla_with({"from": "s2", "to": "s1"}),
@@ -155,3 +159,12 @@ def test_an_arrow_may_not_pass_through_a_box(arrow):
     message = shape_problem(flow)
     assert "a0" in message
     assert "pass" in message
+
+
+def test_a_cycle_through_ties_is_refused():
+    flow = _flow(
+        ["A", "B"],
+        [_box("a1", "A"), _box("a2", "A"), _box("b1", "B"), _box("b2", "B")],
+        [("a1", "a2"), ("b1", "b2"), ("a2", "b1"), ("b2", "a1")],
+    )
+    assert "forward" in shape_problem(flow)
