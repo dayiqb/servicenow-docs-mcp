@@ -140,6 +140,99 @@ def test_shape_problems_are_named(flow, expected):
     assert expected in shape_problem(flow)
 
 
+@pytest.mark.parametrize(
+    ("lane", "expected"),
+    [
+        ("x" * 25, "24 characters"),
+        ("Caller\nmore", "one line"),
+        ("Caller.", "full stop"),
+    ],
+)
+def test_a_lane_name_keeps_to_the_box_rule(lane, expected):
+    message = shape_problem(_flow([lane], [_box("b1", lane)]))
+    assert expected in message and "lane" in message
+
+
+def test_a_lane_of_24_characters_is_fine():
+    assert shape_problem(_flow(["x" * 24], [_box("b1", "x" * 24)])) == ""
+
+
+def test_the_cap_counts_characters():
+    from snow_docs_mcp import flow
+
+    assert flow.MAX_CHARS == 24 and not hasattr(flow, "MAX_WORDS")
+
+
+def test_names_and_ids_are_compared_without_spaces_around_them():
+    """A lane "A" and a lane "A " are one lane; padded ids and ends are the same box."""
+    assert "twice" in shape_problem(_flow(["A", "A "], [_box("b1", "A")]))
+    assert "twice" in shape_problem(_flow(["A"], [_box("b1", "A"), _box(" b1 ", "A")]))
+    padded = _flow(
+        [" A "],
+        [_box(" b1", "A "), _box("b2 ", " A")],
+        [(" b1 ", "b2 ")],
+    )
+    assert shape_problem(padded) == ""
+    assert padded.lanes == ["A"]
+    assert [(b.id, b.lane) for b in padded.boxes] == [("b1", "A"), ("b2", "A")]
+    assert (padded.arrows[0].from_, padded.arrows[0].to) == ("b1", "b2")
+    one = FlowIn.model_validate(
+        {
+            "lanes": ["A"],
+            "boxes": [
+                {"id": "b1", "lane": "A", "field": " State ", "value": " New ", "source": " p "}
+            ],
+        }
+    )
+    assert (one.boxes[0].field, one.boxes[0].value, one.boxes[0].source) == ("State", "New", "p")
+
+
+def test_a_lane_with_no_boxes_is_named():
+    message = shape_problem(_flow(["A", "Empty"], [_box("b1", "A")]))
+    assert '"Empty"' in message and "no boxes" in message
+
+
+def test_an_arrow_listed_twice_is_named():
+    message = shape_problem(
+        _flow(["A"], [_box("b1", "A"), _box("b2", "A")], [("b1", "b2"), ("b1", "b2")])
+    )
+    assert "b1 to b2" in message and "twice" in message
+
+
+@pytest.mark.parametrize("key", [("arrows", "label"), ("boxes", "note"), (None, "legend")])
+def test_a_key_the_flow_does_not_have_is_refused(key):
+    """An arrow's label or a box's note would be prose the card has no place for: refused,
+    not dropped."""
+    from pydantic import ValidationError
+
+    where, name = key
+    data = UP.model_dump(by_alias=True)
+    target = data if where is None else data[where][0]
+    target[name] = "text"
+    with pytest.raises(ValidationError, match=name):
+        FlowIn.model_validate(data)
+
+
+def test_an_arrow_within_a_lane_may_not_run_under_a_box_of_that_lane():
+    """a1 to a2 would be drawn under ax and read as a1, then ax, then a2: an order nobody sent."""
+    flow = _flow(
+        ["A", "B"],
+        [
+            _box("a1", "A"),
+            _box("ax", "A"),
+            _box("a2", "A"),
+            _box("b0", "B"),
+            _box("b1", "B"),
+            _box("b2", "B"),
+        ],
+        [("a1", "ax"), ("a1", "a2"), ("b0", "b1"), ("b1", "b2"), ("b2", "a2")],
+    )
+    assert columns(flow) == {"a1": 0, "ax": 1, "a2": 2, "b0": 0, "b1": 1, "b2": 2}
+    message = shape_problem(flow)
+    assert "a1 to a2" in message and "under the box ax" in message
+    assert "through ax" in message and "drop the arrow" in message
+
+
 def test_two_boxes_tied_into_one_column_are_both_named():
     flow = _flow(
         ["A", "B"],

@@ -14,6 +14,8 @@ EXAMPLE_ID = (
     "::Legacy: Overdue by State dashboard > Indicators"
 )
 
+READ_MAX_CHARS = 100_000  # the most of a section a read returns
+
 
 @dataclass
 class ReadResult:
@@ -108,7 +110,7 @@ def read_section(
         body = sections.strip_front_matter(text)
 
     body = sections.rewrite_doc_links(body, _link_resolver(db_path, release))
-    max_chars = max(500, min(int(max_chars), 100_000))
+    max_chars = max(500, min(int(max_chars), READ_MAX_CHARS))
     truncated = len(body) > max_chars
     if truncated:
         body = body[:max_chars].rstrip() + "\n\n[… truncated — raise max_chars to see more]"

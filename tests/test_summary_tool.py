@@ -24,6 +24,9 @@ APPROVAL_ID = "australia:markdown/itsm/change-approval.md::Change approval"
 LIFE_DOC = f"# Incident life cycle\n\n{LIFE}\n"
 SLA_DOC = f"# Task SLA table\n\n## Stage values\n\n{STAGE}\n"
 APPROVAL_DOC = f"# Change approval\n\n{APPROVAL}\n"
+# a section past the 20,000 characters a read returns by default, its last word at the end
+LONG_ID = "australia:markdown/itsm/long.md::Long section"
+LONG_DOC = "# Long section\n\nThe Stage values follow. " + "filler " * 3000 + "Last is Halted.\n"
 
 
 @pytest.fixture
@@ -40,6 +43,7 @@ def docs(monkeypatch, tmp_path, fake_models):
                 "markdown/itsm/incident-life-cycle.md": LIFE_DOC,
                 "markdown/itsm/task-sla.md": SLA_DOC,
                 "markdown/itsm/change-approval.md": APPROVAL_DOC,
+                "markdown/itsm/long.md": LONG_DOC,
             },
         ),
         config.BUILTIN_ENTRIES["australia"],
@@ -357,6 +361,65 @@ def test_without_a_panel_the_text_result_says_how_it_works(docs):
     assert text.index("Caller State: New") < text.index(
         "SLA Stage: In progress -> SLA Stage: Paused"
     )
+
+
+def _how_it_works(message):
+    lines = message.splitlines()
+    start = lines.index("How it works:") + 1
+    return [line for line in lines[start:] if not line.startswith("[")]
+
+
+def test_the_text_result_tells_how_it_works_in_time_order(docs):
+    """Column by column, as the figure reads left to right: what sets off a value comes in the
+    same column as that value, before the step on from it."""
+    assert _how_it_works(call(**CARD, flow=SLA_FLOW)["message"]) == [
+        "Caller State: New -> SLA Stage: In progress",
+        "SLA Stage: In progress -> SLA Stage: Paused",
+        "Assigned to State: On Hold -> SLA Stage: Paused",
+        "SLA Stage: Paused -> SLA Stage: In progress",
+        "Assigned to State: In Progress -> SLA Stage: In progress",
+        "SLA Stage: In progress -> SLA Stage: Completed",
+        "Assigned to State: Resolved -> SLA Stage: Completed",
+    ]
+
+
+def test_the_text_result_lists_the_boxes_of_a_flow_with_no_arrows(docs):
+    boxes = [b for b in SLA_FLOW["boxes"] if b["id"] in ("c1", "s1")]
+    flow = {"lanes": ["Caller", "SLA"], "boxes": boxes, "arrows": []}
+    r = call(**CARD, flow=flow)
+    assert r["ok"], r["message"]
+    assert _how_it_works(r["message"]) == ["Caller State: New", "SLA Stage: In progress"]
+
+
+def test_a_key_the_flow_does_not_have_is_refused_by_name(docs):
+    """An arrow label is text the figure has no place for: the call fails and says which key."""
+    arrows = [{**UP_FLOW["arrows"][0], "label": "asks"}, *UP_FLOW["arrows"][1:]]
+    result = anyio.run(_call, {**CARD, "flow": {**UP_FLOW, "arrows": arrows}})
+    assert result.is_error
+    text = result.content[0].text
+    assert "flow.arrows.0.label" in text and "not permitted" in text
+
+
+def test_a_flow_on_a_release_still_being_set_up_says_so(docs):
+    """A box citing a release whose index is not ready gets the reason, as a step does, not
+    "names no passage"."""
+    setup._set("brazil", "downloading", "Downloading the brazil docs index (22%).", 0.22)
+    brazil = STAGE_ID.replace("australia:", "brazil:", 1)
+    r = call(**CARD, flow=_flow_with(SLA_FLOW, "s1", source=brazil))
+    assert not r["ok"]
+    assert "still being set up" in r["message"] and "22%" in r["message"]
+
+
+def test_a_word_far_into_a_long_section_is_still_found(docs):
+    flow = {
+        "lanes": ["Stage"],
+        "boxes": [
+            {"id": "s1", "lane": "Stage", "field": "Stage", "value": "Halted", "source": LONG_ID}
+        ],
+        "arrows": [],
+    }
+    r = call(**CARD, flow=flow)
+    assert r["ok"], r["message"]
 
 
 def test_the_tool_describes_the_flow(docs):

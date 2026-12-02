@@ -279,7 +279,14 @@ class SummarySource(BaseModel):
     release: str = ""
 
 
+# A flow's keys are all it may say: an arrow `label` or a box `note` is refused, not dropped.
+# Names, ids and words are stripped before the checks, so "A" and "A " are one lane.
+_FLOW_IN = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
 class FlowBoxIn(BaseModel):
+    model_config = _FLOW_IN
+
     id: str = Field(description="A short id for this box, used by the arrows: c1, s2.")
     lane: str = Field(description="The lane it sits in, exactly as listed in lanes.")
     field: str = Field(description="The field it shows, one line: State.")
@@ -290,13 +297,15 @@ class FlowBoxIn(BaseModel):
 
 
 class FlowArrowIn(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(**_FLOW_IN, populate_by_name=True)
 
     from_: str = Field(alias="from", description="The id of the box the arrow leaves.")
     to: str = Field(description="The id of the box it points at.")
 
 
 class FlowIn(BaseModel):
+    model_config = _FLOW_IN
+
     lanes: list[str] = Field(description="The lanes, top to bottom; at most 3.")
     boxes: list[FlowBoxIn] = Field(description="The boxes; at most 12.")
     arrows: list[FlowArrowIn] = Field([], description="What leads to what.")

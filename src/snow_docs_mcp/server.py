@@ -78,11 +78,12 @@ from snow_docs_mcp import (
     tables,
 )
 from snow_docs_mcp.compare import compare_pages
+from snow_docs_mcp.flow import columns as flow_columns
 from snow_docs_mcp.flow import ground_problem, shape_problem
 from snow_docs_mcp.notes import RELEASE_NOTES_PREFIX
 from snow_docs_mcp.notes import by_name as notes_by_name
+from snow_docs_mcp.read import READ_MAX_CHARS, not_an_id, page_url, read_section
 from snow_docs_mcp.read import ReadResult as _ReadResult
-from snow_docs_mcp.read import not_an_id, page_url, read_section
 from snow_docs_mcp.results import (
     ApiClass,
     ApiEndpoint,
@@ -1621,7 +1622,7 @@ def snow_docs_open(id: str) -> OpenResult:
         return OpenResult(ok=False, message=f"Open failed: {e}")
 
 
-SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_MAX_ROWS, SUMMARY_NAME_MAX = 12, 8, 8, 20
+SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX = 12, 8, 20
 
 
 @mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
@@ -1712,10 +1713,12 @@ def snow_docs_summary(
                 ok=False, message="Every step needs a source: the id of its passage."
             )
         if flow is not None:
-            wrong = shape_problem(flow) or ground_problem(flow, _passage_text)
+            wrong = shape_problem(flow)
             if wrong:
                 return SummaryResult(ok=False, message=wrong)
-            cited += [box.source.strip() for box in flow.boxes]
+            cited += [box.source for box in flow.boxes]
+        # every cited id is read here first, so one on a release still being set up gets that
+        # reason (and starts the setup) before the flow's words are looked for in it
         numbers: dict[str, int] = {}
         sources: list[SummarySource] = []
         for doc_id in cited:
@@ -1726,6 +1729,10 @@ def snow_docs_summary(
                 return SummaryResult(ok=False, message=source)
             numbers[doc_id] = source.n
             sources.append(source)
+        if flow is not None:
+            wrong = ground_problem(flow, _passage_text)
+            if wrong:
+                return SummaryResult(ok=False, message=wrong)
         releases = {s.release for s in sources}
         out = SummaryResult(
             ok=True,
@@ -1763,7 +1770,8 @@ def _passage_text(doc_id: str) -> str | None:
     db = setup.active_index(rel) if rel else None
     if db is None:
         return None
-    found = read_section(db, rel, file_path, heading_path, occurrence, 20000)
+    # the whole section, up to what a read gives at most, so a word far into it is found
+    found = read_section(db, rel, file_path, heading_path, occurrence, READ_MAX_CHARS)
     return found.content if found.ok else None
 
 
@@ -1847,11 +1855,18 @@ def _summary_text(card: SummaryResult) -> str:
             b = by_id[box_id]
             return f"{b.lane} {b.field}: {b.value}"
 
-        # what crosses lanes first, then what stays in one
-        for across in (True, False):
-            for a in card.flow.arrows:
-                if (by_id[a.from_].lane != by_id[a.to].lane) == across:
-                    lines.append(f"{end(a.from_)} -> {end(a.to)}")
+        # in time order, as the figure reads: column by column; what sets off a value shares
+        # its column, so it comes before the step on from it
+        lane_at = {lane: i for i, lane in enumerate(card.flow.lanes)}
+        col = flow_columns(card.flow)
+        if not card.flow.arrows:  # nothing leads anywhere: the boxes themselves
+            for b in sorted(card.flow.boxes, key=lambda b: (col[b.id], lane_at[b.lane])):
+                lines.append(end(b.id))
+        for a in sorted(
+            card.flow.arrows,
+            key=lambda a: (col[a.from_], col[a.to], by_id[a.from_].lane == by_id[a.to].lane),
+        ):
+            lines.append(f"{end(a.from_)} -> {end(a.to)}")
     lines += [
         f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
         for s in card.sources

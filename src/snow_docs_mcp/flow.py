@@ -9,15 +9,15 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from snow_docs_mcp.results import FlowIn
+from snow_docs_mcp.results import Flow, FlowIn
 
 MAX_LANES = 3
 MAX_BOXES = 12
 MAX_COLUMNS = 8
-MAX_WORDS = 24  # characters, not words
+MAX_CHARS = 24  # a field, value or lane name: a name, not a sentence
 
 
-def _roots(flow: FlowIn) -> dict[str, str]:
+def _roots(flow: FlowIn | Flow) -> dict[str, str]:
     """Union-find over the arrows that join two lanes: box id to the id of its group."""
     lane = {b.id: b.lane for b in flow.boxes}
     parent = {b.id: b.id for b in flow.boxes}
@@ -67,8 +67,9 @@ def _cycle(flow: FlowIn) -> list[str]:
     return []
 
 
-def columns(flow: FlowIn) -> dict[str, int]:
-    """Each box's column. The arrows must lead forward (no cycle) for this to settle."""
+def columns(flow: FlowIn | Flow) -> dict[str, int]:
+    """Each box's column, for the flow Claude sends or the one the card carries. The arrows
+    must lead forward (no cycle) for this to settle."""
     lane = {b.id: b.lane for b in flow.boxes}
     root = _roots(flow)
     col = {r: 0 for r in set(root.values())}
@@ -93,6 +94,16 @@ def shape_problem(flow: FlowIn) -> str:
             return "A lane has an empty name. Give every lane a name."
         if flow.lanes.count(name) > 1:
             return f'The lane "{name}" is listed twice. List each lane once.'
+        # a lane name keeps to the box rule: a name the docs use, not a sentence
+        if "\n" in name:
+            return f'The lane "{name}" must be on one line. Remove the line break.'
+        if len(name) > MAX_CHARS:
+            return (
+                f'The lane "{name}" is {len(name)} characters; use at most {MAX_CHARS} characters. '
+                "Name it as the docs name the actor."
+            )
+        if name.endswith("."):
+            return f'The lane "{name}" ends with a full stop. Write it without one: "{name.rstrip(".")}".'
     if len(flow.boxes) > MAX_BOXES:
         return (
             f"The flow has {len(flow.boxes)} boxes; use at most {MAX_BOXES} boxes. "
@@ -104,6 +115,9 @@ def shape_problem(flow: FlowIn) -> str:
                 f'The box {b.id} sits in the lane "{b.lane}", which is not in lanes '
                 f"({', '.join(flow.lanes)}). Put it in one of those or add the lane."
             )
+    for lane in flow.lanes:
+        if not any(b.lane == lane for b in flow.boxes):
+            return f'The lane "{lane}" has no boxes. Put a box in it or drop the lane.'
     seen: set[str] = set()
     for b in flow.boxes:
         if b.id in seen:
@@ -116,16 +130,20 @@ def shape_problem(flow: FlowIn) -> str:
                     f'The arrow {a.from_} to {a.to} points at "{end}", which is not a box id. '
                     "Use the id of a box in boxes."
                 )
+    pairs = [(a.from_, a.to) for a in flow.arrows]
+    for a in flow.arrows:
+        if pairs.count((a.from_, a.to)) > 1:
+            return f"The arrow {a.from_} to {a.to} is listed twice. List each arrow once."
     for b in flow.boxes:
         for what, text in (("field", b.field), ("value", b.value)):
             if not text.strip():
                 return f"The {what} of box {b.id} is empty. Write the {what} as the docs do."
             if "\n" in text:
                 return f"The {what} of box {b.id} must be on one line. Remove the line break."
-            if len(text) > MAX_WORDS:
+            if len(text) > MAX_CHARS:
                 return (
                     f'The {what} of box {b.id} ("{text}") is {len(text)} characters; '
-                    f"use at most {MAX_WORDS} characters. Shorten it to the words the docs use."
+                    f"use at most {MAX_CHARS} characters. Shorten it to the words the docs use."
                 )
             if text.rstrip().endswith("."):
                 return f'The {what} of box {b.id} ends with a full stop. Write it without one: "{text.rstrip().rstrip(".")}".'
@@ -164,6 +182,18 @@ def shape_problem(flow: FlowIn) -> str:
             f"The flow is {width} columns wide; use at most {MAX_COLUMNS} columns. "
             "Shorten the chains of arrows within a lane, or drop boxes."
         )
+    # an arrow within a lane is drawn along it: a box of that lane between its ends would sit on
+    # the arrow and read as a step in an order nobody sent
+    for a in flow.arrows:
+        if lane_of[a.from_] != lane_of[a.to]:
+            continue
+        for b in flow.boxes:
+            if b.lane == lane_of[a.from_] and col[a.from_] < col[b.id] < col[a.to]:
+                return (
+                    f"The arrow {a.from_} to {a.to} runs under the box {b.id}, which stands between "
+                    f'them in the lane "{b.lane}". Step through {b.id} ({a.from_} to {b.id}, '
+                    f"{b.id} to {a.to}), or drop the arrow."
+                )
     index = {name: i for i, name in enumerate(flow.lanes)}
     for a in flow.arrows:
         lo, hi = sorted((index[lane_of[a.from_]], index[lane_of[a.to]]))
