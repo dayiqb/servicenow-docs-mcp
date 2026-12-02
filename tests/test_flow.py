@@ -292,3 +292,34 @@ def test_an_unknown_passage_is_refused_by_id():
 def test_plain_strips_markup_without_gluing_words():
     assert plain("**In** `progress` __now__ *ok*") == "In progress now ok"
     assert plain("<td>New</td><td>Open</td>") == "New Open"
+
+
+def test_a_comparison_sign_is_not_a_tag():
+    assert plain("if x < 5 and y > 3") == "if x < 5 and y > 3"
+    assert (
+        _grounded(
+            _one(field="x", value="5 and y", lane="x", source="p"), {"p": "if x < 5 and y > 3"}
+        )
+        == ""
+    )
+    assert plain("<td>New</td><td>Open</td>") == "New Open"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["**In progress**", "`In progress`", "**In** progress", "__In progress__", "*In progress*"],
+)
+def test_paired_emphasis_is_removed(text):
+    assert plain(text) == "In progress"
+
+
+def test_a_lone_marker_is_kept_as_written():
+    assert plain("Match files like *.js here") == "Match files like *.js here"
+    assert plain("1 * 2 * 3") == "1 * 2 * 3"
+    assert plain("a __init__ b") == "a init b"
+    assert plain("u_field_name and snake_case_x") == "u_field_name and snake_case_x"
+    passages = {"p": "Match files like *.js here; set u_field_name"}
+    assert (
+        _grounded(_one(field="u_field_name", value="*.js", lane="files", source="p"), passages)
+        == ""
+    )

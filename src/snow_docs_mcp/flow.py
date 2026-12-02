@@ -181,10 +181,26 @@ def shape_problem(flow: FlowIn) -> str:
     return ""
 
 
+_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
+_EMPHASIS = (
+    re.compile(r"\*\*(.+?)\*\*"),
+    re.compile(r"(?<!\w)__(.+?)__(?!\w)"),
+    re.compile(r"\*(?!\s)([^*]+?)(?<!\s)\*"),
+    re.compile(r"(?<!\w)_(?!\s)([^_]+?)(?<!\s)_(?!\w)"),
+    re.compile(r"`([^`]*)`"),
+)
+
+
 def plain(text: str) -> str:
-    """The passage as words: markdown emphasis and HTML tags removed, whitespace collapsed."""
-    text = re.sub(r"<[^>]*>", " ", text)
-    text = re.sub(r"\*\*|__|\*|`", "", text)
+    """The passage as words: HTML tags and paired markdown emphasis removed, whitespace collapsed.
+
+    Tags are `<` plus a letter or `/` up to `>`, so a comparison sign stays. Emphasis is
+    `**x**`, `__x__`, `*x*`, `_x_` (not inside a word) and `x` in backticks; the text inside
+    stays. A lone `*` or `_`, as in `*.js` or `u_field_name`, is left as written.
+    """
+    text = _TAG.sub(" ", text)
+    for pattern in _EMPHASIS:
+        text = pattern.sub(r"\1", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
