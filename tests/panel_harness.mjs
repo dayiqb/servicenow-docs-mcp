@@ -10,6 +10,7 @@
 //   { op: "show", result, args, open } -> the whole panel after a tool result, as a string;
 //                                        `open` lists the fold buttons to click first, by position;
 //                                        `press` lists [selector, position] pairs to click after
+//   { op: "flow", flow, width, svg }  -> flowLayout's geometry, or with svg flowSvg's markup
 //   { op: "words" }                   -> the keys of the strings, per language
 import { readFileSync } from "node:fs";
 
@@ -121,8 +122,8 @@ const page = readFileSync(process.argv[2], "utf8");
 const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
 const tail = /\bstart\(\);\s*\}\)\(\);\s*$/;
 if (!tail.test(script)) throw new Error("the panel's script no longer ends with start(); })();");
-(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext }; })();"));
-const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext } = globalThis.panel;
+(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg }; })();"));
+const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg } = globalThis.panel;
 
 const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-describedby", "aria-hidden", "aria-current", "style", "data-label", "d", "for", "type", "tabindex", "id", "title"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -151,6 +152,13 @@ const run = {
     for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
     for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
     return html(byId.app);
+  },
+  // a figure has no font to measure with here: every letter is 6.5px; the svg keeps every attribute
+  flow: (c) => {
+    const measure = (text) => String(text).length * 6.5;
+    if (!c.svg) return flowLayout(c.flow, c.width, measure);
+    const all = (n) => n.nodeType === 3 ? escape(n.data) : `<${n.localName}${[...n.attrs].map(([k, v]) => ` ${k}="${escape(v)}"`).join("")}>${n.childNodes.map(all).join("")}</${n.localName}>`;
+    return all(flowSvg(c.flow, c.width, measure));
   },
   words: () => Object.fromEntries(Object.entries(WORDS).map(([language, words]) => [language, Object.keys(words)])),
 };

@@ -1657,3 +1657,129 @@ def test_text_on_the_card_and_on_its_grey_boxes_reads_at_4_5_to_1():
             for i, scheme in enumerate(("light", "dark")):
                 ratio = _ratio(_pair(css, text)[i], _pair(css, ground)[i])
                 assert ratio >= 4.5, (text, ground, scheme, round(ratio, 2))
+
+
+# ---- how it works: a flow laid out as swimlanes ------------------------------------------------
+
+
+def _flow(flow, width: int, svg: bool = False):
+    """The layout flowLayout gives a flow at `width` (a letter 6.5px wide), or flowSvg's markup."""
+    (out,) = _render(
+        {"op": "flow", "flow": flow.model_dump(by_alias=True), "width": width, "svg": svg}
+    )
+    return out
+
+
+def _flow_flows():
+    from test_flow import SLA, UP
+
+    return SLA, UP
+
+
+@needs_node
+def test_flow_columns_match_the_server():
+    """The panel places a box in the column flow.py's columns() gives it, and within a lane the
+    boxes stand left to right in that order: the two copies of the rule cannot drift apart."""
+    from snow_docs_mcp.flow import columns
+
+    for flow in _flow_flows():
+        layout = _flow(flow, 650)
+        assert {b["id"]: b["col"] for b in layout["boxes"]} == columns(flow)
+        lane_of = {b.id: b.lane for b in flow.boxes}
+        for lane in flow.lanes:
+            row = sorted(
+                (b for b in layout["boxes"] if lane_of[b["id"]] == lane), key=lambda b: b["x"]
+            )
+            assert [b["col"] for b in row] == sorted(b["col"] for b in row)
+
+
+@needs_node
+def test_flow_wide_adds_no_margin():
+    """Wide, the figure starts at its first box and ends at its last, the lane names on its left
+    edge and the last box on its right: the card's --pad is the only space around it. The name
+    column is the widest name and the 24px gap, so no name wraps."""
+    sla, _ = _flow_flows()
+    layout = _flow(sla, 650)
+    boxes = layout["boxes"]
+    assert layout["turned"] is False
+    assert min(b["y"] for b in boxes) == 0
+    assert max(b["y"] + b["h"] for b in boxes) == layout["height"]
+    assert min(n["x"] for n in layout["names"]) == 0
+    assert max(b["x"] + b["w"] for b in boxes) == pytest.approx(650)
+    assert min(b["x"] for b in boxes) == -(-len("Assigned to") * 6.5 // 1) + 24
+    lane_of = {b.id: b.lane for b in sla.boxes}
+    for lane in sla.lanes:
+        assert len({b["y"] for b in boxes if lane_of[b["id"]] == lane}) == 1
+
+
+@needs_node
+def test_flow_turns_when_boxes_would_be_narrow():
+    """When the wide boxes would come out under 86px, the lanes become columns with their names
+    on top and time runs down, as on a phone."""
+    sla, _ = _flow_flows()
+    assert _flow(sla, 650)["turned"] is False
+    layout = _flow(sla, 328)
+    assert layout["turned"] is True
+    assert len({b["x"] for b in layout["boxes"]}) == 3
+    assert min(b["w"] for b in layout["boxes"]) >= 86
+    assert {n["y"] for n in layout["names"]} == {9}
+    assert min(b["y"] for b in layout["boxes"]) == 24
+    assert max(b["x"] + b["w"] for b in layout["boxes"]) == pytest.approx(328)
+
+
+def _ends(d: str) -> tuple[float, float]:
+    """The first and last coordinate of a straight arrow: M x y V y2 (or H x2)."""
+    numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
+    return numbers[1 if "V" in d else 0], numbers[-1]
+
+
+@needs_node
+def test_flow_arrows_point_both_ways():
+    """A reply to an earlier lane points up, from the top of its box to 2px under the box it
+    points at; an arrow down ends 2px over its box."""
+    _, up = _flow_flows()
+    layout = _flow(up, 650)
+    box = {b["id"]: b for b in layout["boxes"]}
+    arrow = {(a["from"], a["to"]): a["d"] for a in layout["arrows"]}
+    start, end = _ends(arrow["p2", "r2"])
+    assert end < start
+    assert start == box["p2"]["y"]
+    assert end == box["r2"]["y"] + box["r2"]["h"] + 2
+    start, end = _ends(arrow["r1", "p1"])
+    assert start == box["r1"]["y"] + box["r1"]["h"]
+    assert end == box["p1"]["y"] - 2
+
+
+def _flow_figure(flow, width: int) -> ET.Element:
+    return ET.fromstring(_flow(flow, width, svg=True))
+
+
+@needs_node
+def test_flow_svg_says_only_lanes_fields_and_values():
+    """No arrow text, note or legend: the figure's words are the lane names and each box's field
+    and value, all 12px: names 400, fields 300, values 500."""
+    for flow in _flow_flows():
+        figure = _flow_figure(flow, 650)
+        texts = list(figure.iter("text"))
+        expected = [*flow.lanes, *(b.field for b in flow.boxes), *(b.value for b in flow.boxes)]
+        assert sorted(t.text for t in texts) == sorted(expected)
+        assert {t.get("font-size") for t in texts} == {"12"}
+        weight = {"flow-name": "400", "flow-field": "300", "flow-value": "500"}
+        for t in texts:
+            assert t.get("font-weight") == weight[t.get("class")], ET.tostring(t)
+        assert figure.get("role") == "img"
+
+
+@needs_node
+def test_flow_redraws_at_a_new_width():
+    """Drawn again at a phone's width, the figure is as wide as it is given, and turned."""
+    sla, _ = _flow_flows()
+    wide, narrow = _flow_figure(sla, 650), _flow_figure(sla, 328)
+    assert wide.get("viewBox").split()[2] == "650"
+    assert narrow.get("viewBox").split()[2] == "328"
+
+    def anchors(figure):
+        return {t.get("text-anchor") for t in figure.iter("text") if t.get("class") == "flow-name"}
+
+    assert anchors(wide) == {"start"}
+    assert anchors(narrow) == {"middle"}

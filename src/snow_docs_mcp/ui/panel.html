@@ -1277,6 +1277,105 @@ function svg(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid != null) node.append(kid);
   return node;
 }
+// ---- how it works: a flow laid out as swimlanes ------------------------------------------------
+// Claude sends lanes, boxes (a field and the value it takes) and arrows; the server has checked
+// every word and the shape (flow.py). Here the shape becomes geometry: an arrow across lanes ties
+// its two boxes into one column, an arrow within a lane puts its target one column on (flow.py's
+// columns(), the same rule). Wide, the lanes are rows under their names; when the boxes would come
+// out narrower than FLOW.narrow, the figure is turned: the lanes become columns, time runs down.
+// The figure adds no margin of its own: its first box is at y 0, its last box ends it, and it spans
+// the width it is given; the card's --pad is the space around it.
+const FLOW = { gap: 24, lanePad: 16, rowGap: 32, head: 24, nameY: 9, padWide: 10, padTurned: 8, line: 16, minBox: 40, narrow: 86 };
+const FLOW_FONT = { name: 400, field: 300, value: 500 };
+
+function flowColumns(flow) {
+  const laneOf = Object.fromEntries(flow.boxes.map((b) => [b.id, b.lane]));
+  const up = new Map(flow.boxes.map((b) => [b.id, b.id]));
+  const root = (x) => { while (up.get(x) !== x) x = up.get(x); return x; };
+  for (const a of flow.arrows) if (laneOf[a.from] !== laneOf[a.to]) up.set(root(a.from), root(a.to));
+  const col = new Map(flow.boxes.map((b) => [root(b.id), 0]));
+  for (let i = 0; i < flow.boxes.length; i++)
+    for (const a of flow.arrows)
+      if (laneOf[a.from] === laneOf[a.to]) { const f = root(a.from), t = root(a.to); col.set(t, Math.max(col.get(t), col.get(f) + 1)); }
+  return Object.fromEntries(flow.boxes.map((b) => [b.id, col.get(root(b.id))]));
+}
+
+function flowWrap(text, font, width, measure) {
+  const out = []; let line = "";
+  for (const word of String(text).split(" ")) {
+    const next = line ? line + " " + word : word;
+    if (line && measure(next, font) > width) { out.push(line); line = word; } else line = next;
+  }
+  return line ? [...out, line] : out;
+}
+
+function flowLayout(flow, width, measure) {
+  const F = FLOW, family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const font = (weight) => `${weight} 12px ${family}`;
+  const lanes = flow.lanes, laneAt = Object.fromEntries(lanes.map((l, i) => [l, i]));
+  const laneOf = Object.fromEntries(flow.boxes.map((b) => [b.id, b.lane]));
+  const col = flowColumns(flow), cols = Math.max(0, ...Object.values(col)) + 1;
+  const name = Math.ceil(Math.max(0, ...lanes.map((l) => measure(l, font(FLOW_FONT.name))))) + F.gap;
+  const turned = (width - name - (cols - 1) * F.gap) / cols < F.narrow;
+  const across = turned ? lanes.length : cols, left = turned ? 0 : name;
+  const w = (width - left - (across - 1) * F.gap) / across, pad = turned ? F.padTurned : F.padWide;
+  const text = (b) => ({ field: flowWrap(b.field, font(FLOW_FONT.field), w - pad * 2, measure), value: flowWrap(b.value, font(FLOW_FONT.value), w - pad * 2, measure) });
+  const rowOf = (b) => (turned ? col[b.id] : laneAt[b.lane]), rows = turned ? cols : lanes.length;
+  const tall = (b) => { const t = text(b); return Math.max(F.minBox, (t.field.length + t.value.length) * F.line + F.line); };
+  const rowH = Array.from({ length: rows }, (_, r) => Math.max(F.minBox, ...flow.boxes.filter((b) => rowOf(b) === r).map(tall)));
+  // wide, a lane is its boxes with 16px over and under; the outer lanes keep none past their boxes
+  const top = []; let y = turned ? F.head : -F.lanePad;
+  for (let r = 0; r < rows; r++) { top.push(y); y += turned ? rowH[r] + F.rowGap : rowH[r] + F.lanePad * 2; }
+  const height = turned ? y - F.rowGap : y - F.lanePad;
+  const boxes = flow.boxes.map((b) => {
+    const r = rowOf(b), h = rowH[r];
+    const x = turned ? laneAt[b.lane] * (w + F.gap) : left + col[b.id] * (w + F.gap);
+    return { id: b.id, col: col[b.id], x, y: turned ? top[r] : top[r] + F.lanePad, w, h, ...text(b) };
+  });
+  const at = Object.fromEntries(boxes.map((b) => [b.id, b]));
+  const names = lanes.map((l, i) => turned
+    ? { text: l, x: i * (w + F.gap) + w / 2, y: F.nameY, anchor: "middle" }
+    : { text: l, x: 0, y: top[i] + (rowH[i] + F.lanePad * 2) / 2 + 4, anchor: "start" });
+  const rules = lanes.slice(1).map((_, k) => { const i = k + 1;
+    return turned ? { x1: i * (w + F.gap) - F.gap / 2, y1: 0, x2: i * (w + F.gap) - F.gap / 2, y2: height } : { x1: 0, y1: top[i], x2: width, y2: top[i] }; });
+  // an arrow runs between the two boxes' facing edges, ending 2px short of the one it points at,
+  // whichever way that lies: a reply to an earlier lane points up (or left, turned)
+  const arrows = flow.arrows.map((a) => {
+    const s = at[a.from], t = at[a.to];
+    if (!s || !t) return null;
+    const along = laneOf[a.from] === laneOf[a.to];
+    let d;
+    if (turned ? !along : along) {
+      const yy = s.y + Math.min(s.h, t.h) / 2;
+      d = t.x > s.x ? `M${s.x + s.w} ${yy}H${t.x - 2}` : `M${s.x} ${yy}H${t.x + t.w + 2}`;
+    } else {
+      const xx = s.x + s.w / 2;
+      d = t.y > s.y ? `M${xx} ${s.y + s.h}V${t.y - 2}` : `M${xx} ${s.y}V${t.y + t.h + 2}`;
+    }
+    return { from: a.from, to: a.to, d };
+  }).filter(Boolean);
+  return { turned, width, height, names, rules, boxes, arrows };
+}
+
+// The figure, drawn from flowLayout. Colours come from classes (.flow-*) and the card's tokens, so
+// a change of theme needs no redraw; sizes and weights are attributes.
+function flowSvg(flow, width, measure) {
+  const L = flowLayout(flow, width, measure), F = FLOW;
+  const head = svg("marker", { id: "flow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" },
+    svg("path", { class: "flow-head", d: "M1 1L9 5L1 9" }));
+  const figure = svg("svg", { class: "flow-figure", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}`, role: "img" }, svg("defs", {}, head));
+  for (const r of L.rules) figure.append(svg("line", { class: "flow-rule", ...r }));
+  for (const n of L.names) figure.append(svg("text", { class: "flow-name", x: n.x, y: n.y, "text-anchor": n.anchor, "font-size": 12, "font-weight": FLOW_FONT.name, text: n.text }));
+  for (const a of L.arrows) figure.append(svg("path", { class: "flow-arrow", d: a.d, "marker-end": "url(#flow-head)" }));
+  for (const b of L.boxes) {
+    figure.append(svg("rect", { class: "flow-box", x: b.x + 0.25, y: b.y + 0.25, width: b.w - 0.5, height: b.h - 0.5, rx: 8 }));
+    // the field on top, light; the value it takes under it, heavier; both centred in the box
+    const lines = [...b.field.map((t) => ["flow-field", FLOW_FONT.field, t]), ...b.value.map((t) => ["flow-value", FLOW_FONT.value, t])];
+    const top = b.y + (b.h - lines.length * F.line) / 2;
+    lines.forEach(([cls, weight, t], k) => figure.append(svg("text", { class: cls, x: b.x + b.w / 2, y: top + 12 + k * F.line, "text-anchor": "middle", "font-size": 12, "font-weight": weight, text: t })));
+  }
+  return figure;
+}
 // ---- a page as a document ----------------------------------------------------------------
 function documentBody(content, title) {
   // A page's text as a document, with its headings listed. A first heading that only repeats
