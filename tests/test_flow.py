@@ -45,13 +45,16 @@ SLA = _flow(
     ],
 )
 
+# A release task's approval, in the words of its Result passage (APPROVAL below): the task's
+# Approval and the approval record's state go from Requested to Approved; the approver's
+# answer comes back up to the task.
 UP = _flow(
-    ["Requested by", "Approver"],
+    ["Release task", "Approver"],
     [
-        _box("r1", "Requested by", "Approval", "Requested"),
+        _box("r1", "Release task", "Approval", "Requested"),
         _box("p1", "Approver", "State", "Requested"),
         _box("p2", "Approver", "State", "Approved"),
-        _box("r2", "Requested by", "Approval", "Approved"),
+        _box("r2", "Release task", "Approval", "Approved"),
     ],
     [("r1", "p1"), ("p1", "p2"), ("p2", "r2"), ("r1", "r2")],
 )
@@ -267,21 +270,156 @@ def test_a_cycle_through_ties_is_refused():
     assert "forward" in shape_problem(flow)
 
 
+# The docs' own text, read from the australia index with server._passage_text:
+# australia:markdown/it-service-management/incident-management/
+# c_IncidentManagementStateModel.md:: (the whole page)
 LIFE = (
-    "| State | Description |\n| New | Incident is logged. |\n"
-    "| In Progress | Incident is assigned. |\n"
-    "| On Hold | If the caller updates the incident, the state changes to **In Progress**. "
-    "The user in the **Assigned to** field is notified. |\n"
-    "| Resolved | A fix is provided. |"
+    "# Incident life cycle\n"
+    "\n"
+    "Incident Management manages incidents through a defined set of states, from "
+    "creation to closure, so you can track where each incident is in its life cycle.\n"
+    "\n"
+    "Each incident moves through a set of states in the Incident Management process, as "
+    "shown in the following diagram:\n"
+    "\n"
+    '\\[Omitted image "IM\\_StateModel.png"\\] Alt text: Incident state flow diagram\n'
+    "\n"
+    "**Note:**\n"
+    "\n"
+    "The state names in the diagram correspond to the states described in the following "
+    "table.\n"
+    "\n"
+    '<table id="table_t51_21c_b5"><thead><tr><th>\n'
+    "\n"
+    "State\n"
+    "\n"
+    "</th><th>\n"
+    "\n"
+    "Description\n"
+    "\n"
+    "</th></tr></thead><tbody><tr><td>\n"
+    "\n"
+    "New\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "Incident is logged but not yet investigated.\n"
+    "\n"
+    "</td></tr><tr><td>\n"
+    "\n"
+    "In Progress\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "Incident is assigned and is being investigated.\n"
+    "\n"
+    "</td></tr><tr><td>\n"
+    "\n"
+    "On Hold\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "The responsibility for the incident shifts temporarily to another entity to provide "
+    "further information, evidence, or a resolution. When you select the **On Hold** "
+    "option, the following **On hold reason** list appears. -   Awaiting Caller\n"
+    "-   Awaiting Change\n"
+    "-   Awaiting Problem\n"
+    "-   Awaiting Vendor\n"
+    "\n"
+    "If the **On hold reason** is **Awaiting Caller**, the **Additional comments** field "
+    "becomes required.\n"
+    "\n"
+    "**Note:** If the caller updates the incident, the **On hold reason** field is "
+    "cleared and the state of the incident is changed to **In Progress**. An email "
+    "notification is sent to the user whose name is mentioned in the **Assigned to** "
+    "field and to the users in the **Watch list**. An incident can be placed in the **On "
+    "Hold** state one or more times before being closed.\n"
+    "\n"
+    "</td></tr><tr><td>\n"
+    "\n"
+    "Resolved\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "A satisfactory fix is provided for the incident to help keep it from recurring.\n"
+    "\n"
+    "</td></tr><tr><td>\n"
+    "\n"
+    "Closed\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "Incident is marked **Closed** after it is in the **Resolved** state for a specific "
+    "duration and it is confirmed that the incident is satisfactorily resolved.\n"
+    "\n"
+    "</td></tr><tr><td>\n"
+    "\n"
+    "Canceled\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "Incident is triaged but found to be a duplicate incident, an unnecessary incident, "
+    "or not an incident at all.\n"
+    "\n"
+    "</td></tr></tbody>\n"
+    "</table>**Parent Topic:**[Exploring Incident "
+    "Management](https://www.servicenow.com/docs/r/australia/it-service-management/incide"
+    "nt-management/incident-management-process.html)\n"
+    "\n"
 )
+# australia:markdown/it-service-management/service-level-management/r_TaskSLATable.md
+# ::Task SLA table > Stage values
 STAGE = (
-    "Task SLA table > Stage values\n\nThe following **Stage** values are defined:\n"
-    "- **In progress**\n- **Cancelled**\n- **Paused**\n- **Completed**"
+    "The following **Stage** values are defined:\n"
+    "\n"
+    "-   **In progress**\n"
+    "-   **Cancelled**\n"
+    "-   **Paused**\n"
+    "-   **Completed**\n"
+    "\n"
+    "**Note:** The **Breached** stage value is also available for systems either using "
+    "the 2010 SLA engine, or running in compatibility mode.\n"
 )
+# australia:markdown/it-service-management/digital-product-release/
+# dpr-approve-reject-release-task.md::Approve or reject a release task > Result
 APPROVAL = (
-    "The **Requested by** user submits the change request; its **Approval** is Requested. "
-    "The approver opens the approval record. Its **State** updates from Requested to Approved, "
-    "and the change request's **Approval** becomes Approved."
+    "The following table shows the result of approve and reject actions on the approval "
+    "record of a release task.\n"
+    "\n"
+    '<table id="table_xst_hbd_hlb"><thead><tr><th>\n'
+    "\n"
+    "Approve\n"
+    "\n"
+    "</th><th>\n"
+    "\n"
+    "Reject\n"
+    "\n"
+    "</th></tr></thead><tbody><tr><td>\n"
+    "\n"
+    "-   The approval record's state updates from Requested to Approved.\n"
+    "\n"
+    "If the item is assigned to a group for approval, the remaining approval records "
+    "update from Requested to No Longer Required.\n"
+    "\n"
+    "-   The **State** field on the release task updates from Open to Closed Complete.\n"
+    "-   The **Approval** field on the release task updates from Requested to Approved.\n"
+    "\n"
+    "</td><td>\n"
+    "\n"
+    "-   The approval record's state updates from Requested to Rejected.\n"
+    "\n"
+    "If the item is assigned to a group for approval, the remaining approval records "
+    "update from Requested to No Longer Required.\n"
+    "\n"
+    "-   The **State** field on the release task remains Open.\n"
+    "-   The **Approval** field on the release task updates from Requested to Rejected.\n"
+    "-   The rejection comments posted by the approver is added to the release task's "
+    "Activities section.\n"
+    "\n"
+    "</td></tr></tbody>\n"
+    "</table>**Parent Topic:**[Manage releases for digital products and "
+    "services](https://www.servicenow.com/docs/r/australia/it-service-management/digital-"
+    "product-release/dpr-manage-releases.html)\n"
 )
 
 
@@ -364,9 +502,18 @@ def test_a_lane_must_be_named_in_a_cited_passage():
                 b["lane"] = new
         return FlowIn.model_validate(data)
 
-    assert "'SLA engine'" in _grounded(with_lane("SLA", "SLA engine"))
-    assert _grounded(with_lane("Caller", "Agent")) != ""
+    # the Stage values passage says "the 2010 SLA engine": ServiceNow's own words
+    assert _grounded(with_lane("SLA", "SLA engine")) == ""
+    assert "'Agent'" in _grounded(with_lane("Caller", "Agent"))  # no cited passage says it
     assert _grounded(with_lane("Assigned to", "assigned to")) == ""
+
+
+@pytest.mark.parametrize(
+    ("flow", "box_id", "word"),
+    [(SLA_CITED, "s2", "Halted"), (UP_CITED, "p2", "Accepted"), (UP_CITED, "r1", "Pending")],
+)
+def test_each_fixed_flow_fails_when_one_word_leaves_the_docs(flow, box_id, word):
+    assert f"'{word}'" in _grounded(_set_value(flow, box_id, word))
 
 
 def test_a_box_problem_comes_before_a_lane_problem():

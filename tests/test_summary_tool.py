@@ -12,18 +12,30 @@ from conftest import DOCS, build_fixture_index, install_index, make_entry
 from mcp import Client
 from test_flow import APPROVAL, LIFE, SLA, STAGE, UP, _cite
 
-from snow_docs_mcp import config, setup
+from snow_docs_mcp import config, server, setup
 from snow_docs_mcp.server import PANEL_URI, mcp
 
 INCIDENT = "australia:markdown/itsm/incident.md::"
 STATES = "australia:markdown/itsm/incident.md::Incident management > States"
-# a doc's top heading is part of its section id; the whole-page id ends in "::"
-LIFE_ID = "australia:markdown/itsm/incident-life-cycle.md::Incident life cycle"
-STAGE_ID = "australia:markdown/itsm/task-sla.md::Task SLA table > Stage values"
-APPROVAL_ID = "australia:markdown/itsm/change-approval.md::Change approval"
-LIFE_DOC = f"# Incident life cycle\n\n{LIFE}\n"
-SLA_DOC = f"# Task SLA table\n\n## Stage values\n\n{STAGE}\n"
-APPROVAL_DOC = f"# Change approval\n\n{APPROVAL}\n"
+# the docs' own pages at their own paths, each holding its passage as the index gives it; a
+# doc's top heading is part of its section id; the whole-page id ends in "::"
+LIFE_PAGE = "markdown/it-service-management/incident-management/c_IncidentManagementStateModel.md"
+SLA_PAGE = "markdown/it-service-management/service-level-management/r_TaskSLATable.md"
+APPROVAL_PAGE = (
+    "markdown/it-service-management/digital-product-release/dpr-approve-reject-release-task.md"
+)
+LIFE_ID = f"australia:{LIFE_PAGE}::"
+STAGE_ID = f"australia:{SLA_PAGE}::Task SLA table > Stage values"
+APPROVAL_ID = f"australia:{APPROVAL_PAGE}::Approve or reject a release task > Result"
+LIFE_DOC = f"---\ntitle: Incident life cycle\nrelease: australia\n---\n\n{LIFE}"
+SLA_DOC = (
+    "---\ntitle: Task SLA table\nrelease: australia\n---\n\n"
+    f"# Task SLA table\n\n## Stage values\n\n{STAGE}\n"
+)
+APPROVAL_DOC = (
+    "---\ntitle: Approve or reject a release task\nrelease: australia\n---\n\n"
+    f"# Approve or reject a release task\n\n## Result\n\n{APPROVAL}\n"
+)
 # a section past the 20,000 characters a read returns by default, its last word at the end
 LONG_ID = "australia:markdown/itsm/long.md::Long section"
 LONG_DOC = "# Long section\n\nThe Stage values follow. " + "filler " * 3000 + "Last is Halted.\n"
@@ -40,9 +52,9 @@ def docs(monkeypatch, tmp_path, fake_models):
             tmp_path / "au.db",
             docs={
                 **DOCS,
-                "markdown/itsm/incident-life-cycle.md": LIFE_DOC,
-                "markdown/itsm/task-sla.md": SLA_DOC,
-                "markdown/itsm/change-approval.md": APPROVAL_DOC,
+                LIFE_PAGE: LIFE_DOC,
+                SLA_PAGE: SLA_DOC,
+                APPROVAL_PAGE: APPROVAL_DOC,
                 "markdown/itsm/long.md": LONG_DOC,
             },
         ),
@@ -302,6 +314,11 @@ def _flow_with(flow, box_id, **change):
     return {**flow, "boxes": boxes}
 
 
+def test_the_fixture_pages_give_the_docs_passages_as_written(docs):
+    for doc_id, text in ((LIFE_ID, LIFE), (STAGE_ID, STAGE), (APPROVAL_ID, APPROVAL)):
+        assert server._passage_text(doc_id).strip() == text.strip(), doc_id
+
+
 def test_the_card_carries_how_it_works(docs):
     r = call(**CARD, flow=SLA_FLOW)
     assert r["ok"], r["message"]
@@ -318,9 +335,16 @@ def test_the_card_carries_how_it_works(docs):
 def test_a_flow_off_the_docs_is_refused(docs):
     r = call(**CARD, flow=_flow_with(SLA_FLOW, "s1", value="In Progress"))
     assert not r["ok"] and "In progress" in r["message"]
-    off = {**SLA_FLOW, "lanes": ["Caller", "Assigned to", "SLA engine"]}
-    off["boxes"] = [{**b, "lane": "SLA engine"} if b["lane"] == "SLA" else b for b in off["boxes"]]
-    assert not call(**CARD, flow=off)["ok"]
+    off = {**SLA_FLOW, "lanes": ["Agent", "Assigned to", "SLA"]}
+    off["boxes"] = [{**b, "lane": "Agent"} if b["lane"] == "Caller" else b for b in off["boxes"]]
+    r = call(**CARD, flow=off)
+    assert not r["ok"] and "'Agent'" in r["message"]
+    # "the 2010 SLA engine" is in the Stage values passage: a lane in the docs' own words
+    engine = {**SLA_FLOW, "lanes": ["Caller", "Assigned to", "SLA engine"]}
+    engine["boxes"] = [
+        {**b, "lane": "SLA engine"} if b["lane"] == "SLA" else b for b in engine["boxes"]
+    ]
+    assert call(**CARD, flow=engine)["ok"]
 
 
 def test_a_flow_that_cites_no_passage_is_refused(docs):
