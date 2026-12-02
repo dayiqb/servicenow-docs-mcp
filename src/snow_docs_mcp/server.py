@@ -78,6 +78,7 @@ from snow_docs_mcp import (
     tables,
 )
 from snow_docs_mcp.compare import compare_pages
+from snow_docs_mcp.flow import ground_problem, shape_problem
 from snow_docs_mcp.notes import RELEASE_NOTES_PREFIX
 from snow_docs_mcp.notes import by_name as notes_by_name
 from snow_docs_mcp.read import ReadResult as _ReadResult
@@ -93,6 +94,10 @@ from snow_docs_mcp.results import (
     BrowseResult,
     ChangedPage,
     CompareResult,
+    Flow,
+    FlowArrow,
+    FlowBox,
+    FlowIn,
     Hit,
     OpenResult,
     ReadResult,
@@ -108,14 +113,10 @@ from snow_docs_mcp.results import (
     StatusResult,
     SummaryField,
     SummaryFieldIn,
-    SummaryProperty,
-    SummaryPropertyIn,
     SummaryResult,
     SummarySource,
     SummaryStep,
     SummaryStepIn,
-    SummaryTable,
-    SummaryTableIn,
 )
 from snow_docs_mcp.search import ID_SEPARATOR, make_id, parse_id, run_search, snippet, strip_blurb
 
@@ -161,12 +162,12 @@ When answering a ServiceNow question with them:
    everything in it from the docs you read, with those pages as its sources. Keep the answer
    itself short; the figure adds to it and does not repeat it.
 12. End an answer that tells how to set something up or do something in the instance with
-   snow_docs_summary: once, after the answer, with the steps, the form fields they fill and
-   the tables and properties involved, as the docs write them, and the id of each one's
-   passage. Fill each field with the value for the user's task, from what you know of them
-   and their request; ask the user first for what you cannot tell, rather than leave the
-   choice to them on the card. Then keep the answer short and do not repeat the steps: the
-   card holds them. Not after a search or a read."""
+   snow_docs_summary: once, after the answer, with the steps, the form fields they fill and,
+   when it sets up something that runs, how it runs, as the docs write them, and the id of
+   each one's passage. Fill each field with the value for the user's task, from what you
+   know of them and their request; ask the user first for what you cannot tell, rather than
+   leave the choice to them on the card. Then keep the answer short and do not repeat the
+   steps: the card holds them. Not after a search or a read."""
 
 # The upgrade review recipe: the `upgrade_review` prompt, manifest.json and the
 # servicenow-upgrade-review skill carry this text word for word (tests keep them in step).
@@ -1629,18 +1630,16 @@ def snow_docs_summary(
     language: str = "en",
     where: str = "",
     steps: list[SummaryStepIn] | None = None,
-    tables: list[SummaryTableIn] | None = None,
-    properties: list[SummaryPropertyIn] | None = None,
+    flow: FlowIn | None = None,
 ) -> SummaryResult:
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
     Not for searches, reads or browsing along the way, and not for an answer with nothing to
     do. The card shows the task, then the steps, each as its sentence; a step
     that fills a form shows those fields as the form shows them, with what to pick and what it
-    means. Under it: the tables involved, each under the table it extends or points to, as the
-    schema map draws them; the properties with their default values; and the pages it rests on.
-    Take every step, field and row from passages the docs tools returned in this conversation and give
-    each step and row the id of its passage as `source`; the server checks the ids and adds
+    means. Under it: how what was set up then runs, drawn as lanes; and the pages it rests on.
+    Take every step and box from passages the docs tools returned in this conversation and give
+    each step and box the id of its passage as `source`; the server checks the ids and adds
     each page's title and link. Write the whole card in English, in the docs' own words: the
     title, step names, step texts and hints as well as labels, values, menu paths and names,
     so they match what the instance shows; the answer in the chat is where you translate. The
@@ -1650,7 +1649,7 @@ def snow_docs_summary(
     never leave a value empty or the pick to them. Give a list's choices as `options` so the
     server can check the value, and what the field is, from the docs, as `hint`. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
-    procedure into phases), 8 fields a step, 8 tables and 8 properties.
+    procedure into phases) and 8 fields a step.
 
     Args:
         title: The task, in a few words ("Create an SLA definition").
@@ -1661,24 +1660,22 @@ def snow_docs_summary(
             "Navigate to **SLA Definitions** and select **New**."; fields:
             the form fields it fills (label, value for this user's task, required, hint: what
             the field is, and options: for a list, its choices as the docs list them).
-        tables: The tables underneath, as the docs write them: "Task SLA [task_sla]" is label
-            Task SLA, name task_sla; parent: the table it extends or points to, if the docs say.
-        properties: The system properties involved: name, default value and what it does, as
-            the docs' property tables give them.
+        flow: How what was set up then runs: one lane per actor, as the docs name them; each box
+            a field and the value it takes, as the instance writes them, with the passage that
+            says so; arrows for what sets off what,
+            following the conditions the steps set (a Pause condition of State is On Hold is
+            what makes On Hold set off Paused).
+            No other text. Leave it out when the task sets up nothing that runs, or when the docs
+            you read do not give every box.
+            At most 3 lanes, 12 boxes and 8 columns.
     """
     try:
-        steps, tables, properties = list(steps or []), list(tables or []), list(properties or [])
-        if not steps and not tables and not properties:
-            return SummaryResult(ok=False, message="Nothing to summarize: give steps or rows.")
-        if (
-            len(steps) > SUMMARY_MAX_STEPS
-            or len(tables) > SUMMARY_MAX_ROWS
-            or len(properties) > SUMMARY_MAX_ROWS
-        ):
+        steps = list(steps or [])
+        if not steps:
+            return SummaryResult(ok=False, message="Nothing to summarize: give steps.")
+        if len(steps) > SUMMARY_MAX_STEPS:
             return SummaryResult(
-                ok=False,
-                message=f"A card holds at most {SUMMARY_MAX_STEPS} steps, {SUMMARY_MAX_ROWS} "
-                f"tables and {SUMMARY_MAX_ROWS} properties.",
+                ok=False, message=f"A card holds at most {SUMMARY_MAX_STEPS} steps."
             )
         for step in steps:
             if not step.name.strip() or len(step.name.strip()) > SUMMARY_NAME_MAX:
@@ -1709,14 +1706,16 @@ def snow_docs_summary(
                         message=f"'{f.label}' is '{value}', which is not one of the choices the "
                         f"docs list: {', '.join(choices)}.",
                     )
-        cited = [item.source.strip() for item in (*steps, *tables, *properties)]
+        cited = [step.source.strip() for step in steps]
         if any(not c for c in cited):
             return SummaryResult(
-                ok=False, message="Every step and row needs a source: the id of its passage."
+                ok=False, message="Every step needs a source: the id of its passage."
             )
-        wrong = _summary_tree_problem(tables)
-        if wrong:
-            return SummaryResult(ok=False, message=wrong)
+        if flow is not None:
+            wrong = shape_problem(flow) or ground_problem(flow, _passage_text)
+            if wrong:
+                return SummaryResult(ok=False, message=wrong)
+            cited += [box.source.strip() for box in flow.boxes]
         numbers: dict[str, int] = {}
         sources: list[SummarySource] = []
         for doc_id in cited:
@@ -1744,25 +1743,7 @@ def snow_docs_summary(
                 )
                 for s in steps
             ],
-            tables=[
-                SummaryTable(
-                    name=t.name.strip(),
-                    label=t.label.strip(),
-                    parent=t.parent.strip(),
-                    extends=t.extends and bool(t.parent.strip()),
-                    source=numbers[t.source.strip()],
-                )
-                for t in tables
-            ],
-            properties=[
-                SummaryProperty(
-                    name=p.name.strip(),
-                    default=p.default.strip(),
-                    description=p.description.strip(),
-                    source=numbers[p.source.strip()],
-                )
-                for p in properties
-            ],
+            flow=_summary_flow(flow, numbers) if flow is not None else None,
             sources=sources,
         )
         out.message = _summary_text(out)
@@ -1772,24 +1753,36 @@ def snow_docs_summary(
         return SummaryResult(ok=False, message=f"Summary failed: {e}")
 
 
-def _summary_tree_problem(tables: list[SummaryTableIn]) -> str:
-    """Why the tables do not make a tree, or "": each hangs from a table on the card, and
-    following the parents up from any of them ends at a table that hangs from none."""
-    parent = {t.name.strip(): t.parent.strip() for t in tables}
-    for name, up in parent.items():
-        if up and up not in parent:
-            return (
-                f"'{name}' hangs from '{up}', which the card does not list: give '{up}' a row "
-                "of its own, or leave parent empty."
+def _passage_text(doc_id: str) -> str | None:
+    """The text of the passage an id names, or None when it names none or cannot be read."""
+    parsed = parse_id(doc_id)
+    if parsed is None:
+        return None
+    rel_raw, file_path, heading_path, occurrence = parsed
+    rel = config.normalize_release(rel_raw)
+    db = setup.active_index(rel) if rel else None
+    if db is None:
+        return None
+    found = read_section(db, rel, file_path, heading_path, occurrence, 20000)
+    return found.content if found.ok else None
+
+
+def _summary_flow(flow: FlowIn, numbers: dict[str, int]) -> Flow:
+    """The flow as the card carries it: each box's source is the number of its row in sources."""
+    return Flow(
+        lanes=[lane.strip() for lane in flow.lanes],
+        boxes=[
+            FlowBox(
+                id=b.id.strip(),
+                lane=b.lane.strip(),
+                field=b.field.strip(),
+                value=b.value.strip(),
+                source=numbers[b.source.strip()],
             )
-    for name, up in parent.items():
-        seen, at = {name}, up
-        while at:
-            if at in seen:
-                return f"The parents of '{name}' go round in a circle: one table must have none."
-            seen.add(at)
-            at = parent[at]
-    return ""
+            for b in flow.boxes
+        ],
+        arrows=[FlowArrow(**{"from": a.from_.strip(), "to": a.to.strip()}) for a in flow.arrows],
+    )
 
 
 def _summary_field(f: SummaryFieldIn) -> SummaryField:
@@ -1837,11 +1830,6 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
     )
 
 
-def _summary_table_name(t: SummaryTable) -> str:
-    """A table as ServiceNow writes it: its label with its name in brackets."""
-    return f"{t.label} [{t.name}]" if t.label else t.name
-
-
 def _summary_text(card: SummaryResult) -> str:
     """The card in a few lines, for a client that shows no panel."""
     lines = [f"Showing the card '{card.title}' to the user."]
@@ -1851,20 +1839,19 @@ def _summary_text(card: SummaryResult) -> str:
         lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
         for f in s.fields:
             lines.append(f"   - {f.label}: {f.value}" + (f" ({f.hint})" if f.hint else ""))
-    label = {t.name: _summary_table_name(t) for t in card.tables}
+    if card.flow:
+        lines.append("How it works:")
+        by_id = {b.id: b for b in card.flow.boxes}
 
-    def tree(up: str, depth: int) -> None:
-        for t in card.tables:
-            if t.parent == up:
-                how = (", extends " if t.extends else ", references ") + label[up] if up else ""
-                lines.append("  " * depth + f"- {label[t.name]}{how} [{t.source}]")
-                tree(t.name, depth + 1)
+        def end(box_id: str) -> str:
+            b = by_id[box_id]
+            return f"{b.lane} {b.field}: {b.value}"
 
-    tree("", 0)
-    for p in card.properties:
-        default = f", default {p.default}" if p.default else ""
-        what = f": {p.description}" if p.description else ""
-        lines.append(f"- {p.name}{default}{what} [{p.source}]")
+        # what crosses lanes first, then what stays in one
+        for across in (True, False):
+            for a in card.flow.arrows:
+                if (by_id[a.from_].lane != by_id[a.to].lane) == across:
+                    lines.append(f"{end(a.from_)} -> {end(a.to)}")
     lines += [
         f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
         for s in card.sources

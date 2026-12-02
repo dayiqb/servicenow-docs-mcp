@@ -1,20 +1,29 @@
 """snow_docs_summary: one card at the end of an answer. The task, where and who, the steps as
-stages with the form fields they fill, what lies underneath, and the pages it rests on."""
+stages with the form fields they fill, how it runs, and the pages it rests on."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import anyio
 import pytest
 from conftest import DOCS, build_fixture_index, install_index, make_entry
 from mcp import Client
+from test_flow import APPROVAL, LIFE, SLA, STAGE, UP, _cite
 
 from snow_docs_mcp import config, setup
 from snow_docs_mcp.server import PANEL_URI, mcp
 
 INCIDENT = "australia:markdown/itsm/incident.md::"
 STATES = "australia:markdown/itsm/incident.md::Incident management > States"
+# a doc's top heading is part of its section id; the whole-page id ends in "::"
+LIFE_ID = "australia:markdown/itsm/incident-life-cycle.md::Incident life cycle"
+STAGE_ID = "australia:markdown/itsm/task-sla.md::Task SLA table > Stage values"
+APPROVAL_ID = "australia:markdown/itsm/change-approval.md::Change approval"
+LIFE_DOC = f"# Incident life cycle\n\n{LIFE}\n"
+SLA_DOC = f"# Task SLA table\n\n## Stage values\n\n{STAGE}\n"
+APPROVAL_DOC = f"# Change approval\n\n{APPROVAL}\n"
 
 
 @pytest.fixture
@@ -24,7 +33,16 @@ def docs(monkeypatch, tmp_path, fake_models):
     monkeypatch.setattr(config, "BUILTIN_ENTRIES", {"australia": make_entry()})
     monkeypatch.delenv("SNOW_DOCS_INDEX_URL", raising=False)
     install_index(
-        build_fixture_index(tmp_path / "au.db", docs=DOCS), config.BUILTIN_ENTRIES["australia"]
+        build_fixture_index(
+            tmp_path / "au.db",
+            docs={
+                **DOCS,
+                "markdown/itsm/incident-life-cycle.md": LIFE_DOC,
+                "markdown/itsm/task-sla.md": SLA_DOC,
+                "markdown/itsm/change-approval.md": APPROVAL_DOC,
+            },
+        ),
+        config.BUILTIN_ENTRIES["australia"],
     )
 
 
@@ -57,25 +75,11 @@ STEPS = [
         ],
     },
 ]
-TABLES = [
-    {"name": "task", "label": "Task", "source": STATES},
-    {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": STATES},
-]
-PROPERTIES = [
-    {
-        "name": "glide.incident.x",
-        "default": "false",
-        "description": "Turns x on.",
-        "source": INCIDENT,
-    },
-]
 CARD = {
     "title": "Create an incident",
     "language": "en",
     "where": "All > Incident > Create New",
     "steps": STEPS,
-    "tables": TABLES,
-    "properties": PROPERTIES,
 }
 
 
@@ -112,41 +116,6 @@ def test_sources_are_numbered_in_the_order_they_are_first_cited(docs):
     assert r["sources"][0]["section"] == "States"
     assert r["sources"][0]["url"].startswith("https://")
     assert [s["source"] for s in r["steps"]] == [1, 2]
-    assert [t["source"] for t in r["tables"]] == [1, 1]
-    assert [p["source"] for p in r["properties"]] == [2]
-
-
-def test_tables_come_with_their_label_and_the_table_they_hang_from(docs):
-    """The tables as ServiceNow names them, label and name, each under the table it extends or
-    references, so the card can draw them as the schema map does."""
-    r = call(**CARD)
-    assert r["tables"] == [
-        {"name": "task", "label": "Task", "parent": "", "extends": False, "source": 1},
-        {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": 1},
-    ]
-
-
-def test_properties_come_with_their_default_and_what_they_do(docs):
-    """As the docs' property tables list them: the name, the default value and a short line on
-    what it does."""
-    r = call(**CARD)
-    assert r["properties"] == [
-        {"name": "glide.incident.x", "default": "false", "description": "Turns x on.", "source": 2}
-    ]
-    assert "tech" not in r
-
-
-def test_a_table_hangs_only_from_a_table_on_the_card(docs):
-    """A parent the card does not list would leave the child hanging from nothing."""
-    orphan = {"name": "incident", "label": "Incident", "parent": "task", "source": STATES}
-    r = call(**{**CARD, "tables": [orphan]})
-    assert not r["ok"] and "task" in r["message"]
-    loop = [
-        {"name": "a", "label": "A", "parent": "b", "source": STATES},
-        {"name": "b", "label": "B", "parent": "a", "source": STATES},
-    ]
-    r = call(**{**CARD, "tables": loop})
-    assert not r["ok"] and "circle" in r["message"]
 
 
 def test_the_card_is_always_in_english_whatever_the_answer_is_in(docs):
@@ -162,12 +131,8 @@ def test_a_source_the_docs_never_gave_is_refused_by_name(docs):
     assert not r["ok"] and made_up in r["message"]
 
 
-def test_every_step_and_row_names_its_source(docs):
+def test_every_step_names_its_source(docs):
     r = call(**{**CARD, "steps": [{**STEPS[0], "source": ""}]})
-    assert not r["ok"] and "source" in r["message"]
-    r = call(**{**CARD, "tables": [{"name": "incident", "label": "Incident", "source": ""}]})
-    assert not r["ok"] and "source" in r["message"]
-    r = call(**{**CARD, "properties": [{"name": "glide.x", "source": ""}]})
     assert not r["ok"] and "source" in r["message"]
 
 
@@ -184,9 +149,6 @@ def test_a_card_is_a_summary_not_a_dump(docs):
     assert not call(**{**CARD, "steps": [STEPS[0]] * 13})["ok"]
     many = [{"label": f"F{i}"} for i in range(9)]
     assert not call(**{**CARD, "steps": [{**STEPS[1], "fields": many}]})["ok"]
-    many = [{**TABLES[0], "name": f"t{i}"} for i in range(9)]
-    assert not call(**{**CARD, "tables": many})["ok"]
-    assert not call(**{**CARD, "properties": [PROPERTIES[0]] * 9})["ok"]
     empty = call(title="x")
     assert not empty["ok"] and "nothing" in empty["message"].lower()
 
@@ -194,11 +156,8 @@ def test_a_card_is_a_summary_not_a_dump(docs):
 def test_without_a_panel_the_text_result_says_the_same_briefly(docs):
     text = anyio.run(_call, CARD).content[0].text
     for said in ("All > Incident > Create New", "Open the incident list", "Priority",
-                 "1 - Critical", "glide.incident.x"):  # fmt: skip
+                 "1 - Critical"):  # fmt: skip
         assert said in text, said
-    # the tables as ServiceNow writes them, under the one they hang from; a property's default
-    assert "- Task [task]" in text and "  - Incident [incident], extends Task" in text
-    assert "- glide.incident.x, default false: Turns x on. [2]" in text
 
 
 def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer(docs):
@@ -229,6 +188,12 @@ def test_the_answer_rules_end_an_answer_with_the_card():
     rule = ANSWER_RULES.split("12. ", 1)[1]
     assert rule.startswith("End an answer") and "snow_docs_summary" in rule and "once" in rule
     assert "do not repeat" in rule
+    assert "how it runs" in rule and "tables and properties" not in rule
+    manifest = json.loads((Path(__file__).resolve().parents[1] / "manifest.json").read_text())
+    said = json.dumps(manifest["prompts"])
+    assert "how it runs" in said and "tables and properties" not in said
+    (tool,) = [t for t in manifest["tools"] if t["name"] == "snow_docs_summary"]
+    assert "tables" not in tool["description"] and "how it runs" in tool["description"]
     # the card shows the end result: fill each field for the user's task, ask for what is missing
     assert "for the user's task" in rule and "ask the user" in rule
 
@@ -321,3 +286,89 @@ def test_the_tool_asks_for_the_value_for_the_task_and_the_choices_to_check_it(do
     props = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]
     assert "for this user's task" in props["value"]["description"] and "ask the user" in props["value"]["description"]
     assert "check" in props["options"]["description"]
+
+SLA_FLOW = _cite(SLA, lambda i: STAGE_ID if i.startswith("s") else LIFE_ID).model_dump(
+    by_alias=True
+)
+UP_FLOW = _cite(UP, lambda i: APPROVAL_ID).model_dump(by_alias=True)
+
+
+def _flow_with(flow, box_id, **change):
+    boxes = [{**b, **change} if b["id"] == box_id else b for b in flow["boxes"]]
+    return {**flow, "boxes": boxes}
+
+
+def test_the_card_carries_how_it_works(docs):
+    r = call(**CARD, flow=SLA_FLOW)
+    assert r["ok"], r["message"]
+    flow = r["flow"]
+    assert flow["lanes"] == ["Caller", "Assigned to", "SLA"]
+    assert flow["arrows"][0] == {"from": "c1", "to": "s1"}
+    numbers = {s["n"]: s["id"] for s in r["sources"]}
+    assert all(isinstance(b["source"], int) and b["source"] in numbers for b in flow["boxes"])
+    assert [numbers[b["source"]] for b in flow["boxes"][:1]] == [LIFE_ID]
+    assert {LIFE_ID, STAGE_ID} <= set(numbers.values())
+    assert list(numbers.values()) == [STATES, INCIDENT, LIFE_ID, STAGE_ID]
+
+
+def test_a_flow_off_the_docs_is_refused(docs):
+    r = call(**CARD, flow=_flow_with(SLA_FLOW, "s1", value="In Progress"))
+    assert not r["ok"] and "In progress" in r["message"]
+    off = {**SLA_FLOW, "lanes": ["Caller", "Assigned to", "SLA engine"]}
+    off["boxes"] = [{**b, "lane": "SLA engine"} if b["lane"] == "SLA" else b for b in off["boxes"]]
+    assert not call(**CARD, flow=off)["ok"]
+
+
+def test_a_flow_that_cites_no_passage_is_refused(docs):
+    r = call(**CARD, flow=_flow_with(SLA_FLOW, "s1", source="australia:markdown/itsm/none.md::"))
+    assert not r["ok"]
+
+
+def test_a_flow_with_a_shape_problem_is_refused(docs):
+    r = call(**CARD, flow={**SLA_FLOW, "lanes": ["Caller", "Assigned to", "SLA", "Extra"]})
+    assert not r["ok"]
+
+
+def test_a_change_approval_flow_with_an_up_arrow_passes(docs):
+    r = call(**CARD, flow=UP_FLOW)
+    assert r["ok"], r["message"]
+    assert {"from": "p2", "to": "r2"} in r["flow"]["arrows"]
+
+
+def test_a_card_without_a_flow_has_none(docs):
+    assert call(**CARD)["flow"] is None
+
+
+def test_a_caller_that_still_gives_tables_gets_its_card(docs):
+    """An older tool list still sends tables and properties: they are ignored."""
+    old = {
+        "tables": [{"name": "task", "label": "Task", "source": STATES}],
+        "properties": [{"name": "glide.x", "source": INCIDENT}],
+    }
+    r = call(**CARD, **old)
+    assert r["ok"] and "tables" not in r and "properties" not in r
+
+
+def test_without_a_panel_the_text_result_says_how_it_works(docs):
+    text = anyio.run(_call, {**CARD, "flow": SLA_FLOW}).content[0].text
+    assert "How it works:" in text
+    assert "Caller State: New -> SLA Stage: In progress" in text
+    assert "Assigned to State: On Hold -> SLA Stage: Paused" in text
+    assert text.index("Caller State: New") < text.index(
+        "SLA Stage: In progress -> SLA Stage: Paused"
+    )
+
+
+def test_the_tool_describes_the_flow(docs):
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    assert "No other text" in tool.description
+    assert "following the conditions the steps set" in tool.description
+    assert "At most 3 lanes, 12 boxes and 8 columns." in tool.description
+    assert "tables" not in tool.description and "properties" not in tool.description
+    assert "flow" in tool.input_schema["properties"]
+    assert "tables" not in tool.input_schema["properties"]
+    assert "properties" not in tool.input_schema["properties"]
