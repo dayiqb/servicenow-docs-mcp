@@ -379,8 +379,11 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .flow-figure text { font-family: var(--sans); }
 .flow-box { fill: var(--bg); stroke: var(--line); stroke-width: 0.5; }
 .flow-rule { stroke: var(--line); stroke-width: 0.5; }
-.flow-arrow { fill: none; stroke: var(--rail); stroke-width: 1; }
-.flow-head { fill: none; stroke: var(--rail); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* the arrows carry what sets off what, so they keep 3:1 against the card (WCAG 1.4.11); the
+   card's --rail, 40%, is for lines that only guide the eye */
+.flow-arrow, .flow-head { --flow-arrow: color-mix(in srgb, var(--ink-2) 70%, var(--bg)); }
+.flow-arrow { fill: none; stroke: var(--flow-arrow); stroke-width: 1; }
+.flow-head { fill: none; stroke: var(--flow-arrow); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .flow-name, .flow-field { fill: var(--ink-2); }
 .flow-value { fill: var(--ink); }
 
@@ -404,6 +407,9 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
   /* in a step the label over the path, its letters 16px under the sentence's baseline */
   .step-card > .ctx { margin-top: var(--s2); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* the foot is 20px here, set for text, whose letters end about 4px over the line: a figure
+     ends on a box's edge, so it takes those 4px back and stands 24px over the foot */
+  .flow-host { margin-bottom: var(--s1); }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {

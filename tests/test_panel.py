@@ -1136,9 +1136,11 @@ def test_the_figure_adds_no_margin_and_takes_the_cards_tokens():
     assert "fill: var(--bg)" in _rule(css, ".flow-box") and "stroke: var(--line)" in _rule(
         css, ".flow-box"
     )
-    assert "stroke: var(--rail)" in _rule(css, ".flow-arrow") and "fill: none" in _rule(
-        css, ".flow-arrow"
-    )
+    arrow = _rule(css, ".flow-arrow")
+    assert "stroke: var(--flow-arrow)" in arrow and "fill: none" in arrow
+    # the arrows say what sets off what: 3:1 against the card (WCAG 1.4.11), not a guide line's --rail
+    mix = "color-mix(in srgb, var(--ink-2) 70%, var(--bg))"
+    assert mix in _rule(css, ".flow-arrow, .flow-head")
     assert "fill: var(--ink-2)" in _rule(css, ".flow-name, .flow-field")
     assert "fill: var(--ink)" in _rule(css, ".flow-value")
     assert "stroke: var(--line)" in _rule(css, ".flow-rule")
