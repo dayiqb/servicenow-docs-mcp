@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import pytest
 
-from snow_docs_mcp.flow import columns, shape_problem
+from snow_docs_mcp.flow import columns, ground_problem, plain, shape_problem
 from snow_docs_mcp.results import FlowIn
 
 
@@ -117,6 +117,10 @@ def _long_chain(n):
         (_flow(["A"], [_box("b1", "A", field="x" * 25)]), "24 characters"),
         (_flow(["A"], [_box("b1", "A", field="State.")]), "full stop"),
         (_flow(["A"], [_box("b1", "A", field="State\nmore")]), "one line"),
+        (_flow(["A"], [_box("b1", "A", field="")]), "field of box b1 is empty"),
+        (_flow(["A"], [_box("b1", "A", field="  ")]), "field of box b1 is empty"),
+        (_flow(["A"], [_box("b1", "A", value="")]), "value of box b1 is empty"),
+        (_flow(["A"], [_box("b1", "A", value=" ")]), "value of box b1 is empty"),
         (
             _sla_with({"from": "s2", "to": "s1"}),
             "forward",
@@ -168,3 +172,123 @@ def test_a_cycle_through_ties_is_refused():
         [("a1", "a2"), ("b1", "b2"), ("a2", "b1"), ("b2", "a1")],
     )
     assert "forward" in shape_problem(flow)
+
+
+LIFE = (
+    "| State | Description |\n| New | Incident is logged. |\n"
+    "| In Progress | Incident is assigned. |\n"
+    "| On Hold | If the caller updates the incident, the state changes to **In Progress**. "
+    "The user in the **Assigned to** field is notified. |\n"
+    "| Resolved | A fix is provided. |"
+)
+STAGE = (
+    "Task SLA table > Stage values\n\nThe following **Stage** values are defined:\n"
+    "- **In progress**\n- **Cancelled**\n- **Paused**\n- **Completed**"
+)
+APPROVAL = (
+    "The **Requested by** user submits the change request; its **Approval** is Requested. "
+    "The approver opens the approval record. Its **State** updates from Requested to Approved, "
+    "and the change request's **Approval** becomes Approved."
+)
+
+
+def _cite(flow, source_of):
+    """The flow with each box's source set by its id's first letter."""
+    data = flow.model_dump(by_alias=True)
+    for b in data["boxes"]:
+        b["source"] = source_of(b["id"])
+    return FlowIn.model_validate(data)
+
+
+SLA_CITED = _cite(SLA, lambda i: "stage" if i.startswith("s") else "life")
+UP_CITED = _cite(UP, lambda i: "approval")
+PASSAGES = {"life": LIFE, "stage": STAGE, "approval": APPROVAL}
+
+
+def _grounded(flow, passages=PASSAGES):
+    return ground_problem(flow, passages.get)
+
+
+def _one(field="State", value="x", source="p", lane="A"):
+    return _flow(
+        [lane], [{"id": "b1", "lane": lane, "field": field, "value": value, "source": source}]
+    )
+
+
+def _set_value(flow, box_id, value):
+    data = flow.model_dump(by_alias=True)
+    for b in data["boxes"]:
+        if b["id"] == box_id:
+            b["value"] = value
+    return FlowIn.model_validate(data)
+
+
+def test_a_flow_from_its_passages_is_grounded():
+    assert _grounded(SLA_CITED) == ""
+    assert _grounded(UP_CITED) == ""
+
+
+def test_a_value_must_be_in_its_own_passage_as_written():
+    message = _grounded(_set_value(SLA_CITED, "s1", "In Progress"))
+    assert "'In Progress'" in message
+    assert "the docs write it as 'In progress'" in message
+
+
+def test_a_word_the_passage_lacks_is_named_with_the_passage():
+    message = _grounded(_set_value(SLA_CITED, "s2", "Halted"))
+    assert "'Halted'" in message
+    assert "does not appear" in message
+    assert "stage" in message
+
+
+def test_a_word_inside_another_word_is_not_a_match():
+    assert (
+        _grounded(_one(field="Stat", value="Paused", source="stage", lane="Stage"), PASSAGES) != ""
+    )
+    assert (
+        _grounded(_one(field="Stage", value="Pause", source="stage", lane="Stage"), PASSAGES) != ""
+    )
+
+
+def test_markup_and_line_breaks_do_not_hide_a_value():
+    passages = {"p": "<td>\n\nIn\nprogress\n\n</td>"}
+    assert _grounded(_one(field="progress", value="In progress", lane="progress"), passages) == ""
+
+
+def test_a_value_is_matched_literally():
+    passages = {"p": "Priority 1 - Critical (default)"}
+    assert _grounded(_one(field="Priority", value="1 - Critical", lane="Priority"), passages) == ""
+    assert _grounded(_one(field="Priority", value="(default)", lane="Priority"), passages) == ""
+    assert _grounded(_one(field="Priority", value="1 . Critical", lane="Priority"), passages) != ""
+
+
+def test_a_lane_must_be_named_in_a_cited_passage():
+    def with_lane(old, new):
+        data = SLA_CITED.model_dump(by_alias=True)
+        data["lanes"] = [new if x == old else x for x in data["lanes"]]
+        for b in data["boxes"]:
+            if b["lane"] == old:
+                b["lane"] = new
+        return FlowIn.model_validate(data)
+
+    assert "'SLA engine'" in _grounded(with_lane("SLA", "SLA engine"))
+    assert _grounded(with_lane("Caller", "Agent")) != ""
+    assert _grounded(with_lane("Assigned to", "assigned to")) == ""
+
+
+def test_a_box_problem_comes_before_a_lane_problem():
+    flow = _flow(
+        ["Nobody"],
+        [{"id": "b1", "lane": "Nobody", "field": "Stage", "value": "Halted", "source": "stage"}],
+    )
+    assert "'Halted'" in _grounded(flow)
+
+
+def test_an_unknown_passage_is_refused_by_id():
+    message = _grounded(_one(source="ghost-id"))
+    assert "ghost-id" in message
+
+
+def test_plain_strips_markup_without_gluing_words():
+    assert plain("**In** `progress` __now__ *ok*") == "In progress now ok"
+    assert plain("<td>New</td><td>Open</td>") == "New Open"

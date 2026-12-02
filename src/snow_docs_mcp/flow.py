@@ -6,6 +6,9 @@ steps one column to the right. The messages are read by Claude, which fixes the 
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
+
 from snow_docs_mcp.results import FlowIn
 
 MAX_LANES = 3
@@ -115,6 +118,8 @@ def shape_problem(flow: FlowIn) -> str:
                 )
     for b in flow.boxes:
         for what, text in (("field", b.field), ("value", b.value)):
+            if not text.strip():
+                return f"The {what} of box {b.id} is empty. Write the {what} as the docs do."
             if "\n" in text:
                 return f"The {what} of box {b.id} must be on one line. Remove the line break."
             if len(text) > MAX_WORDS:
@@ -173,4 +178,54 @@ def shape_problem(flow: FlowIn) -> str:
                     f'which sits between them in the lane "{b.lane}". '
                     "Move the box to another column, or route the arrow through it."
                 )
+    return ""
+
+
+def plain(text: str) -> str:
+    """The passage as words: markdown emphasis and HTML tags removed, whitespace collapsed."""
+    text = re.sub(r"<[^>]*>", " ", text)
+    text = re.sub(r"\*\*|__|\*|`", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _find(word: str, text: str, *, ignore_case: bool = False) -> re.Match[str] | None:
+    flags = re.IGNORECASE if ignore_case else 0
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, flags)
+
+
+def ground_problem(flow: FlowIn, text_of: Callable[[str], str | None]) -> str:
+    """The first word in the flow that its passage does not say; empty when all are grounded.
+
+    A box's field and value must occur in the passage it cites, as written; a lane
+    must occur, in any case, in at least one cited passage. Boxes are checked first.
+    """
+    texts: dict[str, str] = {}
+    for b in flow.boxes:
+        if b.source not in texts:
+            raw = text_of(b.source)
+            if raw is None:
+                return (
+                    f'The box {b.id} cites "{b.source}", which names no passage. '
+                    "Cite the id of a passage the search or read returned."
+                )
+            texts[b.source] = plain(raw)
+        text = texts[b.source]
+        for what, word in (("field", b.field), ("value", b.value)):
+            if _find(word, text):
+                continue
+            if near := _find(word, text, ignore_case=True):
+                return (
+                    f"'{word}' is not in the passage for {b.field}; "
+                    f"the docs write it as '{near.group(0)}'. Use that spelling."
+                )
+            return (
+                f"'{word}' does not appear in {b.source}: take the {what} "
+                "as that passage writes it, or cite the passage that has it."
+            )
+    for lane in flow.lanes:
+        if not any(_find(lane, text, ignore_case=True) for text in texts.values()):
+            return (
+                f"The lane '{lane}' is not named in any passage the boxes cite. "
+                "Name the lane as the docs do, or cite the passage that names it."
+            )
     return ""
