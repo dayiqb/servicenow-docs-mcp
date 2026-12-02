@@ -88,14 +88,20 @@ BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", l
     ] },
     { name: "Save", text: "Select **Submit**. The SLA attaches to tasks that meet the start condition from now on.", source: 1, fields: [] },
   ],
-  tables: [
-    { name: "contract_sla", label: "SLA definition", parent: "", extends: false, source: 3 },
-    { name: "task_sla", label: "Task SLA", parent: "contract_sla", extends: false, source: 3 },
-  ],
-  properties: [
-    { name: "com.snc.sla.workflow.run_for_breached", default: "false", description: "Runs the workflow for a task SLA that is already breached when it attaches.", source: 3 },
-    { name: "com.snc.sla.engine.async", default: "false", description: "Runs the SLA engine asynchronously after a task is inserted or updated.", source: 3 },
-  ],
+  // how the SLA then runs, as Claude sends it: lanes, boxes (a field and its value) and arrows
+  flow: { lanes: ["Caller", "Assigned to", "SLA"],
+    boxes: [
+      { id: "c1", lane: "Caller", field: "State", value: "New", source: 3 },
+      { id: "a1", lane: "Assigned to", field: "State", value: "On Hold", source: 3 },
+      { id: "a2", lane: "Assigned to", field: "State", value: "In Progress", source: 3 },
+      { id: "a3", lane: "Assigned to", field: "State", value: "Resolved", source: 3 },
+      { id: "s1", lane: "SLA", field: "Stage", value: "In progress", source: 3 },
+      { id: "s2", lane: "SLA", field: "Stage", value: "Paused", source: 3 },
+      { id: "s3", lane: "SLA", field: "Stage", value: "In progress", source: 3 },
+      { id: "s4", lane: "SLA", field: "Stage", value: "Completed", source: 3 },
+    ],
+    arrows: [{ from: "c1", to: "s1" }, { from: "a1", to: "s2" }, { from: "a2", to: "s3" }, { from: "a3", to: "s4" },
+      { from: "s1", to: "s2" }, { from: "s2", to: "s3" }, { from: "s3", to: "s4" }] },
   sources: [
     { n: 1, id: "australia:markdown/it-service-management/service-level-management/t_CreateAnSLADefinition.md::Create an SLA definition > Procedure", title: "Create an SLA definition", section: "Procedure", url: "https://www.servicenow.com/docs/r/australia/it-service-management/service-level-management/t_CreateAnSLADefinition.html", release: "australia" },
     { n: 2, id: "australia:markdown/it-service-management/service-level-management/r_SLATransitions.md::SLA transitions", title: "SLA conditions", section: "", url: "https://www.servicenow.com/docs/r/australia/it-service-management/service-level-management/r_SLATransitions.html", release: "australia" },

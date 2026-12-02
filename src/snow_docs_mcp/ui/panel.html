@@ -174,7 +174,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 
 /* The task card: one per answer. One line only, under the head; everything else is grouped by
    space and by boxes outlined in the line colour, with the panel's margin on both sides. The steps,
-   the tables, the properties and the pages are a tab each, so the card stays low and shows one
+   how what they set up runs and the pages are a tab each, so the card stays low and shows one
    thing at a time. The steps are a list down the card: any number keeps each name on one line,
    and the open step is a box under its name, its text the title, its fields folding under it. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
@@ -372,50 +372,17 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
 .src-url { display: block; margin-top: var(--s1); white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
 .row-box .act { flex: none; }
 
-/* The tables and the properties, a tab each, so neither needs a heading, and on the card with
-   no box. The tables are a tree, as the schema map and the table hierarchy draw them. Its rows
-   are 32px, as the menu's: the tree gives back the (32px - capitals) / 2 of air over its first
-   row and under its last, so the letters keep the card's padding. A line hangs from each table
-   and bends into the ones under it, 24px in. */
-/* Every tab holds its words on the steps' edge: a 24px column for the mark, 12px, then the
-   words. The tables are a tree: a table is its label, and under it its name, smaller, grey
-   and in monospace, both on the row's own edge, indented 24px a level, so every row reads
-   straight however long a label is (a shared column for the names held only while the labels
-   were short). How it hangs stands at the right of the first line. One icon, on the top table,
-   in the mark's column, the card's padding under the tabs' line as the first step's dot is
-   (the row's 4px and the icon's own 4px given back); the line from it says the rest are
-   tables too. */
-.schema { margin: calc(var(--s2) * -1) 0; font-size: var(--secondary); }
-.schema li { position: relative; }
-.tbl { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); align-items: start; padding: var(--s1) 0; }
-.tbl > .node-icon { position: absolute; left: 0; top: calc(var(--s1) * 2); width: 24px; }
-.tbl-text { min-width: 0; padding-left: calc(24px + var(--s3) + 24px * var(--d)); }
-.tbl-label { display: block; line-height: 24px; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
-.tbl .nm { display: block; color: var(--ink-2); font: 400 var(--meta)/1.4 var(--mono); overflow-wrap: anywhere; }
-.tbl-label .nm { display: inline; font: 400 var(--secondary)/24px var(--mono); } /* a table with no label: its name in the label's place */
-.tbl-how { color: var(--ink-2); font: 400 var(--meta)/24px var(--sans); }
-/* The line drops from 4px under the icon (a level down, 24px left of its table's label), up
-   through the name line and the row's foot above, and bends into the label 4px short of it,
-   44px across. */
-.schema ul > li::before { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: calc((var(--meta) * 1.4 + var(--s1)) * -1); width: 44px;
-  height: calc(16px + var(--meta) * 1.4 + var(--s1));
-  border-left: 1px solid var(--rail); border-bottom: 1px solid var(--rail); border-bottom-left-radius: 6px; }
-.schema ul > li + li::before { top: 0; height: 16px; }
-.schema ul > li:not(:last-child)::after { content: ""; position: absolute; left: calc(11.5px + 24px * (var(--d) - 1)); top: 16px; bottom: 0; border-left: 1px solid var(--rail); }
-/* The properties: a table, as the docs' own. 16px to the letters in a cell and a hairline
-   between rows, as the fields and the pages; the table gives back the 16px over its first
-   row and under its last, so the card's padding is the rest. */
-.props-box { margin: calc(var(--s4) * -1) 0; } /* no mark, so not the steps' edge: the card's padding both sides */
-/* The name column as wide as the longest name, up to 45%, as the fields' label column; the
-   rows are the grid's, so every column starts on one edge and a cell's line meets the next. */
-.props { display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); color: var(--ink); font: 400 var(--secondary)/1.4 var(--sans); }
-.props thead, .props tbody, .props tr { display: contents; }
-.props th, .props td { padding: var(--s4) var(--s6) var(--s4) 0; text-align: left; vertical-align: baseline; text-box: trim-both cap alphabetic; }
-.props th:last-child, .props td:last-child { padding-right: 0; }
-.props th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
-.props tbody td { border-top: 0.5px solid var(--line); }
-/* Every value in one text, as a field's value is. */
-.props .nm, .props .dv { display: inline; color: inherit; font: inherit; overflow-wrap: anywhere; }
+/* How it works: the swimlanes flowSvg draws. The figure's geometry starts at its first box and
+   ends at its last, so the card's padding is the only space round it. Its colours are the card's
+   tokens, set here, so a change of theme needs no redraw. */
+.flow svg { display: block; overflow: visible; }
+.flow-figure text { font-family: var(--sans); }
+.flow-box { fill: var(--bg); stroke: var(--line); stroke-width: 0.5; }
+.flow-rule { stroke: var(--line); stroke-width: 0.5; }
+.flow-arrow { fill: none; stroke: var(--rail); stroke-width: 1; }
+.flow-head { fill: none; stroke: var(--rail); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.flow-name, .flow-field { fill: var(--ink-2); }
+.flow-value { fill: var(--ink); }
 
 /* States */
 .state { padding: var(--s6) 0; color: var(--ink-2); font-size: var(--secondary); }
@@ -437,20 +404,11 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
   /* in a step the label over the path, its letters 16px under the sentence's baseline */
   .step-card > .ctx { margin-top: var(--s2); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
-  /* Narrow: a property reads as a step's fields do, each value beside its column's name, every
-     value on one edge, 16px to the letters either side of the line between properties. */
-  .props thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .props { grid-template-columns: fit-content(40%) minmax(0, 1fr); column-gap: var(--s4); }
-  .props tr { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: var(--s3); padding: var(--s4) 0; }
-  .props tbody tr + tr { border-top: 0.5px solid var(--line); }
-  .props td, .props tbody td { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; padding: 0; border-top: 0; text-box: none; }
-  .props td::before { content: attr(data-label); color: var(--ink); font-weight: 500; font-family: var(--sans); }
-  .props td::before, .props td > span { min-width: 0; text-box: trim-both cap alphabetic; }
-  .props td:has(> span:empty) { display: none; }
   .reader-body, .reader-head, .reader-note { padding-left: var(--s4); padding-right: var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
   .key { forced-color-adjust: none; } .act, .side, .reader { border-color: CanvasText; }
+  .flow-box { fill: Canvas; stroke: CanvasText; } .flow-rule, .flow-arrow, .flow-head { stroke: CanvasText; } .flow-name, .flow-field, .flow-value { fill: CanvasText; }
   .dot, .box { border: 1px solid CanvasText; } .tab-count { outline: 1px solid CanvasText; outline-offset: -1px; } .step-head.done .dot { forced-color-adjust: none; }
   .tab { border-bottom-color: Canvas; } .tab[aria-selected="true"] { border-bottom-color: Highlight; }
 }
@@ -487,8 +445,10 @@ const WORDS = {
     menu: "All", menuPath: "Menu path",
     steps: "Steps", cite: (n, page) => "Source " + n + ": " + page, or: "or",
     sources: "Sources", openPage: "Open page",
-    tables: "Tables", properties: "Properties", name: "Name", default: "Default", description: "Description",
-    extends: "extends", references: "references",
+    howItWorks: "How it works",
+    // the figure as a list, one item an arrow: across lanes one change sets off another; within a
+    // lane the values follow one another
+    setsOff: (from, to) => from + ", sets off " + to, then: (lane, from, to) => lane + ", " + from + ", then " + to,
   },
   nb: {
     comparing: "Sammenligner Australia og Brazil…", reading: "Leser…", loadingPage: "Åpner siden…",
@@ -510,8 +470,8 @@ const WORDS = {
     menu: "All", menuPath: "Menysti",
     steps: "Steg", cite: (n, page) => "Kilde " + n + ": " + page, or: "eller",
     sources: "Kilder", openPage: "Åpne siden",
-    tables: "Tabeller", properties: "Egenskaper", name: "Navn", default: "Standard", description: "Beskrivelse",
-    extends: "utvider", references: "refererer til",
+    howItWorks: "Slik virker det",
+    setsOff: (from, to) => from + ", setter i gang " + to, then: (lane, from, to) => lane + ", " + from + ", så " + to,
   },
 };
 let lang = "en";
@@ -1064,7 +1024,7 @@ function showCompare(result) {
 
 // ---- the task card: one per answer ----------------------------------------------------------
 const ICON = {
-  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3", table: "M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.5h12M6.5 6.5V13",
+  check: "M3.5 8.5l3 3 6-6.5", right: "M6 4l4 4-4 4", folder: "M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z", open: "M6 3.5h6.5V10M12.5 3.5L4 12", page: "M4 2h5l3 3v9H4zM9 2v3h3",
 };
 const icon = (name) => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" },
   svg("path", { d: ICON[name], fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -1076,7 +1036,6 @@ function pageArrow(url, title, T) {
 }
 // "A, B or C", each choice drawn as a value is.
 const choiceList = (options, T) => options.flatMap((o, i) => [i ? (i === options.length - 1 ? " " + T("or") + " " : ", ") : null, el("b", { class: "opt", text: o })]);
-const breakable = (name) => String(name).split(/(?<=[._])/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 // "Select **New**." with the name on screen as an element of its own.
 const onScreen = (text) => String(text || "").split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? el("b", { class: "ui", text: part }) : part)).filter((part) => part !== "");
 function showSummary(result) {
@@ -1086,12 +1045,9 @@ function showSummary(result) {
   const cardLang = "en";
   const T = (key, ...args) => { const w = WORDS[cardLang][key] ?? WORDS.en[key]; return typeof w === "function" ? w(...args) : w; };
   document.documentElement.lang = cardLang;
+  // An older server sent tables and properties (or one list of both); Claude Desktop draws an
+  // old answer's card again with the panel it has now, so they are left out and the rest draws.
   const steps = result.steps || [], sources = result.sources || [];
-  // An older server sent the tables and properties as one list, a dotted name a property; Claude
-  // Desktop draws an old answer's card again with the panel it has now.
-  const legacy = result.tech || [];
-  const tables = result.tables || legacy.filter((r) => !String(r.name).includes(".")).map((r) => ({ name: r.name, label: "", parent: "", extends: false, source: r.source }));
-  const props = result.properties || legacy.filter((r) => String(r.name).includes(".")).map((r) => ({ name: r.name, default: r.value || "", description: r.note || "", source: r.source }));
   const byN = new Map(sources.map((s) => [s.n, s]));
   // The label is the menu's name as ServiceNow shows it, All, so a path that starts there
   // starts under it.
@@ -1198,31 +1154,10 @@ function showSummary(result) {
     views.push({ name: T("steps"), count: String(steps.length), body: el("div", { class: "steps-view" }, goesThere < 0 ? menu : null, list) });
   }
 
-  // The tables as the schema map and the table hierarchy show them: each under the table it
-  // extends or points to, by its label and its name as the docs write "Task SLA [task_sla]".
-  // The properties as the docs' property tables list them: name, default value, what it does.
-  const known = new Set(tables.map((tb) => tb.name));
-  const under = (up) => tables.filter((tb) => (known.has(tb.parent) && tb.parent !== tb.name ? tb.parent : "") === up);
-  const drawn = new Set();
-  const branch = (up, attrs, d = 0) => el("ul", attrs, under(up).filter((tb) => !drawn.has(tb.name)).map((tb) => {
-    drawn.add(tb.name);
-    // one icon, on the top table; the level sets how far the label stands in
-    const row = el("div", { class: "tbl" }, d ? null : nodeIcon("table"),
-      // its label over its name; without a label the name stands in the label's place
-      el("div", { class: "tbl-text" }, tb.label ? [el("span", { class: "tbl-label", text: tb.label }), el("code", { class: "nm" }, breakable(tb.name))]
-        : el("span", { class: "tbl-label" }, el("code", { class: "nm" }, breakable(tb.name)))),
-      up ? el("span", { class: "tbl-how", text: T(tb.extends ? "extends" : "references") }) : null);
-    return el("li", { style: "--d: " + d }, row, under(tb.name).length ? branch(tb.name, {}, d + 1) : null);
-  }));
-  // A tab each: the tab names what it holds, so the box under it needs no heading.
-  if (tables.length) views.push({ name: T("tables"), count: String(tables.length), body: branch("", { class: "schema", "aria-label": T("tables") }) });
-  if (props.length) views.push({ name: T("properties"), count: String(props.length), body: el("div", { class: "props-box" }, el("table", { class: "props", role: "table", "aria-label": T("properties") },
-    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ["name", "default", "description"].map((k) => el("th", { scope: "col", role: "columnheader", text: T(k) })))),
-    el("tbody", { role: "rowgroup" }, props.map((pr) => el("tr", { role: "row" },
-      // each value in one span, so on a phone it is one cell beside its column's name
-      el("td", { role: "cell", "data-label": T("name") }, el("span", {}, el("code", { class: "nm" }, breakable(pr.name)))),
-      el("td", { role: "cell", "data-label": T("default") }, el("span", {}, pr.default ? el("code", { class: "dv", text: pr.default }) : null)),
-      el("td", { role: "cell", class: "pd", "data-label": T("description") }, el("span", { text: pr.description || "" }))))))) });
+  // How what the steps set up then runs: the swimlanes, drawn at the panel's own width when the
+  // tab first shows and again whenever that width changes (a card turned from wide to a phone).
+  // A screen reader reads the same as a list, one item an arrow, and skips the drawing.
+  if (result.flow?.boxes?.length) views.push({ name: T("howItWorks"), count: "", body: flowView(result.flow, T) });
   if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }),
@@ -1242,7 +1177,7 @@ function showSummary(result) {
     };
     views.forEach((view, i) => {
       const tab = el("button", { class: "tab", role: "tab", type: "button", id: "card-tab-" + i, "aria-controls": "card-panel" },
-        el("span", { class: "tab-name", text: view.name }), el("span", { class: "tab-count", text: view.count }));
+        el("span", { class: "tab-name", text: view.name }), view.count ? el("span", { class: "tab-count", text: view.count }) : null);
       tab.addEventListener("click", () => pick(i));
       tab.addEventListener("keydown", (e) => {
         const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: views.length - 1 }[e.key];
@@ -1376,6 +1311,36 @@ function flowSvg(flow, width, measure) {
   }
   return figure;
 }
+// The How it works tab: the hidden list, then the figure drawn into its host at the host's width.
+function flowView(flow, T) {
+  const box = Object.fromEntries(flow.boxes.map((b) => [b.id, b]));
+  const say = (b) => b.field + " " + b.value;
+  const arrows = (flow.arrows || []).filter((a) => box[a.from] && box[a.to]);
+  const across = arrows.filter((a) => box[a.from].lane !== box[a.to].lane), along = arrows.filter((a) => box[a.from].lane === box[a.to].lane);
+  const list = el("ol", { class: "sr" }, [
+    ...across.map((a) => el("li", { text: T("setsOff", box[a.from].lane + ", " + say(box[a.from]), box[a.to].lane + ", " + say(box[a.to])) })),
+    ...along.map((a) => el("li", { text: T("then", box[a.from].lane, say(box[a.from]), say(box[a.to])) })),
+  ]);
+  const host = el("div", { class: "flow-host", "aria-hidden": "true" });
+  let drawn = 0;
+  const draw = () => {
+    const width = host.clientWidth;
+    if (!width || width === drawn) return;
+    drawn = width;
+    host.replaceChildren(flowSvg(flow, width, flowMeasure));
+  };
+  if (typeof ResizeObserver === "function") new ResizeObserver(draw).observe(host);
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(draw);
+  return el("div", { class: "flow" }, list, host);
+}
+const flowMeasure = (() => {
+  let ctx = null;
+  return (text, font) => {
+    ctx = ctx || document.createElement("canvas").getContext("2d");
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  };
+})();
 // ---- a page as a document ----------------------------------------------------------------
 function documentBody(content, title) {
   // A page's text as a document, with its headings listed. A first heading that only repeats

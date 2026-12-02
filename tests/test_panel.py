@@ -16,6 +16,7 @@ from pathlib import Path
 import anyio
 import pytest
 from mcp import Client
+from test_flow import SLA
 
 from snow_docs_mcp import setup
 from snow_docs_mcp.server import PANEL_URI, mcp, panel_html, panel_uri
@@ -422,8 +423,7 @@ def test_every_string_exists_in_english_and_norwegian():
     used = set(re.findall(r"""\b[tT]\(\s*["'](\w+)["']\s*[,)]""", html))  # T: the card's own language
     assert used <= set(words["en"]), used - set(words["en"])
     # every string is said somewhere: these are the ones whose name is put together when used
-    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed",
-            "extends", "references"}  # fmt: skip
+    made = {"stoppedCompare", "stoppedOpen", "stoppedSummary", "added", "removed", "changed"}
     assert set(words["en"]) - used == made, set(words["en"]) ^ used ^ made
     assert "sectionOf" not in html and "Ingen avsnitt passet" not in html
     assert "not listed" not in html and "ikke listet" not in html
@@ -696,14 +696,8 @@ _CARD = {
         ]},
         {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": 2, "fields": []},
     ],
-    "tables": [
-        {"name": "contract_sla", "label": "SLA definition", "parent": "", "extends": False, "source": 1},
-        {"name": "task_sla", "label": "Task SLA", "parent": "contract_sla", "extends": False, "source": 1},
-    ],
-    "properties": [
-        {"name": "com.snc.sla.workflow.run_for_breached", "default": "false",
-         "description": "Runs the workflow for a task SLA that is already breached when it attaches.", "source": 2},
-    ],
+    "flow": {"lanes": SLA.lanes, "boxes": [{**b.model_dump(), "source": 2} for b in SLA.boxes],
+             "arrows": [a.model_dump(by_alias=True) for a in SLA.arrows]},
     "sources": [
         {"n": 1, "id": "australia:markdown/slm/t_Create.md::Create", "title": "Create an SLA definition", "section": "Procedure", "url": "https://www.servicenow.com/docs/y", "release": "australia"},
         {"n": 2, "id": "australia:markdown/slm/r_Cond.md::Conditions", "title": "SLA conditions", "section": "", "url": "https://www.servicenow.com/docs/z", "release": "australia"},
@@ -881,7 +875,7 @@ def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     (cite,) = _by_class(body, "cite")
     assert cite.tag == "button" and _text(cite) == "1"
     assert cite.get("aria-label") == "Source 1: Create an SLA definition, Procedure"
-    pages = _card(press=[["button.tab", 3]])
+    pages = _card(press=[["button.tab", 2]])
     assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
     cite_css = _rule(css, ".cite")
@@ -1060,24 +1054,94 @@ def test_a_tabs_count_stands_in_a_filled_pill_not_a_ring():
 
 
 @needs_node
-def test_the_steps_the_tables_the_properties_and_the_sources_are_four_tabs():
-    """One thing at a time, the card stays low: the steps first, the tables, the properties and
-    the pages a tab away each, each saying how many it holds."""
+def test_the_card_shows_how_it_works_between_steps_and_sources():
+    """One thing at a time, the card stays low: the steps first, then how what they set up runs,
+    then the pages. How it works has no count: how many boxes it has says nothing."""
     root = _card()
     tabs = _by_class(root, "tab")
-    assert [t.get("role") for t in tabs] == ["tab"] * 4
-    assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == ["Steps", "Tables", "Properties", "Sources"]
-    assert [_text(_by_class(t, "tab-count")[0]) for t in tabs] == ["3", "2", "1", "2"]
-    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false", "false"]
+    assert [t.get("role") for t in tabs] == ["tab"] * 3
+    assert [_text(_by_class(t, "tab-name")[0]) for t in tabs] == [
+        "Steps",
+        "How it works",
+        "Sources",
+    ]
+    assert [[_text(c) for c in _by_class(t, "tab-count")] for t in tabs] == [["3"], [], ["2"]]
+    assert [t.get("aria-selected") for t in tabs] == ["true", "false", "false"]
     assert _steps(root) and not _by_class(root, "row-box")
-    data = _card(press=[["button.tab", 1]])
-    assert [_text(n) for n in _by_class(data, "nm")] == ["contract_sla", "task_sla"]
-    assert not _steps(data) and not _by_class(data, "props")
-    props = _card(press=[["button.tab", 2]])
-    assert [_text(n) for n in _by_class(props, "nm")] == ["com.snc.sla.workflow.run_for_breached"]
-    assert not _by_class(props, "schema")
-    pages = _card(press=[["button.tab", 3]])
-    assert [_text(t) for t in _by_class(pages, "src-title")] == ["Create an SLA definition", "SLA conditions"]
+    flow = _card(press=[["button.tab", 1]])
+    assert _by_class(flow, "flow") and not _steps(flow) and not _by_class(flow, "row-box")
+    pages = _card(press=[["button.tab", 2]])
+    assert [_text(t) for t in _by_class(pages, "src-title")] == [
+        "Create an SLA definition",
+        "SLA conditions",
+    ]
+
+
+@needs_node
+def test_how_it_works_reads_as_a_list():
+    """The figure is drawn for the eye; a screen reader reads the same as a list, one item an
+    arrow, in ServiceNow's words, and skips the drawing so nothing is said twice."""
+    root = _card(press=[["button.tab", 1]])
+    (box,) = _by_class(root, "flow")
+    (ol,) = list(box.iter("ol"))
+    assert "sr" in ol.get("class").split()
+    items = [_text(li) for li in ol]
+    assert len(items) == len(SLA.arrows)
+    assert items[0] == "Caller, State New, sets off SLA, Stage In progress"
+    assert "SLA, Stage In progress, then Stage Paused" in items
+    (host,) = _by_class(box, "flow-host")
+    assert host.get("aria-hidden") == "true"
+
+
+@needs_node
+def test_a_card_without_a_flow_has_no_how_it_works_tab():
+    """A task that sets up nothing that runs has steps and pages only; the tab names what it
+    holds, so the box under it needs no heading."""
+    root = _card(flow=None)
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == [
+        "Steps",
+        "Sources",
+    ]
+    empty = _card(flow={"lanes": ["Caller"], "boxes": [], "arrows": []})
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(empty, "tab")] == [
+        "Steps",
+        "Sources",
+    ]
+
+
+@needs_node
+def test_an_old_card_with_tables_draws_steps_and_sources():
+    """Claude Desktop draws an old answer's card again with the panel it has now: what an older
+    server sent as tables, properties or one list is left out, and the rest draws."""
+    tables = [
+        {"name": "task_sla", "label": "Task SLA", "parent": "", "extends": False, "source": 1}
+    ]
+    properties = [{"name": "com.snc.sla.x", "default": "false", "description": "", "source": 2}]
+    tech = [{"name": "task_sla", "value": "", "note": "", "source": 1}]
+    for old in ({"tables": tables, "properties": properties}, {"tech": tech}):
+        root = _card(flow=None, **old)
+        assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == [
+            "Steps",
+            "Sources",
+        ]
+        assert "task_sla" not in _text(root)
+
+
+def test_the_figure_adds_no_margin_and_takes_the_cards_tokens():
+    """The figure's own geometry starts at its first box: the card's --pad is the space round it,
+    so its box adds none. Its colours are the card's, so light and dark need no redraw."""
+    css = _style()
+    assert "display: block" in _rule(css, ".flow svg")
+    assert not re.search(r"(?:^|[}\n])\s*\.flow\s*\{", css)
+    assert "fill: var(--bg)" in _rule(css, ".flow-box") and "stroke: var(--line)" in _rule(
+        css, ".flow-box"
+    )
+    assert "stroke: var(--rail)" in _rule(css, ".flow-arrow") and "fill: none" in _rule(
+        css, ".flow-arrow"
+    )
+    assert "fill: var(--ink-2)" in _rule(css, ".flow-name, .flow-field")
+    assert "fill: var(--ink)" in _rule(css, ".flow-value")
+    assert "stroke: var(--line)" in _rule(css, ".flow-rule")
 
 
 @needs_node
@@ -1085,102 +1149,16 @@ def test_a_page_in_sources_shows_its_address_on_one_line_cut_short():
     """Under the page's title its address, not the section's name: one line, the scheme left off
     as a browser's address bar does, cut with an ellipsis where it runs out of room, the whole
     address on hover. A page with no web address has no second line."""
-    rows = _by_class(_card(press=[["button.tab", 3]]), "row-box")
+    rows = _by_class(_card(press=[["button.tab", 2]]), "row-box")
     assert [[_text(u) for u in _by_class(r, "src-url")] for r in rows] == [["www.servicenow.com/docs/y"], ["www.servicenow.com/docs/z"]]
     assert [u.get("title") for r in rows for u in _by_class(r, "src-url")] == ["https://www.servicenow.com/docs/y", "https://www.servicenow.com/docs/z"]
     assert "Procedure" not in _text(rows[0]) and not _by_class(rows[0], "row-note")
     local = {**_CARD["sources"][0], "url": ""}
-    (row,) = _by_class(_card(press=[["button.tab", 3]], sources=[local]), "row-box")
+    (row,) = _by_class(_card(press=[["button.tab", 2]], sources=[local]), "row-box")
     assert not _by_class(row, "src-url")
     url = _rule(_style(), ".src-url")
     for part in ("display: block", "white-space: nowrap", "overflow-x: clip", "text-overflow: ellipsis"):
         assert part in url, part
-
-
-def _row(li: ET.Element) -> ET.Element:
-    (row,) = [c for c in li if _has(c, "tbl")]
-    return row
-
-
-@needs_node
-def test_the_tables_hang_from_one_another_as_the_schema_map_draws_them():
-    """A tree, as ServiceNow's schema map and table hierarchy show tables: each under the table
-    it extends or points to, named by its label and its name, the way the docs write
-    "Task SLA [task_sla]"."""
-    root = _card(press=[["button.tab", 1]])
-    (tree,) = _by_class(root, "schema")
-    assert tree.tag == "ul"
-    (top,) = list(tree)
-    assert [_text(n) for n in _by_class(_row(top), "tbl-label")] == ["SLA definition"]
-    assert [_text(n) for n in _by_class(_row(top), "nm")] == ["contract_sla"]
-    assert not _by_class(_row(top), "tbl-how")  # a root hangs from nothing
-    (kids,) = [c for c in top if c.tag == "ul"]
-    (child,) = list(kids)
-    assert [_text(n) for n in _by_class(_row(child), "tbl-label")] == ["Task SLA"]
-    assert [_text(n) for n in _by_class(_row(child), "tbl-how")] == ["references"]
-    extending = _card(press=[["button.tab", 1]], tables=[
-        {"name": "task", "label": "Task", "parent": "", "extends": False, "source": 1},
-        {"name": "incident", "label": "Incident", "parent": "task", "extends": True, "source": 1},
-    ])  # fmt: skip
-    assert [_text(n) for n in _by_class(extending, "tbl-how")] == ["extends"]
-
-
-@needs_node
-def test_the_properties_are_a_table_of_name_default_and_description():
-    """As the docs' own property tables: one row a property, its name, default value and what
-    it does in columns, with headers a screen reader reads with each cell."""
-    root = _card(press=[["button.tab", 2]])
-    (table,) = _by_class(root, "props")
-    assert table.tag == "table"
-    heads = list(table.iter("th"))
-    assert [_text(h) for h in heads] == ["Name", "Default", "Description"]
-    assert all(h.get("scope") == "col" for h in heads)
-    (row,) = list(table.find("tbody"))
-    assert [_text(td) for td in row] == [
-        "com.snc.sla.workflow.run_for_breached", "false",
-        "Runs the workflow for a task SLA that is already breached when it attaches.",
-    ]  # fmt: skip
-    # every value in one text, as a field's value is: the card's sans, ink, regular weight; the
-    # name in code type and the description in grey were three looks for one kind of thing
-    css = _style()
-    assert "font: inherit" in _rule(css, ".props .nm, .props .dv") and "color: inherit" in _rule(css, ".props .nm, .props .dv")
-    assert "color: var(--ink)" in _rule(css, ".props")
-    assert not re.search(r"(?:^|[}\n])\s*\.props \.(?:pd|dv)\s*\{", css)
-    # on a phone each value says which column it is, as a step's fields name theirs
-    assert [td.get("data-label") for td in row] == ["Name", "Default", "Description"]
-    assert all([c.tag for c in td] == ["span"] for td in row)  # one value, one grid cell
-
-
-@needs_node
-def test_a_tab_is_there_only_when_it_holds_something_and_needs_no_heading():
-    """The tab names what it holds, so the box under it needs no heading of its own."""
-    both = _card(press=[["button.tab", 1]])
-    assert not _by_class(both, "tech-h") and not _by_class(both, "tech-part")
-    tables = _card(properties=[])
-    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(tables, "tab")] == ["Steps", "Tables", "Sources"]
-    props = _card(tables=[])
-    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(props, "tab")] == ["Steps", "Properties", "Sources"]
-
-
-@needs_node
-def test_the_tables_and_properties_have_nothing_to_copy():
-    """A name is read to find it in the instance, not pasted: the copy buttons had no job."""
-    for tab in (1, 2):
-        (panel,) = _by_class(_card(press=[["button.tab", tab]]), "tab-panel")
-        assert not list(panel.iter("button"))
-
-
-@needs_node
-def test_a_card_from_an_older_server_still_shows_its_tables_and_properties():
-    """Claude Desktop draws an old answer's card again with the panel it has now."""
-    old = {"tech": [
-        {"name": "task_sla", "value": "", "note": "one record per SLA timer on a task", "source": 1},
-        {"name": "com.snc.sla.workflow.run_for_breached", "value": "true", "note": "", "source": 2},
-    ]}  # fmt: skip
-    root = _card(press=[["button.tab", 1]], tables=None, properties=None, **old)
-    assert [_text(n) for n in _by_class(_by_class(root, "schema")[0], "nm")] == ["task_sla"]
-    root = _card(press=[["button.tab", 2]], tables=None, properties=None, **old)
-    assert [_text(n) for n in _by_class(_by_class(root, "props")[0], "nm")] == ["com.snc.sla.workflow.run_for_breached"]
 
 
 @needs_node
@@ -1210,7 +1188,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     when the host's context arrives after the first draw."""
     root = _card(context={"locale": "nb-NO"}, language="nb")  # an older server
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
-    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "Tables", "Properties", "Sources"]
+    assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "How it works", "Sources"]
     row = _by_class(root, "step-row")[0]
     assert [b for b in row.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
 
@@ -1254,7 +1232,7 @@ def test_the_tabs_stay_on_one_line_and_scroll_sideways():
 
 @needs_node
 def test_a_page_opens_from_an_arrow_named_for_screen_readers():
-    root = _card(press=[["button.tab", 3]])
+    root = _card(press=[["button.tab", 2]])
     opens = [b for b in root.iter("button") if (b.get("aria-label") or "").startswith("Open page: ")]
     assert [b.get("aria-label") for b in opens] == ["Open page: Create an SLA definition", "Open page: SLA conditions"]
     assert all(_text(b) == "" and b.find(".//svg") is not None for b in opens)
@@ -1319,7 +1297,7 @@ def test_the_menu_stands_in_the_step_that_goes_there():
     elsewhere = _card(steps=[{**_CARD["steps"][0], "text": "Open the form."}, *_CARD["steps"][1:]])
     (view,) = list(_by_class(elsewhere, "tab-panel")[0])
     assert [c.get("class").split()[0] for c in view] == ["ctx", "steps"]
-    assert not _by_class(_card(press=[["button.tab", 1]]), "ctx")  # the tables tab has no menu
+    assert not _by_class(_card(press=[["button.tab", 1]]), "ctx")  # how it works has no menu
     alone = _card(steps=[])
     assert _by_class(alone.find(".//header"), "ctx")
 
@@ -1439,105 +1417,22 @@ def test_the_pages_stand_on_the_card_with_a_line_between_rows():
 
 
 @needs_node
-def test_the_tables_the_properties_and_the_pages_have_no_box():
-    root = _card(press=[["button.tab", 3]])
+def test_how_it_works_and_the_pages_have_no_box():
+    root = _card(press=[["button.tab", 2]])
     (rows,) = _by_class(root, "row-boxes")
     assert "box" not in rows.get("class").split()
     assert not _by_class(root, "box")
-    for tab, kind in ((1, "schema"), (2, "props-box")):
-        tech = _card(press=[["button.tab", tab]])
-        assert _by_class(tech, kind) and not _by_class(tech, "box")
+    flow = _card(press=[["button.tab", 1]])
+    assert _by_class(flow, "flow") and not _by_class(flow, "box")
 
 
 def test_every_tab_holds_its_words_on_the_steps_edge():
-    """The steps set the edge: a 24px column for the dot, 12px, then the words. The tables put
-    their icon in that column and their names on the edge, a table under another one column
-    further in, the line from the icon above bending into it; the pages put their number in it.
-    The properties have no mark: an empty column read as a stray indent, so they keep the card's
-    padding on both sides."""
+    """The steps set the edge: a 24px column for the dot, 12px, then the words. The pages put
+    their number in that column."""
     css = _style()
-    icon = _rule(css, ".tbl > .node-icon")
-    assert "position: absolute" in icon and "width: 24px" in icon and "left: 0" in icon
-    # a table's label and name stand on the edge, a level under another one 24px further in
-    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-text")
-    # the line drops from under the icon (or, a level down, 24px left of its table's label) and
-    # bends into the label 4px short of it
-    line = _rule(css, ".schema ul > li::before")
-    assert "left: calc(11.5px + 24px * (var(--d) - 1))" in line and "width: 44px" in line
-    # it starts 4px under the icon, up through the name line and the row's foot above it
-    assert "top: calc((var(--meta) * 1.4 + var(--s1)) * -1)" in line and "height: calc(16px + var(--meta) * 1.4 + var(--s1))" in line
-    assert "left: calc(11.5px + 24px * (var(--d) - 1))" in _rule(css, ".schema ul > li:not(:last-child)::after")
     slot = _rule(css, ".src-slot")
     assert "width: 24px" in slot and "justify-content: center" in slot
     assert "gap: var(--s3)" in _rule(css, ".row-box")
-
-
-@needs_node
-def test_a_table_is_its_label_over_its_name_and_only_the_top_table_has_an_icon():
-    """A shared column for the names put them on one edge only while the labels were short: a
-    long label pushed every name right. A table is its label, and under it its name, smaller,
-    grey and in monospace, both on the row's own edge, indented with its level: every row reads
-    straight however long a label is. How it hangs stands at the right of the first line. One
-    icon, on the top table: the line from it says the rest are tables too."""
-    css = _style()
-    assert "subgrid" not in _rule(css, ".schema li") and "grid-template-columns" not in _rule(css, ".schema")
-    assert "padding-left: calc(24px + var(--s3) + 24px * var(--d))" in _rule(css, ".tbl-text")
-    assert "display: block" in _rule(css, ".tbl-label") and "line-height: 24px" in _rule(css, ".tbl-label")
-    name = _rule(css, ".tbl .nm")
-    assert "display: block" in name and "font: 400 var(--meta)/1.4 var(--mono)" in name and "color: var(--ink-2)" in name
-    root = _card(press=[["button.tab", 1]])
-    (tree,) = _by_class(root, "schema")
-    (top,) = list(tree)
-    assert top.get("style") == "--d: 0" and len(_by_class(_row(top), "node-icon")) == 1
-    (text,) = _by_class(_row(top), "tbl-text")
-    assert [c.get("class") for c in text] == ["tbl-label", "nm"]
-    (kids,) = [c for c in top if c.tag == "ul"]
-    (child,) = list(kids)
-    assert child.get("style") == "--d: 1" and not _by_class(_row(child), "node-icon")
-    # a table without a label: its name on the first line, in the label's place
-    bare = _card(press=[["button.tab", 1]], tables=[{"name": "task_sla", "label": "", "parent": "", "extends": False, "source": 1}])
-    (label,) = _by_class(_by_class(bare, "tbl")[0], "tbl-label")
-    assert _text(label) == "task_sla" and _by_class(label, "nm")
-
-
-def test_the_tables_and_properties_keep_the_cards_spacing_and_lines():
-    """The tree's rows are 32px, as the menu's are: its box keeps the card's padding to the
-    letters ((32px - capitals) / 2 of air in a row given back), and a line runs from each table
-    down to the ones that hang from it. Neither has a box: the properties are as the pages,
-    16px to the letters in a cell, a hairline between rows, the card's padding the rest."""
-    css = _style()
-    schema = _rule(css, ".schema")
-    # the first table's icon stands the card's padding under the tabs' line, as the first
-    # step's dot does: its row's 4px and the icon's own 4px in the line given back
-    assert "margin: calc(var(--s2) * -1) 0" in schema and "padding:" not in schema
-    line = _rule(css, ".schema ul > li::before")
-    for part in ("border-left", "border-bottom", "border-bottom-left-radius"):
-        assert part in line
-    assert "border-left" in _rule(css, ".schema ul > li:not(:last-child)::after")
-    props = _rule(css, ".props-box")
-    # a table with no mark: it takes the card's padding on both sides, not the steps' edge
-    assert "margin: calc(var(--s4) * -1) 0" in props and "padding" not in props
-    # the name column as wide as the longest name, up to 45%, as the fields' label column: a
-    # name broke in two beside a long description
-    assert "grid-template-columns: fit-content(45%) auto minmax(0, 1fr)" in _rule(css, ".props")
-    assert "display: contents" in _rule(css, ".props thead, .props tbody, .props tr")
-    cell = _rule(css, ".props th, .props td")
-    assert "text-box: trim-both cap alphabetic" in cell and "padding: var(--s4)" in cell
-    assert "border-top: 0.5px solid var(--line)" in _rule(css, ".props tbody td")
-    # on a phone a property reads as a step's fields do: the column's name on the left, the
-    # value on the right, every value on one edge, 16px to the letters either side of a line
-    narrow = css.split("@media (max-width: 30rem)", 1)[1]
-    assert "grid-template-columns: fit-content(40%) minmax(0, 1fr)" in _rule(narrow, ".props")
-    assert "column-gap: var(--s4)" in _rule(narrow, ".props")
-    tr = _rule(narrow, ".props tr")
-    assert "grid-template-columns: subgrid" in tr and "padding: var(--s4) 0" in tr
-    td = _rule(narrow, ".props td, .props tbody td")
-    assert "grid-template-columns: subgrid" in td and "align-items: baseline" in td
-    label = _rule(narrow, ".props td::before")
-    assert "attr(data-label)" in label and "font-weight: 500" in label and "color: var(--ink)" in label
-    assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".props td::before, .props td > span")
-    assert "display: none" in _rule(narrow, ".props td:has(> span:empty)")
-
 
 
 def test_the_card_has_24px_from_the_tabs_line_and_to_its_foot():
