@@ -3,7 +3,7 @@ the command line read it). Field descriptions are part of each tool's schema."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from snow_docs_mcp import config
 
@@ -313,6 +313,50 @@ class SummarySource(BaseModel):
     section: str = ""
     url: str = ""
     release: str = ""
+
+
+class FlowBoxIn(BaseModel):
+    id: str = Field(description="A short id for this box, used by the arrows: c1, s2.")
+    lane: str = Field(description="The lane it sits in, exactly as listed in lanes.")
+    field: str = Field(description="The field it shows, one line: State.")
+    value: str = Field(
+        description="The value the field has here, at most 24 characters, no full stop."
+    )
+    source: str = Field(description="The id of the passage that says it.")
+
+
+class FlowArrowIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from", description="The id of the box the arrow leaves.")
+    to: str = Field(description="The id of the box it points at.")
+
+
+class FlowIn(BaseModel):
+    lanes: list[str] = Field(description="The lanes, top to bottom; at most 3.")
+    boxes: list[FlowBoxIn] = Field(description="The boxes; at most 12.")
+    arrows: list[FlowArrowIn] = Field([], description="What leads to what.")
+
+
+class FlowBox(BaseModel):
+    id: str
+    lane: str
+    field: str
+    value: str
+    source: int = Field(description="The number of its row in sources.")
+
+
+class FlowArrow(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+
+
+class Flow(BaseModel):
+    lanes: list[str]
+    boxes: list[FlowBox]
+    arrows: list[FlowArrow] = []
 
 
 class SummaryResult(BaseModel):
