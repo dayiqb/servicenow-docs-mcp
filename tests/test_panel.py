@@ -1094,6 +1094,32 @@ def test_how_it_works_reads_as_a_list():
 
 
 @needs_node
+def test_how_it_works_reads_in_time_order():
+    """Column by column, as the figure reads: what sets off a value comes in that value's
+    column, before the step on from it."""
+    root = _card(press=[["button.tab", 1]])
+    (ol,) = list(_by_class(root, "flow")[0].iter("ol"))
+    assert [_text(li) for li in ol] == [
+        "Caller, State New, sets off SLA, Stage In progress",
+        "SLA, Stage In progress, then Stage Paused",
+        "Assigned to, State On Hold, sets off SLA, Stage Paused",
+        "SLA, Stage Paused, then Stage In progress",
+        "Assigned to, State In Progress, sets off SLA, Stage In progress",
+        "SLA, Stage In progress, then Stage Completed",
+        "Assigned to, State Resolved, sets off SLA, Stage Completed",
+    ]
+
+
+@needs_node
+def test_how_it_works_without_arrows_lists_the_boxes():
+    boxes = [{**b.model_dump(), "source": 2} for b in SLA.boxes if b.id in ("c1", "s1")]
+    flow = {"lanes": ["Caller", "SLA"], "boxes": boxes, "arrows": []}
+    root = _card(flow=flow, press=[["button.tab", 1]])
+    (ol,) = list(_by_class(root, "flow")[0].iter("ol"))
+    assert [_text(li) for li in ol] == ["Caller, State New", "SLA, Stage In progress"]
+
+
+@needs_node
 def test_a_card_without_a_flow_has_no_how_it_works_tab():
     """A task that sets up nothing that runs has steps and pages only; the tab names what it
     holds, so the box under it needs no heading."""
@@ -1573,21 +1599,90 @@ def _flow_flows():
     return SLA, UP
 
 
+def _shape(lanes, boxes, arrows):
+    """A flow of plain boxes: `boxes` is (id, lane) pairs, `arrows` (from, to) pairs."""
+    from snow_docs_mcp.results import FlowIn
+
+    return FlowIn.model_validate(
+        {
+            "lanes": lanes,
+            "boxes": [
+                {"id": i, "lane": lane, "field": "State", "value": "x", "source": "x"}
+                for i, lane in boxes
+            ],
+            "arrows": [{"from": a, "to": b} for a, b in arrows],
+        }
+    )
+
+
+def _harder_flows():
+    # a tie across three lanes, pushed right by a chain in the top lane and one in the bottom
+    tie = _shape(
+        ["A", "B", "C"],
+        [("a0", "A"), ("a1", "A"), ("b1", "B"), ("c0", "C"), ("c1", "C"), ("c2", "C")],
+        [("a0", "a1"), ("a1", "b1"), ("c1", "b1"), ("c0", "c1"), ("c1", "c2")],
+    )
+    # a long chain in one lane ties to the middle of a short one and pushes the rest right
+    pushed = _shape(
+        ["A", "B"],
+        [("a0", "A"), ("a1", "A"), ("a2", "A"), ("b0", "B"), ("b1", "B"), ("b2", "B"), ("b3", "B")],
+        [("a0", "a1"), ("a1", "a2"), ("b0", "b1"), ("b1", "b2"), ("b2", "b3"), ("b3", "a1")],
+    )
+    return tie, pushed
+
+
 @needs_node
-def test_flow_columns_match_the_server():
+@pytest.mark.parametrize("which", ["sla", "up", "tie", "pushed"])
+def test_flow_columns_match_the_server(which):
     """The panel places a box in the column flow.py's columns() gives it, and within a lane the
     boxes stand left to right in that order: the two copies of the rule cannot drift apart."""
-    from snow_docs_mcp.flow import columns
+    from snow_docs_mcp.flow import columns, shape_problem
 
-    for flow in _flow_flows():
-        layout = _flow(flow, 650)
-        assert {b["id"]: b["col"] for b in layout["boxes"]} == columns(flow)
-        lane_of = {b.id: b.lane for b in flow.boxes}
-        for lane in flow.lanes:
-            row = sorted(
-                (b for b in layout["boxes"] if lane_of[b["id"]] == lane), key=lambda b: b["x"]
-            )
-            assert [b["col"] for b in row] == sorted(b["col"] for b in row)
+    flow = dict(zip(["sla", "up", "tie", "pushed"], [*_flow_flows(), *_harder_flows()]))[which]
+    assert shape_problem(flow) == ""
+    layout = _flow(flow, 650)
+    assert {b["id"]: b["col"] for b in layout["boxes"]} == columns(flow)
+    lane_of = {b.id: b.lane for b in flow.boxes}
+    for lane in flow.lanes:
+        row = sorted((b for b in layout["boxes"] if lane_of[b["id"]] == lane), key=lambda b: b["x"])
+        assert [b["col"] for b in row] == sorted(b["col"] for b in row)
+
+
+@needs_node
+def test_flow_leaves_out_an_arrow_to_no_box():
+    """The server refuses such an arrow; the panel still draws the rest as if it were not sent."""
+    sla, _ = _flow_flows()
+    data = sla.model_dump(by_alias=True)
+    data["arrows"].append({"from": "c1", "to": "ghost"})
+    data["arrows"].append({"from": "ghost", "to": "s4"})
+    stray = _flow(type(sla).model_validate(data), 650)
+    clean = _flow(sla, 650)
+    assert stray["boxes"] == clean["boxes"] and stray["arrows"] == clean["arrows"]
+
+
+@needs_node
+def test_flow_breaks_a_word_wider_than_its_box():
+    """A name wider than its box breaks after "_" or "." where it can, else between letters:
+    it wraps and the box grows, and no line is wider than the box's text."""
+    sla, _ = _flow_flows()
+    data = sla.model_dump(by_alias=True)
+    words = {
+        "s4": "u_sla_definition_stage",
+        "s2": "abcdefghijklmnopqrstuvwx",
+        "a3": "sla.stage.paused",
+    }
+    for b in data["boxes"]:
+        b["value"] = words.get(b["id"], b["value"])
+    layout = _flow(type(sla).model_validate(data), 328)
+    assert layout["turned"] is True
+    box = {b["id"]: b for b in layout["boxes"]}
+    assert box["s4"]["value"] == ["u_sla_", "definition_", "stage"]
+    assert box["s2"]["value"] == ["abcdefghijk", "lmnopqrstuv", "wx"]
+    assert box["a3"]["value"] == ["sla.stage.", "paused"]
+    for b in layout["boxes"]:
+        for line in b["field"] + b["value"]:
+            assert len(line) * 6.5 <= b["w"] - 2 * 8, (b["id"], line)
+    assert box["s4"]["h"] >= (1 + 3) * 16 + 16
 
 
 @needs_node
@@ -1664,7 +1759,8 @@ def test_flow_svg_says_only_lanes_fields_and_values():
         weight = {"flow-name": "400", "flow-field": "300", "flow-value": "500"}
         for t in texts:
             assert t.get("font-weight") == weight[t.get("class")], ET.tostring(t)
-        assert figure.get("role") == "img"
+        # the host is aria-hidden and the hidden list says it all: the figure has no role
+        assert figure.get("role") is None
 
 
 @needs_node

@@ -1229,6 +1229,13 @@ function svg(tag, attrs, ...kids) {
 const FLOW = { gap: 24, lanePad: 16, rowGap: 32, head: 24, nameY: 9, padWide: 10, padTurned: 8, line: 16, minBox: 40, narrow: 86 };
 const FLOW_FONT = { name: 400, field: 300, value: 500 };
 
+// The flow with only the arrows that join two of its boxes: the server refuses any other, and
+// one that slipped through would send flowColumns' root() to an id that is not there.
+function flowKnown(flow) {
+  const ids = new Set(flow.boxes.map((b) => b.id));
+  return { ...flow, arrows: (flow.arrows || []).filter((a) => ids.has(a.from) && ids.has(a.to)) };
+}
+
 function flowColumns(flow) {
   const laneOf = Object.fromEntries(flow.boxes.map((b) => [b.id, b.lane]));
   const up = new Map(flow.boxes.map((b) => [b.id, b.id]));
@@ -1245,12 +1252,30 @@ function flowWrap(text, font, width, measure) {
   const out = []; let line = "";
   for (const word of String(text).split(" ")) {
     const next = line ? line + " " + word : word;
-    if (line && measure(next, font) > width) { out.push(line); line = word; } else line = next;
+    if (measure(next, font) <= width) { line = next; continue; }
+    if (line) out.push(line);
+    const parts = flowBreak(word, font, width, measure);
+    line = parts.pop(); out.push(...parts);
   }
   return line ? [...out, line] : out;
 }
 
+// A word wider than the box, such as u_sla_definition_stage, breaks after the last "_" or "."
+// that fits, else after the last letter that fits, so it wraps and the box grows.
+function flowBreak(word, font, width, measure) {
+  const out = [];
+  while (word.length > 1 && measure(word, font) > width) {
+    let fit = 1;
+    while (fit < word.length - 1 && measure(word.slice(0, fit + 1), font) <= width) fit++;
+    const mark = Math.max(word.lastIndexOf("_", fit - 1), word.lastIndexOf(".", fit - 1)) + 1;
+    const cut = mark || fit;
+    out.push(word.slice(0, cut)); word = word.slice(cut);
+  }
+  return [...out, word];
+}
+
 function flowLayout(flow, width, measure) {
+  flow = flowKnown(flow);
   const F = FLOW, family = getComputedStyle(document.body).fontFamily || "sans-serif";
   const font = (weight) => `${weight} 12px ${family}`;
   const lanes = flow.lanes, laneAt = Object.fromEntries(lanes.map((l, i) => [l, i]));
@@ -1283,7 +1308,6 @@ function flowLayout(flow, width, measure) {
   // whichever way that lies: a reply to an earlier lane points up (or left, turned)
   const arrows = flow.arrows.map((a) => {
     const s = at[a.from], t = at[a.to];
-    if (!s || !t) return null;
     const along = laneOf[a.from] === laneOf[a.to];
     let d;
     if (turned ? !along : along) {
@@ -1294,7 +1318,7 @@ function flowLayout(flow, width, measure) {
       d = t.y > s.y ? `M${xx} ${s.y + s.h}V${t.y - 2}` : `M${xx} ${s.y}V${t.y + t.h + 2}`;
     }
     return { from: a.from, to: a.to, d };
-  }).filter(Boolean);
+  });
   return { turned, width, height, names, rules, boxes, arrows };
 }
 
@@ -1304,7 +1328,8 @@ function flowSvg(flow, width, measure) {
   const L = flowLayout(flow, width, measure), F = FLOW;
   const head = svg("marker", { id: "flow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" },
     svg("path", { class: "flow-head", d: "M1 1L9 5L1 9" }));
-  const figure = svg("svg", { class: "flow-figure", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}`, role: "img" }, svg("defs", {}, head));
+  // no role: the host is aria-hidden, and the hidden list before it says what the figure shows
+  const figure = svg("svg", { class: "flow-figure", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}` }, svg("defs", {}, head));
   for (const r of L.rules) figure.append(svg("line", { class: "flow-rule", ...r }));
   for (const n of L.names) figure.append(svg("text", { class: "flow-name", x: n.x, y: n.y, "text-anchor": n.anchor, "font-size": 12, "font-weight": FLOW_FONT.name, text: n.text }));
   for (const a of L.arrows) figure.append(svg("path", { class: "flow-arrow", d: a.d, "marker-end": "url(#flow-head)" }));
@@ -1318,15 +1343,20 @@ function flowSvg(flow, width, measure) {
   return figure;
 }
 // The How it works tab: the hidden list, then the figure drawn into its host at the host's width.
+// The list reads in time order, as the figure does: column by column, and in a column what sets
+// off a value before the step on from it. With no arrows it names the boxes.
 function flowView(flow, T) {
+  const known = flowKnown(flow), col = flowColumns(known);
   const box = Object.fromEntries(flow.boxes.map((b) => [b.id, b]));
-  const say = (b) => b.field + " " + b.value;
-  const arrows = (flow.arrows || []).filter((a) => box[a.from] && box[a.to]);
-  const across = arrows.filter((a) => box[a.from].lane !== box[a.to].lane), along = arrows.filter((a) => box[a.from].lane === box[a.to].lane);
-  const list = el("ol", { class: "sr" }, [
-    ...across.map((a) => el("li", { text: T("setsOff", box[a.from].lane + ", " + say(box[a.from]), box[a.to].lane + ", " + say(box[a.to])) })),
-    ...along.map((a) => el("li", { text: T("then", box[a.from].lane, say(box[a.from]), say(box[a.to])) })),
-  ]);
+  const say = (b) => b.field + " " + b.value, along = (a) => box[a.from].lane === box[a.to].lane;
+  const laneAt = Object.fromEntries(flow.lanes.map((l, i) => [l, i]));
+  const arrows = [...known.arrows].sort((a, b) => col[a.from] - col[b.from] || col[a.to] - col[b.to] || along(a) - along(b));
+  const boxes = [...flow.boxes].sort((a, b) => col[a.id] - col[b.id] || laneAt[a.lane] - laneAt[b.lane]);
+  const list = el("ol", { class: "sr" }, arrows.length
+    ? arrows.map((a) => el("li", { text: along(a)
+      ? T("then", box[a.from].lane, say(box[a.from]), say(box[a.to]))
+      : T("setsOff", box[a.from].lane + ", " + say(box[a.from]), box[a.to].lane + ", " + say(box[a.to])) }))
+    : boxes.map((b) => el("li", { text: b.lane + ", " + say(b) })));
   const host = el("div", { class: "flow-host", "aria-hidden": "true" });
   let drawn = 0;
   const draw = () => {
