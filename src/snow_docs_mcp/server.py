@@ -273,7 +273,8 @@ _apps.add_html_resource(
     panel_html(),
     name="ServiceNow Docs results",
     description="Search results and release comparisons from the ServiceNow docs, to read in place.",
-    prefers_border=True,
+    # The page draws its own frame: Claude Desktop's put it 12px inside, 36px from the text.
+    prefers_border=False,
 )
 
 mcp = MCPServer(

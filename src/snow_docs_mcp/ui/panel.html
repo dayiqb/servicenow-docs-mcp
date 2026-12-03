@@ -46,8 +46,11 @@
 * { box-sizing: border-box; }
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 body {
-  /* The host draws the frame around the panel: no background of our own, and room for what
-     the host lays over the panel's edges (safeAreaInsets, set from the host's context). */
+  /* The page draws its own frame and asks the host for none (prefersBorder false): Claude
+     Desktop's frame stood the page 12px inside it, so the text sat 36px from the edge, not the
+     24 the card is measured to. The frame is the host's line and large radius round the host's
+     background, with room for what the host lays over the panel's edges (safeAreaInsets, set
+     from the host's context). */
   --pad: var(--s6); margin: 0;
   /* Corners nest by the rule: a box's radius is the one round it less the space between their
      edges (Cloud Four, "The math behind nesting rounded corners"). Where that comes to 0 or less,
@@ -57,7 +60,7 @@ body {
   --radius-frame: var(--border-radius-lg, 14px);
   --radius-lg: max(12px, calc(var(--radius-frame) - var(--pad)));
   padding: calc(var(--s4) + var(--safe-top, 0px)) calc(var(--pad) + var(--safe-right, 0px)) calc(var(--s6) + var(--safe-bottom, 0px)) calc(var(--pad) + var(--safe-left, 0px));
-  background: transparent; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-frame); color: var(--ink);
   font: 400 var(--body)/1.55 var(--sans); font-feature-settings: "kern", "liga", "calt";
   text-rendering: optimizeLegibility; overflow-wrap: break-word;
 }
@@ -179,7 +182,7 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    and the open step is a box under its name, its text the title, its fields folding under it. */
 .task-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline;
   margin: 0 calc(var(--pad) * -1); margin-top: var(--s2); padding-inline: var(--pad); }
-.task-head h1 { font: 600 var(--title)/1.4 var(--sans); text-wrap: balance; }
+.task-head h1 { font: 600 var(--body)/1.4 var(--sans); text-wrap: balance; }
 /* Wherever text meets the edge of a box on the card, its line is trimmed to its capitals and
    its baseline, so the space set is the space seen. Controls keep their boxes: their text is
    centred in a fixed height and reads even already. The title's capitals stand as far from
@@ -267,7 +270,11 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg);
   color: var(--ink-2); font: 500 var(--meta)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dot svg { width: 12px; height: 12px; }
-.step-text { min-width: 0; max-width: var(--prose); color: var(--ink-2); font: 300 var(--body)/1.5 var(--sans); }
+/* 14px, a step under the answer in the chat. Trimmed to its capitals and its last baseline,
+   with (24px - capitals) / 2 over and under: one line stands as tall as the 24px dot, its
+   capitals on the dot's middle, and the row keeps the same air under its last baseline
+   however many lines it has. */
+.step-text { min-width: 0; max-width: var(--prose); text-box: trim-both cap alphabetic; padding-block: calc((24px - 1cap) / 2); color: var(--ink-2); font: 300 var(--secondary)/1.5 var(--sans); }
 .step-text .ui { font-weight: 400; }
 .step-text .cite { position: relative; } /* above the row's target */
 .step-row:hover .step-text { color: var(--ink); }
@@ -294,13 +301,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    the card was a frame in a frame. A step with neither has no body. */
 .step-body { margin: 0 calc(24px + var(--s3)); } /* as far in from the right as from the left */
 .step-card > * + * { border-top: 0.5px solid var(--line); }
-/* Its first letters 24px under the sentence's baseline (the row's 10px, the 6px of the
-   sentence's line under its baseline, and 8px), and 32px from its last letters to the next
-   step's capitals, as from step to step: closer to its own sentence than to the next (24
-   under the fields read tight). The path's 32px
+/* Its first letters 24px under the sentence's baseline: the sentence keeps (24px - capitals) / 2
+   under it and the row 10px, (44px - capitals) / 2 in all, and the rest is set here. From its
+   last letters to the next step's capitals is about what it is from step to step, 44px less
+   the capitals: closer to its own sentence than to the next (24 under the fields read tight).
+   Both are 14px text, so the capitals here are the sentence's. The path's 32px
    rows hold (32px - capitals) / 2 of air over and under their letters, given back. */
-.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--s2) - var(--air)); padding: 0 0 calc(var(--s4) - var(--air)); }
-.fields > .field:first-child { padding-top: var(--s2); }
+.step-card > .ctx { --air: calc((32px - 1cap) / 2); margin-top: calc(var(--s6) - (44px - 1cap) / 2 - var(--air)); padding: 0 0 calc(var(--s4) - var(--air)); }
+.fields > .field:first-child { font-size: var(--secondary); padding-top: calc(var(--s6) - (44px - 1cap) / 2); }
 /* The fields a step fills, as label and value: the label as the form shows it, Required in
    words under it, and on the right what to set, so a glance down the right side reads every
    change the step makes. Nothing here looks like an input, since nothing here can be typed in.
@@ -309,14 +317,15 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    each field's text is trimmed to its capitals and its baseline, so 16px in a field reads as
    16px either side of a line. */
 .fields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); }
-.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: baseline; padding: var(--s4) 0; }
+.field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: var(--s4); align-items: start; padding: var(--s4) 0; }
 .field + .field { border-top: 0.5px solid var(--line); }
 .field > dt, .field > dd { text-box: trim-both cap alphabetic; }
 /* Where text ends a box, its last line is trimmed to the descenders, not the baseline, so the
    card's padding at the foot is measured to the letters as drawn: the p of a last label hung
    3.5px into it, against the grey row at the end of a path. */
 .field:last-child > dt, .field:last-child > dd { text-box: trim-both cap text; }
-.field dt { position: relative; min-width: 0; }
+/* The label's line is 14px, as the label is, so it is trimmed to the label's own capitals. */
+.field dt { position: relative; min-width: 0; font-size: var(--secondary); line-height: 1.4; }
 /* The label as the form shows it; no Required under it, the form marks its mandatory fields. */
 .fl { color: var(--ink); font: 500 var(--secondary)/1.4 var(--sans); overflow-wrap: anywhere; }
 /* Where a field has a value or choices, its hint is a note on them: the label itself opens it,
@@ -327,6 +336,14 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    transparent outline, which forced colours draw, keeps its edge there. */
 .tip { position: relative; text-decoration: underline dotted 1px; text-decoration-color: var(--ink-2); text-underline-offset: 3px; cursor: help; }
 .tip::after { content: ""; position: absolute; inset: calc(var(--s1) * -1); }
+/* A label with a note is a button, and a button's baseline is its last line: a label that
+   wrapped set its second line beside the value's first. A block trimmed to its own capitals
+   instead, so its top is its first capitals, as the value's is; the last field's to its
+   descenders, as the text around it. */
+.field .tip { display: block; width: fit-content; text-align: left; text-box: trim-both cap alphabetic; }
+.field:last-child .tip { text-box: trim-both cap text; }
+/* Trimmed, a label is only as tall as its capitals: its target reaches 24px high again. */
+.field .tip::after { inset: calc((24px - 1cap) / -2) calc(var(--s1) * -1); }
 .tip:hover, .tip:focus-visible { text-decoration-color: var(--ink); }
 .tip-text { display: none; position: absolute; left: 0; bottom: calc(100% + var(--s2)); z-index: 2; width: max-content; max-width: min(18rem, calc(100vw - 5rem));
   padding: var(--s2) var(--s3); border-radius: var(--radius-sm); outline: 1px solid transparent; background: var(--ink); color: var(--bg); font: 400 var(--meta)/1.4 var(--sans); }
@@ -405,8 +422,8 @@ button.cite:hover { color: var(--ink); text-decoration: underline; text-underlin
   .ctx { grid-template-columns: minmax(0, 1fr); } .ctx.box { padding-top: var(--s2); } .ctx dt { line-height: 1.4; }
   /* the label over the path: its letters 24px under the tabs' line */
   .steps-view > .ctx { margin-top: 0; } .steps-view > .ctx dt { text-box: trim-both cap alphabetic; }
-  /* in a step the label over the path, its letters 16px under the sentence's baseline */
-  .step-card > .ctx { margin-top: var(--s2); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
+  /* in a step the label over the path, its letters 24px under the sentence's baseline */
+  .step-card > .ctx { margin-top: calc(var(--s6) - (44px - 1cap) / 2); } .step-card > .ctx dt { text-box: trim-both cap alphabetic; }
   /* the foot is 20px here, set for text, whose letters end about 4px over the line: a figure
      ends on a box's edge, so it takes those 4px back and stands 24px over the foot */
   .flow-host { margin-bottom: var(--s1); }

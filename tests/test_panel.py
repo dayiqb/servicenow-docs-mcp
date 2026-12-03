@@ -112,12 +112,19 @@ def test_the_page_has_the_basics_of_an_accessible_document():
     assert 'aria-live="polite"' in html and "color-scheme" in html
 
 
-def test_the_page_sits_in_the_hosts_own_frame():
-    """MCP Apps hosts draw the frame around a widget: the page paints no background of its own,
-    takes the host's colours where it sends them, and keeps clear of what the host covers."""
+def test_the_card_draws_its_own_frame_and_asks_the_host_for_none():
+    """Claude Desktop's frame put the page 12px inside it, so the text stood 36px from the edge,
+    not the 24 the card is measured to. The resource asks the host for no border or background
+    (prefersBorder false), and the page draws the frame: the host's line and large radius round
+    the host's background. It takes the host's colours where it sends them, and keeps clear of
+    what the host covers."""
+    (listed,) = [r for r in _run(lambda c: c.list_resources()).resources if str(r.uri) == PANEL_URI]
+    assert listed.meta == {"ui": {"prefersBorder": False}}
     html = panel_html()
     body = re.search(r"\bbody \{([^}]*)\}", html).group(1)
-    assert "background: transparent" in body
+    assert "background: var(--bg)" in body and "transparent" not in body
+    assert "border: 1px solid var(--line)" in body
+    assert "border-radius: var(--radius-frame)" in body
     assert "var(--color-border-default" in html  # the name some hosts send for the line colour
     assert "safeAreaInsets" in html
     # the narrow layout keeps them too: a phone is where the host covers the most
@@ -921,8 +928,52 @@ def test_the_open_step_reads_heavier_than_the_others():
     shown = _rule(css, '.step-head[aria-expanded="true"] + .step-text')
     assert "color: var(--ink)" in shown and "font-weight: 600" in shown
     assert "font-weight: 600" in _rule(css, '.step-head[aria-expanded="true"] + .step-text .ui')
-    assert "font: 300 var(--body)/1.5 var(--sans)" in _rule(css, ".step-text")
     assert "font-weight: 400" in _rule(css, ".step-text .ui")
+
+
+def test_a_label_on_two_lines_starts_level_with_its_value():
+    """Lined up on their baselines, a label that wrapped (Duration type, on a phone) set its
+    second line beside the value's first: a label with a note is a button, and a button's
+    baseline is its last line. Both are trimmed to their own 14px capitals, so their tops are
+    their first capitals: lined up at the start, the first lines read across."""
+    css = _style()
+    field = _rule(css, ".field")
+    assert "align-items: start" in field and "baseline" not in field
+    assert "text-box: trim-both cap alphabetic" in _rule(css, ".field > dt, .field > dd")
+    # the label's line is trimmed to 14px capitals, its own, not the card's 16px: 1.4px lower
+    dt = _rule(css, ".field dt")
+    assert "font-size: var(--secondary)" in dt and "line-height: 1.4" in dt
+    # a label with a note is a button, whose baseline is its last line: a block trimmed to its
+    # own capitals instead, so its first line is its top; the last field's to its descenders
+    tip = _rule(css, ".field .tip")
+    for part in (
+        "display: block",
+        "width: fit-content",
+        "text-align: left",
+        "text-box: trim-both cap alphabetic",
+    ):
+        assert part in tip, part
+    assert "text-box: trim-both cap text" in _rule(css, ".field:last-child .tip")
+    # trimmed, a label is only as tall as its capitals: its target reaches 24px high again
+    assert "inset: calc((24px - 1cap) / -2) calc(var(--s1) * -1)" in _rule(css, ".field .tip::after")
+
+
+def test_the_card_reads_a_step_under_the_chat():
+    """At 16px a step was as large as the answer in the chat beside it. The card is what the
+    answer points to, so it reads one step under it: the steps 14px, as the fields, the tabs and
+    the sources already were, and the title 16px. A step's sentence is trimmed to its capitals
+    and its baseline, with (24px - capitals) / 2 over and under: its capitals stand on the
+    middle of its 24px dot, and the air under its last baseline is the same for any number of
+    lines."""
+    css = _style()
+    text = _rule(css, ".step-text")
+    assert "font: 300 var(--secondary)/1.5 var(--sans)" in text
+    assert "text-box: trim-both cap alphabetic" in text
+    assert "padding-block: calc((24px - 1cap) / 2)" in text
+    assert "font: 600 var(--body)/1.4 var(--sans)" in _rule(css, ".task-head h1")
+    assert "var(--body)" not in "".join(
+        _rule(css, s) for s in (".fl", ".val", ".row-text", ".tab", ".ctx dd")
+    )
 
 
 @needs_node
@@ -1193,10 +1244,10 @@ def test_a_page_in_sources_shows_its_address_on_one_line_cut_short():
 def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     """A box in the card was a frame in a frame: the open step's fields stand on the card, on
     the step's edge, the pairs read across with a thin line between them. 24px from the
-    sentence's baseline to the first label's capitals (the row's 10px, the line's 6px under its
-    baseline and 8px), and 32px from the last field to the next step's capitals, as from step to
-    step: closer to its own sentence than to the next. 16 and 42 read backwards; 24 under the
-    fields read tight."""
+    sentence's baseline to the first label's capitals (the sentence's (24px - capitals) / 2 and
+    the row's 10px under it, and the rest), and about 34px from the last field to the next
+    step's capitals, as from step to step: closer to its own sentence than to the next. 16 and
+    42 read backwards; 24 under the fields read tight."""
     root = _card(press=[["button.step-head", 1]])
     (body,) = _by_class(root, "step-body")
     (card,) = list(body)
@@ -1207,7 +1258,10 @@ def test_an_open_step_holds_its_fields_on_its_edge_with_no_box():
     # the dot's column and its gap on the right too, so the lines between fields sit centred
     assert "margin: 0 calc(24px + var(--s3))" in _rule(css, ".step-body")
     assert not re.search(r"(?:^|[}\n])\s*\.step-card\s*\{", css)  # no frame, no padding of its own
-    assert "padding-top: var(--s2)" in _rule(css, ".fields > .field:first-child")
+    # 24px under the sentence's baseline: it keeps (44px - capitals) / 2 with its row, both 14px
+    first = _rule(css, ".fields > .field:first-child")
+    assert "font-size: var(--secondary)" in first
+    assert "padding-top: calc(var(--s6) - (44px - 1cap) / 2)" in first
 
 
 @needs_node
@@ -1331,19 +1385,22 @@ def test_the_menu_stands_in_the_step_that_goes_there():
 
 
 def test_the_menu_in_a_step_stands_under_its_sentence_as_the_fields_do():
-    """The path stands under the sentence of the step that goes there, its letters 16px under the
+    """The path stands under the sentence of the step that goes there, its letters 24px under the
     sentence's baseline as the fields' are: a 32px row holds (32px - capitals) / 2 of air over
     its letters, given back. Where the step holds the path and fields, a thin line parts them."""
     css = _style()
     menu = _rule(css, ".step-card > .ctx")
-    for part in ("--air: calc((32px - 1cap) / 2)", "margin-top: calc(var(--s2) - var(--air))",
-                 "padding: 0 0 calc(var(--s4) - var(--air))"):
+    for part in (
+        "--air: calc((32px - 1cap) / 2)",
+        "margin-top: calc(var(--s6) - (44px - 1cap) / 2 - var(--air))",
+        "padding: 0 0 calc(var(--s4) - var(--air))",
+    ):
         assert part in menu, part
     assert "border-top: 0.5px solid var(--line)" in _rule(css, ".step-card > * + *")
     assert ".step-card .path-tree" not in css and ".step-card .path-toggle" not in css
-    # on a phone the label stands over the path, trimmed, its letters on the same 16px
+    # on a phone the label stands over the path, trimmed, its letters on the same 24px
     narrow = css.split("@media (max-width: 30rem)", 1)[1]
-    assert "margin-top: var(--s2)" in _rule(narrow, ".step-card > .ctx")
+    assert "margin-top: calc(var(--s6) - (44px - 1cap) / 2)" in _rule(narrow, ".step-card > .ctx")
     assert "text-box: trim-both cap alphabetic" in _rule(narrow, ".step-card > .ctx dt")
 
 
