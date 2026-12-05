@@ -21,6 +21,8 @@ How to work:
    `snow_docs_compare`.
 4. Answer only from what the tools returned. Do not fill gaps from memory. If the docs do not
    cover the question, or cover another release or product, say so.
+5. Do not call snow_docs_summary: return the steps, the form fields and their passage ids, and
+   the main conversation draws the card.
 
 Your report:
 

@@ -227,7 +227,7 @@ class SummaryFieldIn(BaseModel):
     value: str = Field(
         "",
         description="What to set here for this user's task, as the form shows it: a pick from the "
-        "choices or the text to type. Never empty: ask the user first for what you cannot tell.",
+        "choices or the text to type. Empty where you cannot tell: the card asks the user.",
     )
     options: list[str] = Field(
         [],

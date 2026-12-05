@@ -191,10 +191,10 @@ def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer
     assert "as the form shows them" in tool.description
     # the names on screen in bold, as the docs set them, so the card can make them stand out
     assert "**bold**" in tool.description
-    # the card shows the end result: each field's value for this user's task, and Claude asks
-    # first for what it cannot tell, instead of handing the pick back as a list
-    assert "for this user's task" in tool.description and "ask the user" in tool.description
-    assert "leave the value empty" not in tool.description
+    # the card shows the end result: each field's value for this user's task; what Claude
+    # cannot tell it leaves empty, and the card asks the user, never the chat first
+    assert "for this user's task" in tool.description and "ask the user" not in tool.description
+    assert "leave the value empty" in tool.description and "the card asks" in tool.description
     assert tool.annotations.model_dump(exclude_none=True).get("read_only_hint") is True
 
 
@@ -210,8 +210,9 @@ def test_the_answer_rules_end_an_answer_with_the_card():
     assert "how it runs" in said and "tables and properties" not in said
     (tool,) = [t for t in manifest["tools"] if t["name"] == "snow_docs_summary"]
     assert "tables" not in tool["description"] and "how it runs" in tool["description"]
-    # the card shows the end result: fill each field for the user's task, ask for what is missing
-    assert "for the user's task" in rule and "ask the user" in rule
+    # fill each field for the user's task; leave what is missing empty: the card asks for it
+    assert "for the user's task" in rule and "ask the user first" not in rule
+    assert "leave a value empty" in rule and "the card asks" in rule
 
 
 def test_readme_tells_about_the_card_and_the_pages_in_the_browser_pane():
@@ -244,16 +245,20 @@ def test_a_field_the_docs_give_a_value_for_carries_no_other_choices(docs):
     assert got["value"] == "SLA" and got["options"] == [] and got["choice"] is True
 
 
-def test_every_field_needs_its_value_for_the_task(docs):
-    """The card shows the end result: what to set in each field for this user's task. A field
-    with no value, whether it gives choices, a hint or nothing, is sent back: Claude fills it
-    from what it knows of the user and the request, and asks the user what it cannot tell."""
-    bare = {"label": "Name", "required": True}
-    for without in (bare, {**bare, "hint": "Name that identifies it."}, {**bare, "choice": True},
-                    {**bare, "options": ["A", "B"]}):
-        r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [without]}]})
-        assert not r["ok"] and "'Name'" in r["message"] and "ask the user" in r["message"], without
-    assert call(**{**CARD, "steps": [{**STEPS[1], "fields": [{**bare, "value": "P1 resolution"}]}]})["ok"]
+def test_a_field_left_empty_is_open_on_the_card(docs):
+    """What Claude cannot tell it leaves empty: the card takes it, with the docs' choices open."""
+    field = {"label": "Duration type", "options": ["User specified", "Relative"]}
+    r = call(**{**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+    (got,) = r["steps"][0]["fields"]
+    assert r["ok"] and got["value"] == "" and got["options"] == ["User specified", "Relative"]
+    bare = call(**{**CARD, "steps": [{**STEPS[1], "fields": [{"label": "Name", "required": True}]}]})
+    assert bare["ok"] and bare["steps"][0]["fields"][0]["value"] == ""
+
+
+def test_the_researcher_never_draws_the_card():
+    """A form must not open in the middle of a delegated task: the main session draws the card."""
+    text = (Path(__file__).resolve().parents[1] / "agents/servicenow-docs-researcher.md").read_text()
+    assert "Do not call snow_docs_summary" in text
 
 
 def test_options_given_as_choice_are_taken_as_options(docs):
@@ -300,7 +305,8 @@ def test_the_tool_asks_for_the_value_for_the_task_and_the_choices_to_check_it(do
 
     tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
     props = tool.input_schema["$defs"]["SummaryFieldIn"]["properties"]
-    assert "for this user's task" in props["value"]["description"] and "ask the user" in props["value"]["description"]
+    value = props["value"]["description"]
+    assert "for this user's task" in value and "ask the user first" not in value and "Empty" in value
     assert "check" in props["options"]["description"]
 
 SLA_FLOW = _cite(SLA, lambda i: STAGE_ID if i.startswith("s") else LIFE_ID).model_dump(

@@ -166,8 +166,8 @@ When answering a ServiceNow question with them:
    snow_docs_summary: once, after the answer, with the steps, the form fields they fill and,
    when it sets up something that runs, how it runs, as the docs write them, and the id of
    each one's passage. Fill each field with the value for the user's task, from what you
-   know of them and their request; ask the user first for what you cannot tell, rather than
-   leave the choice to them on the card. Then keep the answer short and do not repeat the
+   know of them and their request; leave a value empty where you cannot tell, and do not
+   ask in the chat: the card asks the user for it. Then keep the answer short and do not repeat the
    steps: the card holds them. Not after a search or a read."""
 
 # The upgrade review recipe: the `upgrade_review` prompt, manifest.json and the
@@ -1647,8 +1647,8 @@ def snow_docs_summary(
     so they match what the instance shows; the answer in the chat is where you translate. The
     card shows the end result: give every field the value for this user's task, from what
     you know of them and their request, a pick from the docs' choices or the text to type (a
-    name, a description). Where you cannot tell, ask the user before you call this tool;
-    never leave a value empty or the pick to them. Give a list's choices as `options` so the
+    name, a description). Where you cannot tell, leave the value empty and do not ask
+    in the chat: the card asks the user for it. Give a list's choices as `options` so the
     server can check the value, and what the field is, from the docs, as `hint`. Do not
     repeat the steps in the answer: the card holds them. At most 12 steps (group a longer
     procedure into phases) and 8 fields a step.
@@ -1691,18 +1691,11 @@ def snow_docs_summary(
                     ok=False, message=f"A step shows at most {SUMMARY_MAX_FIELDS} fields."
                 )
             for f in step.fields:
-                # the card shows the end result: a value for this user's task, never the pick
-                # handed back to them; a list's choices only check it
+                # the card shows the end result: a value for this user's task; one Claude cannot
+                # tell stays empty and the card asks for it. A list's choices only check a value
                 value = f.value.strip()
-                if not value:
-                    return SummaryResult(
-                        ok=False,
-                        message=f"'{f.label}' has no value: fill in what this user should set "
-                        "here for their task, from what you know of them and their request; ask "
-                        "the user first for what you cannot tell.",
-                    )
                 choices = [str(o).strip() for o in (f.options or (f.choice if isinstance(f.choice, list) else [])) if str(o).strip()]
-                if choices and value.lower() not in {c.lower() for c in choices}:
+                if value and choices and value.lower() not in {c.lower() for c in choices}:
                     return SummaryResult(
                         ok=False,
                         message=f"'{f.label}' is '{value}', which is not one of the choices the "
