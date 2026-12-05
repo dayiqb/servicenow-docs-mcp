@@ -73,12 +73,13 @@ BUILT_IN.compare.changed_pages = [BUILT_IN["compare-page"].changed_pages[0],
 BUILT_IN.summary = { ok: true, message: "", title: "Create an SLA definition", language: "en", release: "australia",
   where: ["All", "Service Level Management", "SLA", "SLA Definitions"],
   steps: [
-    { name: "Open", text: "Navigate to **SLA Definitions** and select **New**.", source: 1, fields: [] },
+    { name: "Open", text: "Navigate to All > Service Level Management > SLA > **SLA Definitions** and select **New**.", source: 1, fields: [] },
     { name: "Fill in", text: "Fill in the fields on the form.", source: 1, fields: [
       { label: "Name", value: "P1 resolution 4h", choice: false, required: true, hint: "Name that identifies the SLA definition, e.g. Priority 1 resolution." },
       { label: "Type", value: "SLA", choice: true, required: true, hint: "" },
       { label: "Target", value: "Resolution", choice: true, options: ["Response", "Resolution"], required: true, hint: "What the SLA times: the first response or the resolution." },
-      { label: "Table", value: "Incident [incident]", choice: true, required: true, hint: "" },
+      // left open: the answer could not tell it and the user skipped the form
+      { label: "Table", value: "", choice: false, required: true, hint: "Table that determines the records tracked by the SLA. Any table that extends the task table, such as incident or change request." },
       { label: "Duration type", value: "User specified duration", choice: true, required: false, hint: "A fixed time. A relative duration is calculated from the start time by a script." },
       { label: "Schedule", value: "8-5 weekdays excluding holidays", choice: true, required: false, hint: "Time counts only within the schedule; without one, every hour counts." },
     ] },

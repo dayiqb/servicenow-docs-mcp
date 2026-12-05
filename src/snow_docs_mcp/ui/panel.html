@@ -356,15 +356,20 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
 .val, .opt { color: var(--field); font-weight: 300; } /* lighter than the label: the colour tells them apart */
 .val.own { color: var(--ink-2); font-weight: 400; }
 .field .hint { margin-top: var(--s1); color: var(--ink-2); font: 200 var(--meta)/1.4 var(--sans); font-style: italic; }
+/* A field left open shows its hint where the value stands: level with the label, no gap. */
+.field dd > .hint:first-child { margin-top: 0; }
 /* The page a step comes from: a small raised number right after its sentence, as a footnote is
-   cited, the same number the page has in Sources. Not a pill: beside the tabs' counts a pill
-   read as a count. It opens the page, is underlined on hover as a link is, and names the page
+   cited, the same number the page has in Sources, in a tiny box with a hairline edge. Not a
+   pill: beside the tabs' counts a filled pill read as a count. A link, not a button: a button is
+   a box the line may break before, and where the full stop ended a line the number fell to a
+   line of its own; a link breaks as the text does. It opens the page, is underlined on hover as a link is, and names the page
    on hover and to a screen reader. Line height 0, so the raised digit adds no height to the
    line. An inline target in a sentence is exempt from the 24px target size (WCAG 2.2, 2.5.8);
    it gets 8px of unseen target round it all the same. */
-.cite { position: relative; margin-left: 0.15em; color: var(--ink-2); font: 500 var(--meta)/0 var(--sans); font-variant-numeric: tabular-nums; vertical-align: super; }
-button.cite::after { content: ""; position: absolute; inset: calc(var(--s2) * -1); }
-button.cite:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.cite { position: relative; margin-left: 0.15em; padding: 0 var(--s1); border: 1px solid var(--rail); border-radius: 3px; color: var(--ink-2); font: 500 var(--meta)/0 var(--sans); font-variant-numeric: tabular-nums; vertical-align: super; text-decoration: none; }
+a.cite::after { content: ""; position: absolute; inset: calc(var(--s2) * -1); }
+a.cite:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+a.cite:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 /* In Sources the number heads its row, as a reference list numbers its entries. */
 .src-n { min-width: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 16px; }
 .src-slot { flex: none; display: flex; justify-content: center; width: 24px; height: 16px; margin-block: calc((1cap - 16px) / 2); font-size: var(--secondary); }
@@ -1120,7 +1125,7 @@ function showSummary(result) {
       const page = (s.title || s.id) + (s.section ? ", " + s.section : "");
       const label = T("cite", s.n, page);
       return WEB.test(String(s.url || ""))
-        ? el("button", { class: "cite", type: "button", "aria-label": label, title: label, text: String(s.n), onclick: (e) => openLink(s.url, e.currentTarget) })
+        ? el("a", { class: "cite", href: s.url, "aria-label": label, title: label, text: String(s.n), onclick: (e) => { e.preventDefault(); openLink(s.url, e.currentTarget); } })
         : el("span", { class: "cite", title: label, text: String(s.n) });
     };
     // The path stands in the box of the step that goes there, the first that names where it

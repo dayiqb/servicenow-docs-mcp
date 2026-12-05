@@ -874,25 +874,30 @@ def test_an_open_step_shows_its_fields_with_nothing_to_fold():
 @needs_node
 def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     """As footnotes are cited: a small raised number right after the sentence, the same number
-    the page has in Sources. No pill, which read as a count beside the tabs' counts; no line of
-    its own, no label. The number opens the page, names it to a screen reader and on hover, and
-    is underlined on hover as a link is."""
+    the page has in Sources, in a tiny box with a hairline edge. Not a pill, which read as a
+    count beside the tabs' counts; no line of its own, no label. The number opens the page,
+    names it to a screen reader and on hover, and is underlined on hover as a link is.
+
+    It is a link, not a button: a button is a box the line may break before, so where the full
+    stop ended a line the number fell to a line of its own. A link breaks as the text does."""
     body = _by_class(_card(), "step-row")[0]
     assert not _by_class(body, "from")
     (cite,) = _by_class(body, "cite")
-    assert cite.tag == "button" and _text(cite) == "1"
+    assert cite.tag == "a" and _text(cite) == "1" and cite.get("href", "").startswith("https://")
     assert cite.get("aria-label") == "Source 1: Create an SLA definition, Procedure"
     pages = _card(press=[["button.tab", 2]])
     assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
     cite_css = _rule(css, ".cite")
     assert "vertical-align: super" in cite_css and "font: 500 var(--meta)/0 var(--sans)" in cite_css
-    assert "color: var(--ink-2)" in cite_css
-    assert "background" not in cite_css and "border-radius" not in cite_css
-    hover = _rule(css, "button.cite:hover")
+    assert "color: var(--ink-2)" in cite_css and "text-decoration: none" in cite_css
+    # a tiny box: a hairline edge, no fill, so it is no pill
+    assert "border: 1px solid var(--rail)" in cite_css and "border-radius: 3px" in cite_css
+    assert "background" not in cite_css
+    hover = _rule(css, "a.cite:hover")
     assert "text-decoration: underline" in hover and "color: var(--ink)" in hover
     # the target is wider than the digit, unseen: 8px round it
-    assert "inset: calc(var(--s2) * -1)" in _rule(css, "button.cite::after")
+    assert "inset: calc(var(--s2) * -1)" in _rule(css, "a.cite::after")
     # in Sources the number heads its row, as a reference list numbers its entries
     src = _rule(css, ".src-n")
     assert "background" not in src and "color: var(--ink-2)" in src
@@ -1272,7 +1277,7 @@ def test_the_cards_words_are_english_whatever_the_host_speaks():
     assert [_text(d) for d in _by_class(root, "ctx")[0].iter("dt")] == ["All"]
     assert [_text(_by_class(t, "tab-name")[0]) for t in _by_class(root, "tab")] == ["Steps", "How it works", "Sources"]
     row = _by_class(root, "step-row")[0]
-    assert [b for b in row.iter("button") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
+    assert [b for b in row.iter("a") if b.get("aria-label") == "Source 1: Create an SLA definition, Procedure"]
 
 
 @needs_node
@@ -1833,3 +1838,10 @@ def test_flow_redraws_at_a_new_width():
 
     assert anchors(wide) == {"start"}
     assert anchors(narrow) == {"middle"}
+
+
+def test_a_field_left_open_shows_its_hint_level_with_its_label():
+    """A field the user left open shows its hint where the value would stand, in italics: it
+    starts level with the label, as a value does, with no gap above it of its own."""
+    css = _style()
+    assert "margin-top: 0" in _rule(css, ".field dd > .hint:first-child")
