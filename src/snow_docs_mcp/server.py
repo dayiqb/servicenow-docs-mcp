@@ -59,9 +59,12 @@ from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
 
+import anyio
+from mcp import types
 from mcp.server import MCPServer
 from mcp.server.apps import Apps
-from mcp.types import ToolAnnotations
+from mcp.server.mcpserver import Context
+from mcp.types import InputRequiredResult, ToolAnnotations
 
 from snow_docs_mcp import (
     api_table,
@@ -1627,13 +1630,14 @@ SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX = 12, 8, 20
 
 
 @mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
-def snow_docs_summary(
+async def snow_docs_summary(
     title: str,
     language: str = "en",
     where: str = "",
     steps: list[SummaryStepIn] | None = None,
     flow: FlowIn | None = None,
-) -> SummaryResult:
+    ctx: Context | None = None,
+) -> SummaryResult | InputRequiredResult:
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
 
     Not for searches, reads or browsing along the way, and not for an answer with nothing to
@@ -1727,6 +1731,10 @@ def snow_docs_summary(
             wrong = ground_problem(flow, _passage_text)
             if wrong:
                 return SummaryResult(ok=False, message=wrong)
+        # every check passed: ask the user, in one form, for what Claude left empty
+        answers = await _ask_for_values(ctx, title.strip(), steps) if ctx is not None else {}
+        if isinstance(answers, InputRequiredResult):
+            return answers  # the client shows the form and calls again with the answer
         releases = {s.release for s in sources}
         out = SummaryResult(
             ok=True,
@@ -1740,14 +1748,23 @@ def snow_docs_summary(
                     name=s.name.strip(),
                     text=s.text.strip(),
                     source=numbers[s.source.strip()],
-                    fields=[_summary_field(f) for f in s.fields],
+                    fields=[
+                        _summary_field(
+                            f.model_copy(update={"value": answers.get((i, j), f.value)})
+                        )
+                        for j, f in enumerate(s.fields)
+                    ],
                 )
-                for s in steps
+                for i, s in enumerate(steps)
             ],
             flow=_summary_flow(flow, numbers) if flow is not None else None,
             sources=sources,
         )
-        out.message = _summary_text(out)
+        out.message = _summary_text(
+            out,
+            set_by_user=[steps[i].fields[j].label.strip() for i, j in answers],
+            still_open=[f.label for st in out.steps for f in st.fields if not f.value],
+        )
         return out
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_summary failed")
@@ -1785,6 +1802,98 @@ def _summary_flow(flow: FlowIn, numbers: dict[str, int]) -> Flow:
         ],
         arrows=[FlowArrow(**{"from": a.from_.strip(), "to": a.to.strip()}) for a in flow.arrows],
     )
+
+
+# How long the card waits for the user's form: long enough to look something up, and shorter
+# than Claude Code's MCP tool timeout, so a form left open never fails the call.
+ELICIT_TIMEOUT_S = 600
+_FORM_SENT = "card-form-sent"  # the request state of the round that sent the form
+# A field the form never asks for: the docs plugin is read-only and never handles a credential.
+SECRET_LABEL = re.compile(
+    r"\b(password|passphrase|secret|token|key|credentials?|pin)\b", re.IGNORECASE
+)
+
+
+def _field_options(f: SummaryFieldIn) -> list[str]:
+    given = f.options or (f.choice if isinstance(f.choice, list) else [])
+    return [str(o).strip() for o in given if str(o).strip()]
+
+
+def _value_form(
+    title: str, steps: list[SummaryStepIn]
+) -> tuple[str, dict, list[tuple[int, int]]]:
+    """The form for the fields Claude left empty, in step order: the message, the requested
+    schema (one string per field, the docs' choices as its enum, none required) and the
+    (step, field) each property `f1`, `f2`, ... stands for. A secret is never asked for."""
+    at = [
+        (i, j)
+        for i, s in enumerate(steps)
+        for j, f in enumerate(s.fields)
+        if not f.value.strip() and not SECRET_LABEL.search(f.label)
+    ]
+    labels = [steps[i].fields[j].label.strip().lower() for i, j in at]
+    properties = {}
+    for n, (i, j) in enumerate(at, 1):
+        f = steps[i].fields[j]
+        hint = f.hint.strip()
+        if labels.count(f.label.strip().lower()) > 1:  # say which step it is in
+            hint = f"{steps[i].name.strip()}: {hint}" if hint else steps[i].name.strip()
+        prop = {"type": "string", "title": f.label.strip()}
+        if hint:
+            prop["description"] = hint
+        if options := _field_options(f):
+            prop["enum"] = options
+        properties[f"f{n}"] = prop
+    return f'Set these for "{title}"', {"type": "object", "properties": properties}, at
+
+
+def _shows_forms(ctx: Context) -> bool:
+    """Whether the client declared form elicitation; one that names no mode means form."""
+    caps = ctx.session.client_capabilities
+    elicit = caps.elicitation if caps is not None else None
+    return elicit is not None and (elicit.form is not None or elicit.url is None)
+
+
+async def _ask_for_values(
+    ctx: Context, title: str, steps: list[SummaryStepIn]
+) -> dict[tuple[int, int], str] | InputRequiredResult:
+    """The values the user set in the form, by (step, field), or the form to send first.
+
+    A client on the 2026-07-28 protocol gets the form as an `InputRequiredResult` and calls
+    again with the answer; an older one is asked over its back-channel, for at most
+    ELICIT_TIMEOUT_S. Nothing comes back when there is nothing to ask, the client shows no
+    forms, or the user declines, cancels or does not answer: the card shows those fields open.
+    """
+    message, schema, at = _value_form(title, steps)
+    try:
+        if not at or not _shows_forms(ctx):
+            return {}
+        if ctx.request_state == _FORM_SENT:  # the second round: the answer, or none
+            reply = (ctx.input_responses or {}).get("values")
+            result = types.ElicitResult.model_validate(reply) if reply is not None else None
+        elif ctx.session.can_send_request:
+            with anyio.fail_after(ELICIT_TIMEOUT_S):
+                result = await ctx.session.elicit_form(
+                    message, schema, related_request_id=ctx.request_id
+                )
+        else:
+            form = types.ElicitRequestFormParams(message=message, requested_schema=schema)
+            return InputRequiredResult(
+                input_requests={"values": types.ElicitRequest(params=form)},
+                request_state=_FORM_SENT,
+            )
+    except Exception:
+        logger.info("snow_docs_summary: the form got no answer", exc_info=True)
+        return {}
+    if result is None or result.action != "accept" or not result.content:
+        return {}
+    answers = {}
+    for n, (i, j) in enumerate(at, 1):
+        value = str(result.content.get(f"f{n}") or "").strip()
+        options = _field_options(steps[i].fields[j])
+        if value and (not options or value.lower() in {o.lower() for o in options}):
+            answers[(i, j)] = value
+    return answers
 
 
 def _summary_field(f: SummaryFieldIn) -> SummaryField:
@@ -1832,7 +1941,7 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
     )
 
 
-def _summary_text(card: SummaryResult) -> str:
+def _summary_text(card: SummaryResult, set_by_user=(), still_open=()) -> str:
     """The card in a few lines, for a client that shows no panel."""
     lines = [f"Showing the card '{card.title}' to the user."]
     if card.where:
@@ -1865,6 +1974,10 @@ def _summary_text(card: SummaryResult) -> str:
         f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
         for s in card.sources
     ]
+    if set_by_user:
+        lines.append(f"Set by the user: {', '.join(set_by_user)}.")
+    if still_open:
+        lines.append(f"Open on the card: {', '.join(still_open)}.")
     return "\n".join(lines)
 
 

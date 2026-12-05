@@ -9,7 +9,7 @@ from pathlib import Path
 import anyio
 import pytest
 from conftest import DOCS, build_fixture_index, install_index, make_entry
-from mcp import Client
+from mcp import Client, types
 from test_flow import APPROVAL, LIFE, SLA, STAGE, UP, _cite
 
 from snow_docs_mcp import config, server, setup
@@ -465,3 +465,194 @@ def test_the_tool_describes_the_flow(docs):
     assert "flow" in tool.input_schema["properties"]
     assert "tables" not in tool.input_schema["properties"]
     assert "properties" not in tool.input_schema["properties"]
+
+
+# --- The card asks for what Claude left empty, in one form (elicitation) ---
+
+DUR = {
+    "label": "Duration type",
+    "options": ["User specified", "Relative"],
+    "hint": "How the duration is set.",
+}
+
+
+def _with(*fields):
+    return {**CARD, "steps": [STEPS[0], {**STEPS[1], "fields": list(fields)}]}
+
+
+def _accept(content):
+    async def answer(params):
+        return types.ElicitResult(action="accept", content=content)
+
+    return answer
+
+
+# A client on the 2026-07-28 protocol gets the form as an input request and calls again; an
+# older one ("legacy") is asked over its back-channel. The card must behave the same on both.
+MODES = ["auto", "legacy"]
+
+
+async def _call_with_form(args, answer, mode):
+    asked = []
+
+    async def cb(context, params):
+        asked.append(params)
+        return await answer(params)
+
+    async with Client(mcp, elicitation_callback=cb, mode=mode) as client:
+        return await client.call_tool("snow_docs_summary", args), asked
+
+
+def call_with_form(args, answer, mode="auto"):
+    result, asked = anyio.run(_call_with_form, args, answer, mode)
+    assert not result.is_error, result
+    return result.structured_content, asked
+
+
+def _fields(r, step=1):
+    return {f["label"]: f for f in r["steps"][step]["fields"]}
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_the_card_asks_for_what_was_left_empty(docs, mode):
+    r, asked = call_with_form(
+        _with(DUR, {"label": "Name", "value": "P1"}), _accept({"f1": "Relative"}), mode
+    )
+    assert len(asked) == 1 and asked[0].message == 'Set these for "Create an incident"'
+    assert asked[0].requested_schema["properties"] == {
+        "f1": {
+            "type": "string",
+            "title": "Duration type",
+            "description": "How the duration is set.",
+            "enum": ["User specified", "Relative"],
+        }
+    }
+    assert "required" not in asked[0].requested_schema
+    assert r["ok"] and _fields(r)["Duration type"]["value"] == "Relative"
+    assert (
+        "Set by the user: Duration type." in r["message"] and "Open on the card" not in r["message"]
+    )
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_an_accepted_form_sets_only_what_the_user_filled(docs, mode):
+    r, _ = call_with_form(_with({"label": "Name"}, DUR), _accept({"f1": "", "f2": "Nope"}), mode)
+    assert (
+        r["ok"] and _fields(r)["Name"]["value"] == "" and _fields(r)["Duration type"]["value"] == ""
+    )
+    assert "Open on the card: Name, Duration type." in r["message"]
+    assert "Set by the user" not in r["message"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_two_fields_with_one_label_are_asked_for_apart(docs, mode):
+    args = {
+        **CARD,
+        "steps": [
+            {**STEPS[0], "fields": [{"label": "Name", "hint": "The list's name."}]},
+            {**STEPS[1], "fields": [{"label": "Name", "hint": "The record's name."}]},
+        ],
+    }
+    r, asked = call_with_form(args, _accept({"f1": "Mine", "f2": "Theirs"}), mode)
+    props = asked[0].requested_schema["properties"]
+    assert props["f1"]["description"] == "Open: The list's name."
+    assert props["f2"]["description"] == "Fill in: The record's name."
+    assert _fields(r, 0)["Name"]["value"] == "Mine" and _fields(r, 1)["Name"]["value"] == "Theirs"
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("action", ["decline", "cancel"])
+def test_a_declined_or_cancelled_form_draws_the_card_open(docs, action, mode):
+    async def answer(params):
+        return types.ElicitResult(action=action)
+
+    r, asked = call_with_form(_with(DUR), answer, mode)
+    assert len(asked) == 1 and r["ok"] and _fields(r)["Duration type"]["value"] == ""
+    assert "Open on the card: Duration type." in r["message"]
+
+
+def test_a_form_that_fails_or_hangs_still_draws_the_card(docs, monkeypatch):
+    """Over the back-channel the server waits for the answer: an error or no answer in time
+    draws the card open. (On 2026-07-28 the client asks, and the server never waits.)"""
+
+    async def fails(params):
+        return types.ErrorData(code=-32603, message="no")
+
+    r, _ = call_with_form(_with(DUR), fails, "legacy")
+    assert r["ok"] and _fields(r)["Duration type"]["value"] == ""
+    monkeypatch.setattr(server, "ELICIT_TIMEOUT_S", 0.05)
+
+    async def hangs(params):
+        await anyio.sleep(1)
+        return types.ElicitResult(action="accept", content={"f1": "Relative"})
+
+    r, _ = call_with_form(_with(DUR), hangs, "legacy")
+    assert r["ok"] and _fields(r)["Duration type"]["value"] == ""
+    assert "Open on the card: Duration type." in r["message"]
+
+
+def test_a_client_without_forms_gets_the_card_open(docs):
+    r = call(**_with(DUR))
+    assert r["ok"] and _fields(r)["Duration type"]["value"] == ""
+    assert "Open on the card: Duration type." in r["message"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_card_with_every_value_asks_nothing(docs, mode):
+    r, asked = call_with_form(CARD, _accept({}), mode)
+    assert r["ok"] and asked == [] and "Open on the card" not in r["message"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_secret_field_is_never_asked_for(docs, mode):
+    fields = [{"label": "Password"}, {"label": "API token"}, {"label": "Name"}]
+    r, asked = call_with_form(_with(*fields), _accept({"f1": "Mine"}), mode)
+    props = asked[0].requested_schema["properties"]
+    assert [p["title"] for p in props.values()] == ["Name"]
+    assert _fields(r)["Name"]["value"] == "Mine" and _fields(r)["Password"]["value"] == ""
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_refused_card_asks_nothing(docs, mode):
+    args = {
+        **CARD,
+        "steps": [{**STEPS[1], "source": "australia:markdown/nope.md::X", "fields": [DUR]}],
+    }
+    r, asked = call_with_form(args, _accept({"f1": "Relative"}), mode)
+    assert not r["ok"] and asked == []
+
+
+def test_the_form_is_not_part_of_the_tools_input():
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    assert "ctx" not in tool.input_schema["properties"]
+
+
+def _ctx(*, state=None, responses=None):
+    from types import SimpleNamespace
+
+    caps = types.ClientCapabilities(elicitation=types.ElicitationCapability())
+    session = SimpleNamespace(client_capabilities=caps, can_send_request=False)
+    return SimpleNamespace(
+        session=session, request_state=state, input_responses=responses, request_id="1"
+    )
+
+
+def test_a_second_round_without_an_answer_draws_the_card_open():
+    """A client that calls again without the form's answer gets the card, not the form again."""
+    steps = [
+        server.SummaryStepIn(name="Fill in", text="Fill it in.", source=INCIDENT, fields=[DUR])
+    ]
+    first = anyio.run(server._ask_for_values, _ctx(), "T", steps)
+    assert isinstance(first, server.InputRequiredResult)
+    assert (
+        anyio.run(server._ask_for_values, _ctx(state=first.request_state, responses={}), "T", steps)
+        == {}
+    )
+    accepted = {"values": {"action": "accept", "content": {"f1": "Relative"}}}
+    assert anyio.run(
+        server._ask_for_values, _ctx(state=first.request_state, responses=accepted), "T", steps
+    ) == {(0, 0): "Relative"}
