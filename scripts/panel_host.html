@@ -135,7 +135,9 @@ window.addEventListener("message", async (event) => {
   if (!m || m.jsonrpc !== "2.0") return;
   if (m.method === "ui/initialize") {
     send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: "2026-01-26", hostInfo: { name: "panel-preview", version: "1" }, hostCapabilities: {},
-      hostContext: { theme: form.elements.theme.value, locale: form.elements.locale.value, displayMode: "inline", toolInfo: { tool: { name: TOOL[view] } } } } });
+      hostContext: { theme: form.elements.theme.value, locale: form.elements.locale.value, displayMode: "inline",
+      // as Claude Desktop does: its own fonts, which the card does not take
+      styles: { variables: { "--font-sans": '"Avenir Next", Georgia, serif', "--font-mono": "Courier, monospace" } }, toolInfo: { tool: { name: TOOL[view] } } } } });
   } else if (m.method === "ui/notifications/initialized") {
     send({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: ARGS[view] } });
     if (view === "loading") return;

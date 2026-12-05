@@ -28,8 +28,11 @@
   /* The host's lightest border, the one it frames the card in: its primary is the strongest. */
   --line: var(--color-border-tertiary, var(--color-border-primary, var(--color-border-default, light-dark(#e3e1da, #3b3a36))));
   --ring: var(--color-ring-primary, light-dark(#1f6feb, #8ab4ff));
-  --sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
-  --mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  /* The system font in every host, not the host's --font-sans: Claude Desktop's own sans ran
+     the weights heavy, and the card's spacing is measured in this one. A neutral sans, as the
+     instance's own, so the words on the card read as they do on screen. */
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Text quoted from the docs is set in a reading face, so source and interface never blur. */
   --serif: "Iowan Old Style", Charter, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   /* The two releases keep one color each, in the comparison only. */

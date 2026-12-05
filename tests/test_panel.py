@@ -1845,3 +1845,14 @@ def test_a_field_left_open_shows_its_hint_level_with_its_label():
     starts level with the label, as a value does, with no gap above it of its own."""
     css = _style()
     assert "margin-top: 0" in _rule(css, ".field dd > .hint:first-child")
+
+
+def test_the_card_is_set_in_the_system_font_whatever_font_the_host_sends():
+    """Claude Desktop sends its own sans as --font-sans, and the card's weights, set and measured
+    in the system font, ran heavy in it. The card keeps the system font in every host, as the
+    instance's own neutral sans, so the words read as they do on screen."""
+    css = _style()
+    root = _rule(css, ":root")
+    assert "--sans: ui-sans-serif, system-ui, -apple-system" in root
+    assert "--mono: ui-monospace" in root
+    assert "var(--font-sans" not in css and "var(--font-mono" not in css
