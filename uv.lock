@@ -1135,7 +1135,7 @@ wheels = [
 
 [[package]]
 name = "servicenow-docs-mcp"
-version = "2.52.0"
+version = "2.53.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastembed" },
