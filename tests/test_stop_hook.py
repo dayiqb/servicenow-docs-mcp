@@ -275,10 +275,28 @@ def test_steps_with_a_card_end(tmp_path):
         call(READ, 1),
         docs_result(1),
         call(SUMMARY, 2),
-        result(2, "Showing the card 'Create an SLA definition' to the user."),
+        # Claude Code keeps a structured result as its JSON
+        result(2, json.dumps({"ok": True, "message": "Showing the card 'X' to the user."})),
         answer(STEPS),
     ]
     assert blocked(run(tmp_path, entries)) is None
+    entries[4] = result(2, "Showing the card 'Create an SLA definition' to the user.")
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_a_numbered_explanation_with_bold_terms_ends(tmp_path):
+    """Explaining things often heads each line with its term in bold: that is no task."""
+    said = (
+        "1. **Business rules** run on the server.\n"
+        "2. **Client scripts** run in the browser.\n"
+        "3. **UI policies** set fields without code."
+    )
+    entries = [prompt(HOWTO), call(READ, 1), docs_result(1), answer(said)]
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_the_card_reason_lets_an_answer_with_no_task_end():
+    assert "If the answer tells no task to do in the instance" in card_reason()
 
 
 def test_a_refused_card_is_no_card(tmp_path):

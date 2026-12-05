@@ -656,3 +656,35 @@ def test_a_second_round_without_an_answer_draws_the_card_open():
     assert anyio.run(
         server._ask_for_values, _ctx(state=first.request_state, responses=accepted), "T", steps
     ) == {(0, 0): "Relative"}
+
+
+@pytest.mark.parametrize(
+    "label", ["API_KEY", "client_secret", "Passwords", "Tokens", "Access keys", "PIN code"]
+)
+def test_no_spelling_of_a_secret_reaches_the_form(label):
+    steps = [
+        server.SummaryStepIn(
+            name="Fill in", text="Fill it in.", source=INCIDENT, fields=[{"label": label}]
+        )
+    ]
+    assert server._value_form("T", steps)[2] == []
+
+
+@pytest.mark.parametrize("label", ["Keyboard shortcut", "Monkey", "Spinner", "Tokenizer type"])
+def test_a_word_that_only_holds_a_secret_word_is_asked_for(label):
+    steps = [
+        server.SummaryStepIn(
+            name="Fill in", text="Fill it in.", source=INCIDENT, fields=[{"label": label}]
+        )
+    ]
+    assert server._value_form("T", steps)[2] == [(0, 0)]
+
+
+def test_an_answer_to_the_form_counts_for_a_day():
+    """On 2026-07-28 the form's round is sealed in the request state: the SDK's 10 minutes would
+    turn a slow answer into an error and no card. The server never waits on it, so a day."""
+    from mcp.server.request_state import RequestStateBoundary
+
+    middleware = mcp._lowlevel_server.middleware
+    (boundary,) = [m for m in middleware if isinstance(m, RequestStateBoundary)]
+    assert vars(boundary)["_security"].ttl == server.FORM_ANSWER_TTL_S == 86400

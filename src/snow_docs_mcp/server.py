@@ -64,6 +64,7 @@ from mcp import types
 from mcp.server import MCPServer
 from mcp.server.apps import Apps
 from mcp.server.mcpserver import Context
+from mcp.server.request_state import RequestStateSecurity
 from mcp.types import InputRequiredResult, ToolAnnotations
 
 from snow_docs_mcp import (
@@ -280,6 +281,11 @@ _apps.add_html_resource(
     prefers_border=False,
 )
 
+# On the 2026-07-28 protocol the card's form is a round trip whose state the SDK seals for 10
+# minutes by default; an answer after that would fail the call and draw no card. The server
+# never waits on that round, so it accepts an answer for a day.
+FORM_ANSWER_TTL_S = 86400
+
 mcp = MCPServer(
     name="servicenow-docs",
     title="ServiceNow Docs",
@@ -287,6 +293,7 @@ mcp = MCPServer(
     instructions=ANSWER_RULES,
     lifespan=_lifespan,
     extensions=[_apps],
+    request_state_security=RequestStateSecurity.ephemeral(ttl=FORM_ANSWER_TTL_S),
 )
 
 
@@ -1809,8 +1816,10 @@ def _summary_flow(flow: FlowIn, numbers: dict[str, int]) -> Flow:
 ELICIT_TIMEOUT_S = 600
 _FORM_SENT = "card-form-sent"  # the request state of the round that sent the form
 # A field the form never asks for: the docs plugin is read-only and never handles a credential.
+# Letters on neither side, so API_KEY and client_secret count; "s" for the plural.
 SECRET_LABEL = re.compile(
-    r"\b(password|passphrase|secret|token|key|credentials?|pin)\b", re.IGNORECASE
+    r"(?<![a-z])(password|passphrase|secret|token|key|credential|pin)s?(?![a-z])",
+    re.IGNORECASE,
 )
 
 

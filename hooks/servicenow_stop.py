@@ -46,14 +46,28 @@ _READ_TOOL = re.compile(r"(?:^|__)snow_docs_read$")
 _CARD_TOOL = re.compile(r"(?:^|__)snow_docs_summary$")
 _RESEARCHER = re.compile(r"(?:^|:)servicenow-docs-researcher$")
 _NUMBERED = re.compile(r"^\s*\d+[.)]\s")
+# A line headed by its term in bold explains that term: a list of things, not steps.
+_TERM_FIRST = re.compile(r"^\s*\d+[.)]\s+\*\*")
 _BOLD = re.compile(r"\*\*[^*\n]+\*\*")
 # The text of a card the server drew; a refused card says why instead.
 _CARD_DRAWN = "Showing the card"
 
+
+def _card_drawn(text: str) -> bool:
+    """Whether a card call's result is a drawn card: Claude Code keeps the structured result
+    as its JSON ({"ok": true, ...}); a client may keep only its text."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text.lstrip().startswith(_CARD_DRAWN)
+    return isinstance(data, dict) and data.get("ok") is True
+
+
 REASON_CARD = (
     "This answer gives steps from the docs but no task card. Call snow_docs_summary once "
     "with the steps, the fields and their passage ids; leave a value empty where you cannot "
-    "tell it, and the card asks the user. Do not repeat the steps."
+    "tell it, and the card asks the user. Do not repeat the steps. If the answer tells no task "
+    "to do in the instance, end the turn as it is."
 )
 
 REASON = (
@@ -133,12 +147,14 @@ def send_back_for_card(entries: list[dict]) -> bool:
                 elif _CARD_TOOL.search(name):
                     cards.add(block.get("id"))
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in cards:
-                drawn = drawn or _result_text(block).lstrip().startswith(_CARD_DRAWN)
+                drawn = drawn or _card_drawn(_result_text(block))
     if not read or drawn:
         return False
     said = [_text(_blocks(e)) for e in entries[start + 1 :] if e.get("type") == "assistant"]
     last = next((t for t in reversed(said) if t.strip()), "")
-    steps = [line for line in last.splitlines() if _NUMBERED.match(line)]
+    steps = [
+        line for line in last.splitlines() if _NUMBERED.match(line) and not _TERM_FIRST.match(line)
+    ]
     return len(steps) >= 3 and sum(bool(_BOLD.search(line)) for line in steps) >= 2
 
 
