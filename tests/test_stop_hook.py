@@ -229,3 +229,101 @@ def test_readme_tells_what_sends_an_answer_back_and_how_to_turn_it_off():
     assert "**Answers from the docs, enforced.**" in readme
     assert "SNOW_DOCS_STOP_HOOK=off" in readme
     assert "the two hooks" not in readme and "**Two hooks**" not in readme
+
+
+# --- Steps from the docs without a card are sent back once ---
+
+READ = "mcp__ServiceNow_Docs__snow_docs_read"
+SUMMARY = "mcp__ServiceNow_Docs__snow_docs_summary"
+HOWTO = "How do I create an SLA definition in ServiceNow?"
+STEPS = (
+    "1. Navigate to **SLA Definitions**.\n"
+    "2. Select **New**.\n"
+    "3. Fill in **Name** and **Duration type**."
+)
+
+
+def card_reason() -> str:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("servicenow_stop", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.REASON_CARD
+
+
+def agent(n: int, subagent_type: str) -> dict:
+    block = {
+        "type": "tool_use",
+        "id": f"t{n}",
+        "name": "Agent",
+        "input": {"subagent_type": subagent_type, "prompt": "x"},
+    }
+    return {"type": "assistant", "message": {"content": [block]}}
+
+
+def test_steps_after_a_read_without_a_card_are_sent_back(tmp_path):
+    entries = [prompt(HOWTO), call(READ, 1), docs_result(1), answer(STEPS)]
+    reason = blocked(run(tmp_path, entries))
+    assert reason == card_reason() and "snow_docs_summary" in reason
+    assert "leave a value empty" in reason and "Do not repeat the steps" in reason
+
+
+def test_steps_with_a_card_end(tmp_path):
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, "Showing the card 'Create an SLA definition' to the user."),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_a_refused_card_is_no_card(tmp_path):
+    refused = json.dumps({"ok": False, "message": "Every step needs a source."})
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, refused),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) == card_reason()
+
+
+def test_steps_from_the_researcher_count(tmp_path):
+    entries = [
+        prompt(HOWTO),
+        agent(1, "servicenow-docs:servicenow-docs-researcher"),
+        result(1, "Navigate to SLA Definitions [x]."),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) == card_reason()
+
+
+def test_a_numbered_explanation_after_a_read_ends(tmp_path):
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        answer("1. It is fast.\n2. It is cheap.\n3. It is simple."),
+    ]
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_steps_after_a_search_alone_end(tmp_path):
+    entries = [prompt(HOWTO), call(SEARCH, 1), docs_result(1), answer(STEPS)]
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_the_card_check_sends_back_once(tmp_path):
+    entries = [prompt(HOWTO), call(READ, 1), docs_result(1), answer(STEPS)]
+    assert blocked(run(tmp_path, entries, payload={"stop_hook_active": True})) is None
+
+
+def test_the_card_check_is_off_with_the_hook(tmp_path):
+    entries = [prompt(HOWTO), call(READ, 1), docs_result(1), answer(STEPS)]
+    assert blocked(run(tmp_path, entries, SNOW_DOCS_STOP_HOOK="off")) is None

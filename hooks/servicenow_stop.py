@@ -1,8 +1,10 @@
-"""Stop hook: an answer to a ServiceNow question rests on the docs.
+"""Stop hook: an answer to a ServiceNow question rests on the docs, and its steps on a card.
 
-Reads the hook payload (JSON) on stdin. When the turn answers a ServiceNow question, no docs
-tool was called in it, and the answer cites no passage a docs tool returned earlier in the
-session, it sends Claude back once to search the docs. Otherwise it prints nothing.
+Reads the hook payload (JSON) on stdin. It sends Claude back once in two cases, and otherwise
+prints nothing. When the turn answers a ServiceNow question, no docs tool was called in it,
+and the answer cites no passage a docs tool returned earlier in the session: to search the
+docs. When the turn read the docs (or had the docs researcher read them) and the answer gives
+steps, but no task card was drawn: to draw the card with snow_docs_summary.
 
 It never sends back twice in a row (`stop_hook_active`), and not at all when the docs are not
 installed, where Claude could only fail again. Set SNOW_DOCS_STOP_HOOK=off to turn it off.
@@ -38,6 +40,21 @@ docs_extension, extensions_dir = _script_check.docs_extension, _script_check.ext
 _DOCS_TOOL = re.compile(r"(?:^|__)snow_docs_(?!status\b|sdk_status\b)\w+$")
 # A passage id as the docs tools give it and the rules ask Claude to cite it: [release:path::heading]
 _CITATION = re.compile(r"\[((?:australia|brazil):[^\]\s]+?::[^\]]+)\]")
+
+# The card and the read, whatever the server is called; the researcher, whatever the plugin is.
+_READ_TOOL = re.compile(r"(?:^|__)snow_docs_read$")
+_CARD_TOOL = re.compile(r"(?:^|__)snow_docs_summary$")
+_RESEARCHER = re.compile(r"(?:^|:)servicenow-docs-researcher$")
+_NUMBERED = re.compile(r"^\s*\d+[.)]\s")
+_BOLD = re.compile(r"\*\*[^*\n]+\*\*")
+# The text of a card the server drew; a refused card says why instead.
+_CARD_DRAWN = "Showing the card"
+
+REASON_CARD = (
+    "This answer gives steps from the docs but no task card. Call snow_docs_summary once "
+    "with the steps, the fields and their passage ids; leave a value empty where you cannot "
+    "tell it, and the card asks the user. Do not repeat the steps."
+)
 
 REASON = (
     "This answers a ServiceNow question, but no docs were checked in this turn. Call "
@@ -85,6 +102,46 @@ def _result_text(block: dict) -> str:
     return ""
 
 
+def _turn_start(entries: list[dict]) -> int | None:
+    """Where the turn that ends now starts, when the user typed its prompt."""
+    start = max((i for i, e in enumerate(entries) if _is_prompt(e)), default=None)
+    if start is None or not _from_the_user(entries[start]):
+        return None
+    return start
+
+
+def send_back_for_card(entries: list[dict]) -> bool:
+    """Whether the turn that ends now gave steps from the docs and drew no card.
+
+    That is: the user asked, the turn read the docs (snow_docs_read, or the docs researcher),
+    no card call in it came back drawn, and the last answer holds three or more numbered lines,
+    two of them with a **name** on screen as the docs set it: steps, not a list of reasons.
+    """
+    start = _turn_start(entries)
+    if start is None:
+        return False
+    read, cards, drawn = False, set(), False
+    for entry in entries[start + 1 :]:
+        for block in _blocks(entry):
+            if block.get("type") == "tool_use":
+                name = block.get("name", "")
+                kind = (block.get("input") or {}).get("subagent_type", "")
+                if _READ_TOOL.search(name) or (
+                    name in ("Agent", "Task") and _RESEARCHER.search(str(kind))
+                ):
+                    read = True
+                elif _CARD_TOOL.search(name):
+                    cards.add(block.get("id"))
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in cards:
+                drawn = drawn or _result_text(block).lstrip().startswith(_CARD_DRAWN)
+    if not read or drawn:
+        return False
+    said = [_text(_blocks(e)) for e in entries[start + 1 :] if e.get("type") == "assistant"]
+    last = next((t for t in reversed(said) if t.strip()), "")
+    steps = [line for line in last.splitlines() if _NUMBERED.match(line)]
+    return len(steps) >= 3 and sum(bool(_BOLD.search(line)) for line in steps) >= 2
+
+
 def send_back(entries: list[dict]) -> bool:
     """Whether the turn that ends now answered a ServiceNow question from memory.
 
@@ -92,8 +149,8 @@ def send_back(entries: list[dict]) -> bool:
     names ServiceNow without asking how it works), and the answer cites no passage the docs
     tools returned earlier in the session.
     """
-    start = max((i for i, e in enumerate(entries) if _is_prompt(e)), default=None)
-    if start is None or not _from_the_user(entries[start]):
+    start = _turn_start(entries)
+    if start is None:
         return False
     if not looks_like_servicenow(typed(_text(_blocks(entries[start])))):
         return False
@@ -140,8 +197,9 @@ def main() -> int:
             entries = [e for e in (_json(line) for line in f) if isinstance(e, dict)]
     except OSError:
         return 0
-    if send_back(entries) and _docs_installed():
-        sys.stdout.write(json.dumps({"decision": "block", "reason": REASON}))
+    reason = REASON if send_back(entries) else REASON_CARD if send_back_for_card(entries) else None
+    if reason and _docs_installed():
+        sys.stdout.write(json.dumps({"decision": "block", "reason": reason}))
     return 0
 
 
