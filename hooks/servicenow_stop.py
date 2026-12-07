@@ -54,13 +54,18 @@ _ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 _QUOTED_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+[«\"“‘']")
 
 
-def _card_drawn(text: str) -> bool:
-    """Whether a card call's result is a drawn card: Claude Code keeps the structured result
-    as its JSON ({"ok": true, ...}). Text that is not JSON was put there by another plugin's
-    hook (context-mode puts a stand-in in place of a large result): what the card said cannot
-    be told, and sending Claude back on a guess could draw the card twice, so it counts."""
+def _card_drawn(block: dict) -> bool:
+    """Whether a card call's result block is a drawn card. A refused call comes back as an
+    error result, and Claude Code writes `is_error: true` on its block (seen in real
+    transcripts): that is not drawn. Otherwise the text decides: an ok result is JSON
+    ({"ok": true, ...}) and `ok: false` in it still counts as refused. Text that is not JSON
+    was put there by another plugin's hook (context-mode puts a stand-in in place of a large
+    result): what the card said cannot be told, and sending Claude back on a guess could draw
+    the card twice, so it counts."""
+    if block.get("is_error") is True:
+        return False
     try:
-        data = json.loads(text)
+        data = json.loads(_result_text(block))
     except ValueError:
         return True
     return not isinstance(data, dict) or data.get("ok") is not False
@@ -150,7 +155,7 @@ def send_back_for_card(entries: list[dict]) -> bool:
                 elif _CARD_TOOL.search(name):
                     cards.add(block.get("id"))
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in cards:
-                drawn = drawn or _card_drawn(_result_text(block))
+                drawn = drawn or _card_drawn(block)
     if not read or drawn:
         return False
     said = [_text(_blocks(e)) for e in entries[start + 1 :] if e.get("type") == "assistant"]

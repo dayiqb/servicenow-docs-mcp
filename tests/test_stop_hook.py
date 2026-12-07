@@ -39,12 +39,14 @@ def call(name: str, n: int) -> dict:
     return {"type": "assistant", "message": {"content": [block]}}
 
 
-def result(n: int, text: str) -> dict:
+def result(n: int, text: str, is_error: bool | None = None) -> dict:
     block = {
         "type": "tool_result",
         "tool_use_id": f"t{n}",
         "content": [{"type": "text", "text": text}],
     }
+    if is_error is not None:
+        block["is_error"] = is_error
     return {"type": "user", "message": {"role": "user", "content": [block]}}
 
 
@@ -393,6 +395,30 @@ def test_a_card_result_another_hook_rewrote_counts_as_drawn(tmp_path):
         docs_result(1),
         call(SUMMARY, 2),
         result(2, stand_in),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) is None
+
+
+def test_a_refused_card_marked_as_an_error_is_not_drawn(tmp_path):
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, "A card holds at most 12 steps.", is_error=True),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) == card_reason()
+
+
+def test_a_card_result_marked_is_error_false_counts_as_drawn(tmp_path):
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, '{"ok":true,"message":"Showing the card..."}', is_error=False),
         answer(STEPS),
     ]
     assert blocked(run(tmp_path, entries)) is None
