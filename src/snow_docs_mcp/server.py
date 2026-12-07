@@ -83,7 +83,6 @@ from snow_docs_mcp import (
     tables,
 )
 from snow_docs_mcp.compare import compare_pages
-from snow_docs_mcp.flow import columns as flow_columns
 from snow_docs_mcp.flow import ground_problem, shape_problem
 from snow_docs_mcp.notes import RELEASE_NOTES_PREFIX
 from snow_docs_mcp.notes import by_name as notes_by_name
@@ -327,7 +326,9 @@ class DocsServer(MCPServer):
         if not isinstance(result, CallToolResult) or not isinstance(structured, dict):
             return result
         refused = structured.get("ok") is False and name not in REPORT_TOOLS
-        text = structured.get("message", "") if refused else compact(structured)
+        # the card is on the user's screen; Claude reads the short message, not the card
+        short = refused or (name == "snow_docs_summary" and structured.get("ok") is True)
+        text = structured.get("message", "") if short else compact(structured)
         return result.model_copy(
             update={"is_error": refused, "content": [TextContent(type="text", text=text)]}
         )
@@ -2043,38 +2044,8 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
 
 
 def _summary_text(card: SummaryResult, set_by_user=(), still_open=()) -> str:
-    """The card in a few lines, for a client that shows no panel."""
+    """What Claude reads about the card: it is on the user's screen, so only what happened."""
     lines = [f"Showing the card '{card.title}' to the user."]
-    if card.where:
-        lines.append("Where: " + " > ".join(card.where))
-    for i, s in enumerate(card.steps, 1):
-        lines.append(f"{i}. {s.name}: {s.text} [{s.source}]")
-        for f in s.fields:
-            lines.append(f"   - {f.label}: {f.value}" + (f" ({f.hint})" if f.hint else ""))
-    if card.flow:
-        lines.append("How it works:")
-        by_id = {b.id: b for b in card.flow.boxes}
-
-        def end(box_id: str) -> str:
-            b = by_id[box_id]
-            return f"{b.lane} {b.field}: {b.value}"
-
-        # in time order: by the column of the box an arrow points at (when the change happens),
-        # there the cause (across lanes) before the step into the value, then by where it leaves
-        lane_at = {lane: i for i, lane in enumerate(card.flow.lanes)}
-        col = flow_columns(card.flow)
-        if not card.flow.arrows:  # nothing leads anywhere: the boxes themselves
-            for b in sorted(card.flow.boxes, key=lambda b: (col[b.id], lane_at[b.lane])):
-                lines.append(end(b.id))
-        for a in sorted(
-            card.flow.arrows,
-            key=lambda a: (col[a.to], by_id[a.from_].lane == by_id[a.to].lane, col[a.from_]),
-        ):
-            lines.append(f"{end(a.from_)} -> {end(a.to)}")
-    lines += [
-        f"[{s.n}] {s.title}" + (f", {s.section}" if s.section else "") + f" {s.url}"
-        for s in card.sources
-    ]
     if set_by_user:
         lines.append(f"Set by the user: {', '.join(set_by_user)}.")
     if still_open:

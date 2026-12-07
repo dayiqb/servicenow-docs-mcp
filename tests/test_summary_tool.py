@@ -168,11 +168,14 @@ def test_a_card_is_a_summary_not_a_dump(docs):
     assert not empty["ok"] and "nothing" in empty["message"].lower()
 
 
-def test_without_a_panel_the_text_result_says_the_same_briefly(docs):
-    text = anyio.run(_call, CARD).content[0].text
-    for said in ("All > Incident > Create New", "Open the incident list", "Priority",
-                 "1 - Critical"):  # fmt: skip
-        assert said in text, said
+def test_the_text_to_claude_is_the_short_message(docs):
+    r = anyio.run(_call, CARD)
+    text = r.content[0].text
+    assert text == r.structured_content["message"]
+    assert text.startswith("Showing the card 'Create an incident' to the user.")
+    for gone in ("All > Incident > Create New", "Open the incident list", "1 - Critical", "[1]"):
+        assert gone not in text, gone
+    assert len(text) < 300
 
 
 def test_the_card_is_drawn_in_the_panel_and_its_description_says_once_per_answer(docs):
@@ -272,10 +275,12 @@ def test_options_given_as_choice_are_taken_as_options(docs):
     assert not off["ok"]
 
 
-def test_the_text_result_gives_the_value(docs):
+def test_the_value_is_in_the_card_not_in_the_text(docs):
     field = {"label": "Type", "value": "SLA", "options": ["SLA", "OLA"]}
-    text = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]}).content[0].text
-    assert "Type: SLA" in text and "OLA" not in text
+    r = anyio.run(_call, {**CARD, "steps": [{**STEPS[1], "fields": [field]}]})
+    (got,) = r.structured_content["steps"][0]["fields"]
+    assert got["label"] == "Type" and got["value"] == "SLA"
+    assert "Type: SLA" not in r.content[0].text and "OLA" not in r.content[0].text
 
 
 def test_the_card_names_no_role(docs):
@@ -380,44 +385,6 @@ def test_a_caller_that_still_gives_tables_gets_its_card(docs):
     }
     r = call(**CARD, **old)
     assert r["ok"] and "tables" not in r and "properties" not in r
-
-
-def test_without_a_panel_the_text_result_says_how_it_works(docs):
-    text = anyio.run(_call, {**CARD, "flow": SLA_FLOW}).content[0].text
-    assert "How it works:" in text
-    assert "Caller State: New -> SLA Stage: In progress" in text
-    assert "Assigned to State: On Hold -> SLA Stage: Paused" in text
-    assert text.index("Caller State: New") < text.index(
-        "SLA Stage: In progress -> SLA Stage: Paused"
-    )
-
-
-def _how_it_works(message):
-    lines = message.splitlines()
-    start = lines.index("How it works:") + 1
-    return [line for line in lines[start:] if not line.startswith("[")]
-
-
-def test_the_text_result_tells_how_it_works_in_time_order(docs):
-    """By when the change happens, the column of the box an arrow points at: there, the cause
-    (an arrow across lanes) before the step into the value."""
-    assert _how_it_works(call(**CARD, flow=SLA_FLOW)["message"]) == [
-        "Caller State: New -> SLA Stage: In progress",
-        "Assigned to State: On Hold -> SLA Stage: Paused",
-        "SLA Stage: In progress -> SLA Stage: Paused",
-        "Assigned to State: In Progress -> SLA Stage: In progress",
-        "SLA Stage: Paused -> SLA Stage: In progress",
-        "Assigned to State: Resolved -> SLA Stage: Completed",
-        "SLA Stage: In progress -> SLA Stage: Completed",
-    ]
-
-
-def test_the_text_result_lists_the_boxes_of_a_flow_with_no_arrows(docs):
-    boxes = [b for b in SLA_FLOW["boxes"] if b["id"] in ("c1", "s1")]
-    flow = {"lanes": ["Caller", "SLA"], "boxes": boxes, "arrows": []}
-    r = call(**CARD, flow=flow)
-    assert r["ok"], r["message"]
-    assert _how_it_works(r["message"]) == ["Caller State: New", "SLA Stage: In progress"]
 
 
 def test_a_key_the_flow_does_not_have_is_refused_by_name(docs):
