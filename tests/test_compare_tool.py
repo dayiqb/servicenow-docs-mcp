@@ -10,6 +10,7 @@ from conftest import (
     CHUNKS,
     DOCS,
     build_fixture_index,
+    check_mark,
     fake_models_on_disk,
     install_index,
     make_entry,
@@ -185,8 +186,7 @@ def call(name: str, **args):
             return await client.call_tool(name, args)
 
     result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark(name, result)
 
 
 def test_tool_is_listed_read_only(both):

@@ -58,6 +58,7 @@ import sys
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import anyio
 from mcp import types
@@ -65,7 +66,7 @@ from mcp.server import MCPServer
 from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context
 from mcp.server.request_state import RequestStateSecurity
-from mcp.types import InputRequiredResult, ToolAnnotations
+from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnnotations
 
 from snow_docs_mcp import (
     api_table,
@@ -283,6 +284,8 @@ TOOL_TITLES = {
     "snow_docs_summary": "Show task card",
     "snow_docs_status": "Docs status",
 }
+# These two report setup progress; a refusal in them is the report, not a failed call.
+REPORT_TOOLS = frozenset({"snow_docs_status", "snow_docs_sdk_status"})
 # Claude Code defers tools it may not need; search is the first call of every answer, so it
 # must be in the tool list from the start.
 _ALWAYS_LOAD_META = {"anthropic/alwaysLoad": True}
@@ -303,7 +306,34 @@ _apps.add_html_resource(
 # never waits on that round, so it accepts an answer for a day.
 FORM_ANSWER_TTL_S = 86400
 
-mcp = MCPServer(
+def compact(data: dict) -> str:
+    """JSON with no padding: the text a model reads costs tokens for every space."""
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+class DocsServer(MCPServer):
+    """Marks a refused call as an error and writes the text of every result once, here.
+
+    Every tool returns a model with `ok` and `message`; doing this in one place keeps the
+    tools free of it. The model itself stays as the structured result.
+    """
+
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context | None = None
+    ) -> CallToolResult | InputRequiredResult:
+        result = await super().call_tool(name, arguments, context)
+        structured = getattr(result, "structured_content", None)
+        # A form for the user, or an error the SDK raised (no model): leave them as they are.
+        if not isinstance(result, CallToolResult) or not isinstance(structured, dict):
+            return result
+        refused = structured.get("ok") is False and name not in REPORT_TOOLS
+        text = structured.get("message", "") if refused else compact(structured)
+        return result.model_copy(
+            update={"is_error": refused, "content": [TextContent(type="text", text=text)]}
+        )
+
+
+mcp = DocsServer(
     name="servicenow-docs",
     title="ServiceNow Docs",
     version=__version__,

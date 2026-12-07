@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import anyio
 import pytest
-from conftest import DOCS, build_fixture_index, fake_models_on_disk, install_index, make_entry
+from conftest import (
+    DOCS,
+    build_fixture_index,
+    check_mark,
+    fake_models_on_disk,
+    install_index,
+    make_entry,
+)
 from mcp import Client
 
 from snow_docs_mcp import config, setup
@@ -36,8 +43,7 @@ def call(tool: str, **args):
             return await client.call_tool(tool, args)
 
     result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark(tool, result)
 
 
 def test_without_arguments_it_lists_the_product_areas_with_page_counts(docs):

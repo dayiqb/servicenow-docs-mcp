@@ -15,6 +15,7 @@ import time
 
 import anyio
 import pytest
+from conftest import check_mark
 from mcp import Client
 
 from snow_docs_mcp import sdk
@@ -140,8 +141,7 @@ def call(tool: str, **args):
             return await client.call_tool(tool, args)
 
     result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark(tool, result)
 
 
 def test_status_lists_the_version_and_instances_without_user_names(fake_sdk):

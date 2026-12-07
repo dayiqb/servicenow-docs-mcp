@@ -291,3 +291,17 @@ def fake_models(monkeypatch) -> FakeModels:
 @pytest.fixture
 def fixture_db(tmp_path) -> Path:
     return build_fixture_index(tmp_path / "fixture.db")
+
+
+def check_mark(name: str, result) -> dict:
+    """The structured result of a call, after checking isError says whether it was refused.
+
+    A refused call is marked as an error so a host does not take it for an answer; the two
+    status reports are not, because "not ready yet" is what they exist to say.
+    """
+    from snow_docs_mcp.server import REPORT_TOOLS
+
+    structured = result.structured_content
+    refused = structured["ok"] is False and name not in REPORT_TOOLS
+    assert result.is_error is refused, result
+    return structured

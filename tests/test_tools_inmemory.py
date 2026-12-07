@@ -10,15 +10,16 @@ plugin the mcp SDK already brings.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 
 import anyio
 import pytest
-from conftest import fake_models_on_disk, install_index, make_entry
+from conftest import check_mark, fake_models_on_disk, install_index, make_entry
 from mcp import Client
 
 from snow_docs_mcp import config, setup
-from snow_docs_mcp.server import ANSWER_RULES, mcp
+from snow_docs_mcp.server import ANSWER_RULES, compact, mcp
 
 
 @pytest.fixture
@@ -47,14 +48,16 @@ def nothing_installed(monkeypatch, fake_models):
     monkeypatch.setattr(setup, "request", lambda release: None)
 
 
-def _call(name: str, args: dict | None = None):
+def _raw(name: str, args: dict | None = None):
     async def go():
         async with Client(mcp) as client:
             return await client.call_tool(name, args or {})
 
-    result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return anyio.run(go)
+
+
+def _call(name: str, args: dict | None = None):
+    return check_mark(name, _raw(name, args))
 
 
 def _tools():
@@ -473,3 +476,27 @@ def test_setup_checklist_prompt_names_the_feature_and_the_steps(ready) -> None:
 
     text = anyio.run(go).messages[0].content.text
     assert text.endswith("Feature: Document Intelligence") and "snow_docs_browse" in text
+
+
+def test_a_refused_call_is_marked_as_an_error_and_keeps_its_model(ready) -> None:
+    r = _raw("snow_docs_search", {"query": "   "})
+    assert r.is_error is True
+    assert r.structured_content["ok"] is False and r.structured_content["message"]
+    assert r.content[0].text == r.structured_content["message"]
+
+
+def test_not_ready_is_an_error_but_the_status_report_is_not(nothing_installed) -> None:
+    setup._set("australia", "downloading", "Downloading the australia docs index (22%).", 0.22)
+    assert _raw("snow_docs_search", {"query": "incident"}).is_error is True
+    status = _raw("snow_docs_status")
+    assert status.structured_content["ok"] is False and not status.is_error
+
+
+def test_the_text_is_compact_json_of_the_structured_result(ready) -> None:
+    r = _raw("snow_docs_search", {"query": "incident states"})
+    assert r.content[0].text == compact(r.structured_content)
+    assert json.loads(r.content[0].text) == r.structured_content
+
+
+def test_compact_json_has_no_padding_and_keeps_non_ascii() -> None:
+    assert compact({"a": ["hændelse", 1], "b": {"c": True}}) == '{"a":["hændelse",1],"b":{"c":true}}'

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import anyio
 import pytest
-from conftest import DOCS, build_fixture_index, install_index, make_entry
+from conftest import DOCS, build_fixture_index, check_mark, install_index, make_entry
 from mcp import Client
 
 from snow_docs_mcp import config, setup
@@ -32,8 +32,7 @@ def call(tool: str, **args):
             return await client.call_tool(tool, args)
 
     result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark(tool, result)
 
 
 def test_the_view_tools_point_at_the_panel_and_the_finding_tools_do_not(docs):

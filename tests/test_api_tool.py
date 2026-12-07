@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import anyio
 import pytest
-from conftest import DOCS, build_fixture_index, install_index, make_entry
+from conftest import DOCS, build_fixture_index, check_mark, install_index, make_entry
 from mcp import Client
 from test_api_table import GLOBAL, GLOBAL_PATH, PAGE, PATH, REST, REST_PATH
 
@@ -32,8 +32,7 @@ def call(tool: str, **args):
             return await client.call_tool(tool, args)
 
     result = anyio.run(go)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark(tool, result)
 
 
 def test_tool_is_listed_read_only(api):

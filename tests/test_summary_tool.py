@@ -8,7 +8,7 @@ from pathlib import Path
 
 import anyio
 import pytest
-from conftest import DOCS, build_fixture_index, install_index, make_entry
+from conftest import DOCS, build_fixture_index, check_mark, install_index, make_entry
 from mcp import Client, types
 from test_flow import APPROVAL, LIFE, SLA, STAGE, UP, _cite
 
@@ -69,8 +69,7 @@ async def _call(args: dict):
 
 def call(**args):
     result = anyio.run(_call, args)
-    assert not result.is_error, result
-    return result.structured_content
+    return check_mark("snow_docs_summary", result)
 
 
 STEPS = [
@@ -505,8 +504,7 @@ async def _call_with_form(args, answer, mode):
 
 def call_with_form(args, answer, mode="auto"):
     result, asked = anyio.run(_call_with_form, args, answer, mode)
-    assert not result.is_error, result
-    return result.structured_content, asked
+    return check_mark("snow_docs_summary", result), asked
 
 
 def _fields(r, step=1):
