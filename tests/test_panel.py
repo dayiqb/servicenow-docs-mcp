@@ -1878,24 +1878,29 @@ def test_the_card_is_set_in_the_system_font_whatever_font_the_host_sends():
 # arguments it already has; the result then takes its place and keeps what the user has open.
 
 
+# ids as the docs tools return them, so the first card's id check passes them as the server does
+A = "australia:markdown/slm/a.md::Create an SLA definition"
+B = "australia:markdown/slm/b.md::SLA conditions"
+C = "australia:markdown/slm/c.md::SLA stages"
+
 ARGS = {
     "title": "Create an SLA definition",
     "where": "All > Service Level Management > SLA Definitions",
     "steps": [
-        {"name": "Fill in", "text": "Open **SLA Definitions**, select **New** and fill in the form.", "source": "A",
+        {"name": "Fill in", "text": "Open **SLA Definitions**, select **New** and fill in the form.", "source": A,
          "fields": [{"label": "Duration type", "value": "", "options": ["User specified", "Relative"],
                      "required": False, "hint": ""}]},
-        {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": "B", "fields": []},
+        {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": B, "fields": []},
     ],
     "flow": {"lanes": ["Incident", "SLA"],
-             "boxes": [{"id": "i1", "lane": "Incident", "field": "State", "value": "New", "source": "B"},
-                       {"id": "s1", "lane": "SLA", "field": "Stage", "value": "In progress", "source": "C"}],
+             "boxes": [{"id": "i1", "lane": "Incident", "field": "State", "value": "New", "source": B},
+                       {"id": "s1", "lane": "SLA", "field": "Stage", "value": "In progress", "source": C}],
              "arrows": [{"from": "i1", "to": "s1"}]},
 }  # fmt: skip
 
 RESULT = {
     "ok": True, "message": "Showing the card 'Create an SLA definition' to the user.",
-    "title": "Create an SLA definition", "language": "en", "release": "",
+    "title": "Create an SLA definition", "language": "en", "release": "australia",
     "where": ["All", "Service Level Management", "SLA Definitions"],
     "steps": [
         {"name": "Fill in", "text": "Open **SLA Definitions**, select **New** and fill in the form.", "source": 1,
@@ -1908,9 +1913,9 @@ RESULT = {
                        {"id": "s1", "lane": "SLA", "field": "Stage", "value": "In progress", "source": 3}],
              "arrows": [{"from": "i1", "to": "s1"}]},
     "sources": [
-        {"n": 1, "id": "A", "title": "Create an SLA definition", "section": "", "url": "https://www.servicenow.com/docs/a", "release": ""},
-        {"n": 2, "id": "B", "title": "SLA conditions", "section": "", "url": "https://www.servicenow.com/docs/b", "release": ""},
-        {"n": 3, "id": "C", "title": "SLA stages", "section": "", "url": "https://www.servicenow.com/docs/c", "release": ""},
+        {"n": 1, "id": A, "title": "Create an SLA definition", "section": "", "url": "https://www.servicenow.com/docs/a", "release": "australia"},
+        {"n": 2, "id": B, "title": "SLA conditions", "section": "", "url": "https://www.servicenow.com/docs/b", "release": "australia"},
+        {"n": 3, "id": C, "title": "SLA stages", "section": "", "url": "https://www.servicenow.com/docs/c", "release": "australia"},
     ],
 }  # fmt: skip
 
@@ -1926,6 +1931,52 @@ def _with_flow(**changes) -> dict:
     return {**ARGS, "flow": {**ARGS["flow"], **changes}}
 
 
+def _box(id: str, lane: str, **changes) -> dict:
+    return {**_BOXES[0], "id": id, "lane": lane, **changes}
+
+
+# Flows whose shape flow.py's shape_problem refuses with no docs to read; the first card refuses
+# each too, and test_the_server_refuses_every_flow_the_first_card_refuses holds the two together.
+FLOWS_REFUSED = [
+    pytest.param({"lanes": ["Incident"]}, id="a box in a lane not listed"),
+    pytest.param({"lanes": ["Incident", "SLA", "Task", "Problem"],
+                  "boxes": _BOXES + [_box("t1", "Task"), _box("p1", "Problem")]}, id="4 lanes"),
+    pytest.param({"lanes": ["Incident"], "arrows": [],
+                  "boxes": [_box(f"b{i}", "Incident") for i in range(13)]}, id="13 boxes"),
+    pytest.param({"lanes": ["Incident", "SLA", " "]}, id="an empty lane name"),
+    pytest.param({"lanes": ["Incident", "SLA", "SLA"]}, id="a lane listed twice"),
+    pytest.param({"lanes": ["Incident", "SLA", "Task"]}, id="a lane with no boxes"),
+    pytest.param({"arrows": [{"from": "i1", "to": "x9"}]}, id="an arrow to no box"),
+    pytest.param({"lanes": ["Incident", "S\nLA"], "boxes": [_BOXES[0], {**_BOXES[1], "lane": "S\nLA"}]},
+                 id="a lane name with a line break"),
+    pytest.param({"lanes": ["Incident", "L" * 25], "boxes": [_BOXES[0], {**_BOXES[1], "lane": "L" * 25}]},
+                 id="a 25-character lane name"),
+    pytest.param({"lanes": ["Incident", "SLA."], "boxes": [_BOXES[0], {**_BOXES[1], "lane": "SLA."}]},
+                 id="a lane name with a full stop"),
+    pytest.param({"boxes": [{**_BOXES[0], "field": " "}, _BOXES[1]]}, id="an empty field"),
+    pytest.param({"boxes": [_BOXES[0], {**_BOXES[1], "value": ""}]}, id="an empty value"),
+    pytest.param({"boxes": [_BOXES[0], {**_BOXES[1], "value": "In\nprogress"}]}, id="a value with a line break"),
+    pytest.param({"boxes": [{**_BOXES[0], "field": "F" * 25}, _BOXES[1]]}, id="a 25-character field"),
+    pytest.param({"boxes": [_BOXES[0], {**_BOXES[1], "value": "In progress."}]}, id="a value with a full stop"),
+    pytest.param({"arrows": [{"from": "i1", "to": "s1"}] * 2}, id="an arrow listed twice"),
+    pytest.param({"lanes": ["Incident"], "boxes": [_box("i1", "Incident"), _box("i2", "Incident")],
+                  "arrows": [{"from": "i1", "to": "i2"}, {"from": "i2", "to": "i1"}]}, id="arrows that loop back"),
+    pytest.param({"lanes": ["Incident"], "boxes": [_box("i1", "Incident")],
+                  "arrows": [{"from": "i1", "to": "i1"}]}, id="an arrow to its own box"),
+    pytest.param({"boxes": _BOXES + [_box("i2", "Incident")],
+                  "arrows": [{"from": "i1", "to": "s1"}, {"from": "i2", "to": "s1"}]},
+                 id="two boxes of a lane tied into one column"),
+    pytest.param({"lanes": ["Incident"], "boxes": [_box("i1", "Incident"), _box("i2", "Incident")], "arrows": []},
+                 id="two boxes of a lane in one column"),
+    pytest.param({"lanes": ["Incident"], "boxes": [_box(f"b{i}", "Incident") for i in range(9)],
+                  "arrows": [{"from": f"b{i}", "to": f"b{i + 1}"} for i in range(8)]}, id="9 columns"),
+    pytest.param({"lanes": ["Incident"], "boxes": [_box(f"b{i}", "Incident") for i in range(3)],
+                  "arrows": [{"from": "b0", "to": "b1"}, {"from": "b1", "to": "b2"}, {"from": "b0", "to": "b2"}]},
+                 id="an arrow under a box of its lane"),
+    pytest.param({"lanes": ["Incident", "SLA", "Task"], "boxes": _BOXES + [_box("t1", "Task")],
+                  "arrows": [{"from": "i1", "to": "t1"}]}, id="an arrow through a box of another lane"),
+]  # fmt: skip
+
 REFUSED = [
     pytest.param({**ARGS, "steps": [ARGS["steps"][1]] * 13}, id="13 steps"),
     pytest.param(_with_first_step(name="x" * 21), id="a 21-character name"),
@@ -1935,18 +1986,10 @@ REFUSED = [
         _with_first_step(fields=[{**ARGS["steps"][0]["fields"][0], "value": "Fixed"}]),
         id="a value that is not one of the choices",
     ),
-    pytest.param(
-        {**ARGS, "flow": {**ARGS["flow"], "lanes": ["Incident"]}}, id="a box in a lane not listed"
-    ),
-    pytest.param(_with_flow(lanes=["Incident", "SLA", "Task", "Problem"],
-                            boxes=_BOXES + [{**_BOXES[0], "id": "t1", "lane": "Task"},
-                                            {**_BOXES[0], "id": "p1", "lane": "Problem"}]), id="4 lanes"),
-    pytest.param(_with_flow(lanes=["Incident"], arrows=[],
-                            boxes=[{**_BOXES[0], "id": f"b{i}"} for i in range(13)]), id="13 boxes"),
-    pytest.param(_with_flow(lanes=["Incident", "SLA", " "]), id="an empty lane name"),
-    pytest.param(_with_flow(lanes=["Incident", "SLA", "SLA"]), id="a lane listed twice"),
-    pytest.param(_with_flow(lanes=["Incident", "SLA", "Task"]), id="a lane with no boxes"),
-    pytest.param(_with_flow(arrows=[{"from": "i1", "to": "x9"}]), id="an arrow to no box"),
+    pytest.param(_with_first_step(source="https://www.servicenow.com/docs/r/slm/a.html"), id="a URL as a source"),
+    pytest.param(_with_flow(boxes=[{**_BOXES[0], "source": "SLA conditions"}, _BOXES[1]]),
+                 id="a page title as a box's source"),
+    *[pytest.param(_with_flow(**p.values[0]), id=p.id) for p in FLOWS_REFUSED],
 ]  # fmt: skip
 
 
@@ -1995,6 +2038,36 @@ def test_arguments_the_server_would_refuse_draw_no_card(bad):
     dom = _first(bad, elapse=True)
     assert not dom.findall(".//*[@role='tablist']")  # still the busy state
     assert "Making the card" in _text(dom)
+
+
+def test_the_server_refuses_every_flow_the_first_card_refuses():
+    from snow_docs_mcp.flow import shape_problem
+    from snow_docs_mcp.results import FlowIn
+
+    assert shape_problem(FlowIn.model_validate(ARGS["flow"])) == ""
+    for p in FLOWS_REFUSED:
+        assert shape_problem(FlowIn.model_validate({**ARGS["flow"], **p.values[0]})), p.id
+
+
+ID_SAMPLES = [
+    A,
+    "brazil:markdown/slm/t_CreateAnSLADefinition.md::Create > Procedure::2",
+    "markdown/slm/a.md::Create an SLA definition",
+    "australia:markdown/slm/a.md::",
+    "https://www.servicenow.com/docs/r/slm/a.html",
+    "Create an SLA definition",
+    "australia:markdown/slm/a.md",
+    "australia:slm/a.md::Create",
+]
+
+
+@needs_node
+def test_the_first_card_reads_a_source_id_as_the_server_does():
+    from snow_docs_mcp.search import parse_id
+
+    (got,) = _render({"op": "ids", "ids": ID_SAMPLES})
+    assert got == [parse_id(i) is not None for i in ID_SAMPLES]
+    assert got[:4] == [True] * 4 and not any(got[4:])  # a URL, a title, no "::", no "markdown/"
 
 
 @needs_node
@@ -2096,18 +2169,49 @@ def test_the_first_cards_sources_are_named_by_their_section():
 
 
 @needs_node
+def test_the_same_arguments_again_keep_the_first_card_as_it_is():
+    # a host can send the arguments again on the form's second round, before any result
+    open_second = {"elapse": True, "press": [["button.step-head", 1]], "focus": "step-head-1"}
+    dom = _first(ARGS, again=ARGS, **open_second)
+    assert "Steps" in tabs(dom) and "Making the card" not in _text(dom)
+    assert dom.find(".//*[@id='step-head-1']").get("aria-expanded") == "true"
+    assert _focused(dom) == "step-head-1"
+    # the same arguments in another key order are the same arguments
+    reordered = dict(reversed(list(ARGS.items())))
+    assert "Steps" in tabs(_first(ARGS, again=reordered, **open_second))
+    # other arguments are another card: it starts over
+    other = _first(ARGS, again={**ARGS, "title": "Create an OLA"}, **open_second)
+    assert not other.findall(".//*[@role='tablist']") and "Making the card" in _text(other)
+
+
+def _said(**case) -> list[str]:
+    (got,) = _render({"op": "input", "said": True, **case})
+    return got["said"]
+
+
+@needs_node
+def test_a_result_in_place_of_the_first_card_is_not_announced_again():
+    title = ARGS["title"]
+    said = _said(args=ARGS, elapse=True, result={"structuredContent": RESULT})
+    assert said.count(title) == 1
+    # without a first card, the result's card is announced
+    assert _said(args=ARGS, result={"structuredContent": RESULT}).count(title) == 1
+
+
+@needs_node
 def test_a_late_tool_input_does_not_wipe_a_drawn_result():
     (markup,) = _render({"op": "show", "result": RESULT, "then_input": ARGS})
     assert "Steps" in tabs(_dom(markup))
 
 
 def test_the_first_cards_limits_are_the_servers():
-    from snow_docs_mcp.flow import MAX_BOXES, MAX_LANES
+    from snow_docs_mcp.flow import MAX_BOXES, MAX_CHARS, MAX_COLUMNS, MAX_LANES
     from snow_docs_mcp.server import SUMMARY_MAX_FIELDS, SUMMARY_MAX_STEPS, SUMMARY_NAME_MAX
 
     page = PANEL.read_text(encoding="utf-8")
     assert (
         f"steps: {SUMMARY_MAX_STEPS}, fields: {SUMMARY_MAX_FIELDS}, name: {SUMMARY_NAME_MAX}, "
-        f"lanes: {MAX_LANES}, boxes: {MAX_BOXES}" in page
+        f"lanes: {MAX_LANES}, boxes: {MAX_BOXES}, columns: {MAX_COLUMNS}, chars: {MAX_CHARS}"
+        in page
     )
     assert "FIRST_CARD_WAIT_MS = 1000" in page

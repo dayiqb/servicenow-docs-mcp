@@ -12,13 +12,16 @@
 //                                        `press` lists [selector, position] pairs to click after
 //                                        `then_input` sends tool-input with those arguments after
 //                                        the result
-//   { op: "input", args, result, cancel, elapse, open, press, focus }
+//   { op: "input", args, result, cancel, elapse, open, press, focus, again, said }
 //                                     -> the whole panel after tool-input with `args`; `cancel` sends
 //                                        tool-cancelled, `elapse` runs the waiting timers, `open` and
 //                                        `press` click as in show, `focus` puts the keyboard on the
-//                                        element with that id, then `result` (a CallToolResult)
+//                                        element with that id, `again` sends tool-input once more
+//                                        with those arguments, then `result` (a CallToolResult)
 //                                        comes as tool-result. The focused element is marked
-//                                        data-focus in every op's markup.
+//                                        data-focus in every op's markup. With `said`, the op
+//                                        gives { html, said }: what the live region announced.
+//   { op: "ids", ids }                -> for each id, whether the panel's ID_PATTERN takes it
 //   { op: "flow", flow, width, svg }  -> flowLayout's geometry, or with svg flowSvg's markup
 //   { op: "words" }                   -> the keys of the strings, per language
 import { readFileSync } from "node:fs";
@@ -111,7 +114,13 @@ class Element {
   contains(node) { for (let n = node; n; n = n.parentNode) if (n === this) return true; return false; }
 }
 
-const byId = { app: new Element("main"), live: new Element("div") };
+// The live region keeps what it was given to announce: say() empties it, then fills it a frame on.
+const said = [];
+class Live extends Element {
+  get textContent() { return super.textContent; }
+  set textContent(value) { super.textContent = value; if (value) said.push(String(value)); }
+}
+const byId = { app: new Element("main"), live: new Live("div") };
 const documentElement = new Element("html");
 const body = new Element("body");
 globalThis.document = {
@@ -124,7 +133,11 @@ globalThis.document = {
 };
 globalThis.window = { addEventListener() {}, postMessage() {}, innerWidth: 720 };
 globalThis.window.parent = globalThis.window;
-globalThis.requestAnimationFrame = () => 0;
+// A frame runs before the host's next message, as in a browser: each op runs the waiting ones
+// after every message it sends.
+const frames = [];
+globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+const frame = () => { for (let i = 0; frames.length && i < 100; i++) frames.shift()(); };
 globalThis.cancelAnimationFrame = () => {};
 globalThis.getComputedStyle = () => ({ fontFamily: "sans-serif" });
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
@@ -139,8 +152,8 @@ const page = readFileSync(process.argv[2], "utf8");
 const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
 const tail = /\bstart\(\);\s*\}\)\(\);\s*$/;
 if (!tail.test(script)) throw new Error("the panel's script no longer ends with start(); })();");
-(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost }; })();"));
-const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost } = globalThis.panel;
+(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost, ID_PATTERN }; })();"));
+const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost, ID_PATTERN } = globalThis.panel;
 
 const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-describedby", "aria-hidden", "aria-current", "style", "data-label", "d", "for", "type", "tabindex", "id", "title"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -158,7 +171,11 @@ function tree(node) {
 }
 function holder(fragment) { const div = new Element("div"); div.append(fragment); return div; }
 // Each case is a tool call of its own, in a panel that has drawn nothing yet.
-function fresh() { timers.clear(); document.activeElement = body; Object.assign(state, { args: {}, view: null, draft: false, drawn: false }); }
+function fresh() {
+  timers.clear(); frames.length = 0; said.length = 0; document.activeElement = body;
+  Object.assign(state, { args: {}, view: null, draft: false, drawn: false });
+}
+const host = (method, params) => { fromHost["ui/notifications/" + method](params); frame(); };
 const click = (c) => {
   for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
   for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
@@ -179,14 +196,16 @@ const run = {
   },
   input: (c) => {
     fresh();
-    fromHost["ui/notifications/tool-input"]({ arguments: c.args || {} });
-    if (c.cancel) fromHost["ui/notifications/tool-cancelled"]({});
-    if (c.elapse) elapse();
+    host("tool-input", { arguments: c.args || {} });
+    if (c.cancel) host("tool-cancelled", {});
+    if (c.elapse) { elapse(); frame(); }
     click(c);
     if (c.focus) document.getElementById(c.focus).focus();
-    if (c.result) fromHost["ui/notifications/tool-result"](c.result);
-    return html(byId.app);
+    if (c.again) host("tool-input", { arguments: c.again });
+    if (c.result) host("tool-result", c.result);
+    return c.said ? { html: html(byId.app), said: [...said] } : html(byId.app);
   },
+  ids: (c) => c.ids.map((id) => ID_PATTERN.test(String(id).trim())),
   // a figure has no font to measure with here: every letter is 6.5px; the svg keeps every attribute
   flow: (c) => {
     const measure = (text) => String(text).length * 6.5;

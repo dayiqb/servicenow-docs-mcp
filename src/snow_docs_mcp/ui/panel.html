@@ -573,10 +573,17 @@ const purpose = () => (state.tool === "snow_docs_summary" || "steps" in state.ar
 // to pass the result on. A second after the arguments came with no result, the card is drawn
 // from them; the result then takes its place.
 let firstCard = 0;
+// Arguments as a value: the same keys and values, in any order.
+const canon = (v) => (Array.isArray(v) ? v.map(canon)
+  : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const sameArgs = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const fromHost = {
   "ui/notifications/tool-input": (p) => {
     // a host can send the arguments again after the result: the result stays
     if (state.drawn) return;
+    // ...or before it, on the form's second round: the first card stays as the user has it,
+    // open step, tab and keyboard. Other arguments are another card, and start over.
+    if (state.draft && sameArgs((p && p.arguments) || {}, state.args)) return;
     clearTimeout(firstCard);
     state.args = (p && p.arguments) || {}; state.view = null; state.draft = false;
     busy();
@@ -608,9 +615,12 @@ const fromHost = {
 
 // ---- the first card: the summary's arguments as the server would return them ----------------
 // The server's own limits (server.py's SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX;
-// flow.py's MAX_LANES, MAX_BOXES).
-const CARD_LIMITS = { steps: 12, fields: 8, name: 20, lanes: 3, boxes: 12 };
+// flow.py's MAX_LANES, MAX_BOXES, MAX_COLUMNS, and MAX_CHARS for a lane name, field or value).
+const CARD_LIMITS = { steps: 12, fields: 8, name: 20, lanes: 3, boxes: 12, columns: 8, chars: 24 };
 const FIRST_CARD_WAIT_MS = 1000;
+// A passage id as search.py's ID_PATTERN reads it: "release:markdown/....md::Heading", the release
+// optional and "::2" for a later section of that name. A URL or a page title is not one.
+const ID_PATTERN = /^(?:(?<release>[a-z]+):)?(?<file>markdown\/[^\n]*?\.md)::(?<rest>.*?)(?:::(?<n>\d+))?$/s;
 function cardFromArgs(args) {
   const trim = (v) => String(v ?? "").trim();
   const steps = Array.isArray(args && args.steps) ? args.steps : [];
@@ -620,7 +630,7 @@ function cardFromArgs(args) {
   for (const step of steps) {
     if (!step || typeof step !== "object") return null;
     const name = trim(step.name), fields = Array.isArray(step.fields) ? step.fields : [];
-    if (!name || name.length > CARD_LIMITS.name || fields.length > CARD_LIMITS.fields || !trim(step.source)) return null;
+    if (!name || name.length > CARD_LIMITS.name || fields.length > CARD_LIMITS.fields || !ID_PATTERN.test(trim(step.source))) return null;
     for (const f of fields) {
       if (!f || typeof f !== "object") return null;
       const value = trim(f.value).toLowerCase(), choices = choicesOf(f).map((c) => c.toLowerCase());
@@ -628,21 +638,7 @@ function cardFromArgs(args) {
     }
   }
   const flow = args.flow && typeof args.flow === "object" && Array.isArray(args.flow.boxes) ? args.flow : null;
-  if (flow) {
-    // flow.py's shape rules that need no docs to check, so a first card never shows for a flow
-    // the server then refuses: 1 to 3 lanes, each named once and holding a box; at most 12 boxes,
-    // each with a source, its own id and a listed lane; arrows only between those boxes
-    const lanes = (Array.isArray(flow.lanes) ? flow.lanes : []).map(trim), ids = new Set();
-    const arrows = flow.arrows == null ? [] : flow.arrows;
-    if (!lanes.length || lanes.length > CARD_LIMITS.lanes || flow.boxes.length > CARD_LIMITS.boxes || !Array.isArray(arrows)) return null;
-    if (lanes.some((lane, i) => !lane || lanes.indexOf(lane) !== i)) return null;
-    for (const b of flow.boxes) {
-      if (!b || typeof b !== "object" || !trim(b.source) || !lanes.includes(trim(b.lane)) || ids.has(trim(b.id))) return null;
-      ids.add(trim(b.id));
-    }
-    if (lanes.some((lane) => !flow.boxes.some((b) => trim(b.lane) === lane))) return null;
-    if (arrows.some((a) => !a || typeof a !== "object" || !ids.has(trim(a.from)) || !ids.has(trim(a.to)))) return null;
-  }
+  if (flow && !flowFits(flow)) return null;
   // Sources are numbered by first use, steps first and then the flow's boxes, as the server
   // numbers them. With no page read yet, a source is named by the section its id names
   // ("release:markdown/....md::Heading > Sub", "::2" for a later one of that name), or by the
@@ -654,7 +650,7 @@ function cardFromArgs(args) {
     return heading || (at < 0 ? id : id.slice(0, at)).split("/").pop().replace(/\.md$/i, "") || id;
   };
   const number = (id) => {
-    if (!numbers.has(id)) { numbers.set(id, numbers.size + 1); sources.push({ n: numbers.size, id, title: nameOf(id), release: id.split(":")[0] }); }
+    if (!numbers.has(id)) { numbers.set(id, numbers.size + 1); sources.push({ n: numbers.size, id, title: nameOf(id), release: ID_PATTERN.exec(id).groups.release || "" }); }
     return numbers.get(id);
   };
   const cardSteps = steps.map((step) => ({ name: trim(step.name), text: trim(step.text), source: number(trim(step.source)),
@@ -670,6 +666,67 @@ function cardFromArgs(args) {
   } : null;
   const where = Array.isArray(args.where) ? args.where.map(trim).filter(Boolean) : trim(args.where).split(">").map(trim).filter(Boolean);
   return { ok: true, draft: true, title: trim(args.title), where, steps: cardSteps, flow: cardFlow, sources };
+}
+// flow.py's shape_problem, every rule that needs no docs text, so a first card never shows a flow
+// the server then refuses: lanes, boxes and arrows as the server reads them, the words of each a
+// name and not a sentence, time only moving forward, one box per lane in a column, at most 8
+// columns, and no arrow drawn across a box. The loop is looked for before any column is counted:
+// flowColumns' order only settles when the arrows lead forward.
+function flowFits(flow) {
+  const trim = (v) => String(v ?? "").trim();
+  // a lane name, field or value: one line, not empty, no full stop, at most 24 characters (as
+  // Python counts them, by code point)
+  const named = (text) => Boolean(text) && !text.includes("\n") && !text.endsWith(".") && [...text].length <= CARD_LIMITS.chars;
+  const lanes = (Array.isArray(flow.lanes) ? flow.lanes : []).map(trim);
+  const arrows = flow.arrows == null ? [] : flow.arrows;
+  if (!lanes.length || lanes.length > CARD_LIMITS.lanes || flow.boxes.length > CARD_LIMITS.boxes || !Array.isArray(arrows)) return false;
+  if (lanes.some((lane, i) => !named(lane) || lanes.indexOf(lane) !== i)) return false;
+  const boxes = [], ids = new Set();
+  for (const b of flow.boxes) {
+    if (!b || typeof b !== "object") return false;
+    const box = { id: trim(b.id), lane: trim(b.lane), field: trim(b.field), value: trim(b.value) };
+    if (!ID_PATTERN.test(trim(b.source)) || !lanes.includes(box.lane) || ids.has(box.id) || !named(box.field) || !named(box.value)) return false;
+    ids.add(box.id); boxes.push(box);
+  }
+  if (lanes.some((lane) => !boxes.some((b) => b.lane === lane))) return false;
+  if (arrows.some((a) => !a || typeof a !== "object")) return false;
+  const links = arrows.map((a) => ({ from: trim(a.from), to: trim(a.to) }));
+  if (links.some((a) => !ids.has(a.from) || !ids.has(a.to))) return false;
+  if (new Set(links.map((a) => a.from + "\n" + a.to)).size < links.length) return false;
+  // Boxes an arrow across lanes ties share a column: they are one group. An arrow within a lane
+  // leads from its group to the next; a loop of those (an arrow to its own group included) is time
+  // running back. Peeling off the groups nothing leads into leaves the loop, when there is one.
+  const laneOf = new Map(boxes.map((b) => [b.id, b.lane]));
+  const up = new Map(boxes.map((b) => [b.id, b.id]));
+  const root = (x) => { while (up.get(x) !== x) x = up.get(x); return x; };
+  for (const a of links) if (laneOf.get(a.from) !== laneOf.get(a.to)) up.set(root(a.from), root(a.to));
+  const along = links.filter((a) => laneOf.get(a.from) === laneOf.get(a.to));
+  const into = new Map(boxes.map((b) => [root(b.id), 0]));
+  for (const a of along) into.set(root(a.to), into.get(root(a.to)) + 1);
+  const free = [...into.keys()].filter((g) => !into.get(g));
+  let peeled = 0;
+  while (free.length) {
+    const g = free.pop(); peeled++;
+    for (const a of along) if (root(a.from) === g) { const t = root(a.to); into.set(t, into.get(t) - 1); if (!into.get(t)) free.push(t); }
+  }
+  if (peeled < into.size) return false;
+  // one box per lane in a column: not tied into one, and not landing in one
+  const col = flowColumns({ boxes, arrows: links });
+  for (const lane of lanes) {
+    const own = boxes.filter((b) => b.lane === lane);
+    if (new Set(own.map((b) => root(b.id))).size < own.length || new Set(own.map((b) => col[b.id])).size < own.length) return false;
+  }
+  if (Math.max(...Object.values(col)) + 1 > CARD_LIMITS.columns) return false;
+  // an arrow within a lane runs along it, under any box of that lane between its ends; one across
+  // lanes runs down its column, through any box of a lane between its two
+  const at = new Map(lanes.map((lane, i) => [lane, i]));
+  for (const a of links) {
+    const lane = laneOf.get(a.from);
+    if (lane === laneOf.get(a.to) && boxes.some((b) => b.lane === lane && col[a.from] < col[b.id] && col[b.id] < col[a.to])) return false;
+    const [lo, hi] = [at.get(lane), at.get(laneOf.get(a.to))].sort((x, y) => x - y);
+    if (boxes.some((b) => col[b.id] === col[a.from] && lo < at.get(b.lane) && at.get(b.lane) < hi && b.id !== a.from && b.id !== a.to)) return false;
+  }
+  return true;
 }
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;
@@ -1347,7 +1404,9 @@ function showSummary(result) {
   }
   app.replaceChildren(...parts);
   if (refocus) document.getElementById(refocus)?.focus();
-  say(result.title || T("sources"));
+  // the result in place of the first card is the card already announced: a screen reader would
+  // hear its title twice
+  if (!state.draft) say(result.title || T("sources"));
 }
 
 // ---- svg: the arrow of a row that opens -----------------------------------------------------
