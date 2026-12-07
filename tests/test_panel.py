@@ -65,6 +65,19 @@ def test_the_panel_is_served_as_an_app_resource():
     assert content.mime_type == APP_MIME and content.text == panel_html()
 
 
+def test_an_older_panel_address_gets_the_panel_of_today():
+    """Claude Desktop kept the tool list of 2.52.0 for days after 2.53.2 was installed, and
+    the Code tab asked for that version's panel: "Unknown resource", and no card. Any address
+    of a panel gets the one this server has, so a host's stale tool list still draws it."""
+    old = "ui://servicenow-docs/panel-e57b18d1eb90.html"
+    assert old != PANEL_URI
+    (content,) = _run(lambda c: c.read_resource(old)).contents
+    assert content.mime_type == APP_MIME and content.text == panel_html()
+    assert (content.meta or {}).get("ui", {}).get("prefersBorder") is False
+    listed = _run(lambda c: c.list_resources()).resources
+    assert [str(r.uri) for r in listed if str(r.uri).startswith("ui://")] == [PANEL_URI]
+
+
 def test_the_server_advertises_the_apps_extension():
     assert "io.modelcontextprotocol/ui" in mcp._lowlevel_server.extensions
 

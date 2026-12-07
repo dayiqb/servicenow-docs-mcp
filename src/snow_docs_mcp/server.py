@@ -62,7 +62,7 @@ from pathlib import Path
 import anyio
 from mcp import types
 from mcp.server import MCPServer
-from mcp.server.apps import Apps
+from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context
 from mcp.server.request_state import RequestStateSecurity
 from mcp.types import InputRequiredResult, ToolAnnotations
@@ -295,6 +295,19 @@ mcp = MCPServer(
     extensions=[_apps],
     request_state_security=RequestStateSecurity.ephemeral(ttl=FORM_ANSWER_TTL_S),
 )
+
+
+# A host may keep a tool list from before an upgrade: Claude Desktop kept 2.52.0's for days
+# after 2.53.2 was installed, and the Code tab asked for that panel's address and drew no card
+# ("Unknown resource"). Any panel address gets the panel of today; only today's is listed.
+@mcp.resource(
+    "ui://servicenow-docs/panel-{digest}.html",
+    name="ServiceNow Docs results, at an earlier address",
+    mime_type=APP_MIME_TYPE,
+    meta={"ui": {"prefersBorder": False}},
+)
+def _panel_at_any_address(digest: str) -> str:
+    return panel_html()
 
 
 def _not_ready(release: str) -> str:
