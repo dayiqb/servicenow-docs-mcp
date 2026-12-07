@@ -548,26 +548,107 @@ function request(method, params) {
     post({ jsonrpc: "2.0", id, method, params: params || {} });
   });
 }
+// What a tool result says, or null when it says nothing the panel can draw: a host that rewrites
+// results can pass on a stand-in ("ctx_search(...) (6913 B)") in place of the server's text.
 function unwrap(result) {
-  if (result && result.structuredContent) return result.structuredContent;
   const text = ((result && result.content) || []).find((c) => c && c.type === "text");
-  try { return JSON.parse(text.text); } catch { return { ok: false, message: (text && text.text) || t("failed") }; }
+  const said = text && typeof text.text === "string" ? text.text : "";
+  // a refused call is marked as an error, and its text is the plain reason, not JSON
+  if (result && result.isError) return { ok: false, message: (result.structuredContent && result.structuredContent.message) || said || t("failed") };
+  if (result && result.structuredContent) return result.structuredContent;
+  try { const parsed = JSON.parse(said); return parsed && typeof parsed === "object" ? parsed : null; } catch { return null; }
 }
 async function callTool(name, args) {
   try { return unwrap(await request("tools/call", { name, arguments: args })) || { ok: false }; }
   catch (e) { return { ok: false, message: (e && e.message) || t("failed") }; }
 }
 
-const state = { args: {}, tool: "", turn: 0 };
+// view: the step and tab the user has open on the card, so the result's card opens at the same
+// place; draft: the first card, drawn from the arguments, is on screen; drawn: a result is.
+const state = { args: {}, tool: "", turn: 0, view: null, draft: false, drawn: false };
 // What the tool call is for: it picks the words for "busy" and "stopped".
 const purpose = () => (state.tool === "snow_docs_summary" || "steps" in state.args || "tech" in state.args ? "Summary"
   : state.tool === "snow_docs_compare" || "page" in state.args ? "Compare" : "Open");
+// The server reads every passage a card cites before it answers, and a host can take its time
+// to pass the result on. A second after the arguments came with no result, the card is drawn
+// from them; the result then takes its place.
+let firstCard = 0;
 const fromHost = {
-  "ui/notifications/tool-input": (p) => { state.args = (p && p.arguments) || {}; busy(); },
-  "ui/notifications/tool-result": (p) => show(unwrap(p)),
-  "ui/notifications/tool-cancelled": () => message(t("stopped" + purpose())),
+  "ui/notifications/tool-input": (p) => {
+    // a host can send the arguments again after the result: the result stays
+    if (state.drawn) return;
+    clearTimeout(firstCard);
+    state.args = (p && p.arguments) || {}; state.view = null; state.draft = false;
+    busy();
+    if (purpose() !== "Summary") return;
+    firstCard = setTimeout(() => {
+      // arguments the server would refuse draw nothing: a card that then vanished would mislead
+      const card = cardFromArgs(state.args);
+      if (!card) return;
+      showSummary(card); state.draft = true;
+    }, FIRST_CARD_WAIT_MS);
+  },
+  "ui/notifications/tool-result": (p) => {
+    clearTimeout(firstCard);
+    const result = unwrap(p);
+    // a stand-in for the result says nothing new: the first card, where there is one, is the card
+    if (result === null) { if (!state.draft) message(t("failed")); return; }
+    show(result); state.drawn = true; state.draft = false;
+  },
+  "ui/notifications/tool-cancelled": () => { clearTimeout(firstCard); state.draft = false; message(t("stopped" + purpose())); },
   "ui/notifications/host-context-changed": (p) => useContext(p),
 };
+
+// ---- the first card: the summary's arguments as the server would return them ----------------
+// The server's own limits (server.py's SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX).
+const CARD_LIMITS = { steps: 12, fields: 8, name: 20 };
+const FIRST_CARD_WAIT_MS = 1000;
+function cardFromArgs(args) {
+  const trim = (v) => String(v ?? "").trim();
+  const steps = Array.isArray(args && args.steps) ? args.steps : [];
+  if (!steps.length || steps.length > CARD_LIMITS.steps) return null;
+  // A list's choices, given as options or as choice itself, as the server reads them.
+  const choicesOf = (f) => (Array.isArray(f.options) && f.options.length ? f.options : Array.isArray(f.choice) ? f.choice : []).map(trim).filter(Boolean);
+  for (const step of steps) {
+    if (!step || typeof step !== "object") return null;
+    const name = trim(step.name), fields = Array.isArray(step.fields) ? step.fields : [];
+    if (!name || name.length > CARD_LIMITS.name || fields.length > CARD_LIMITS.fields || !trim(step.source)) return null;
+    for (const f of fields) {
+      if (!f || typeof f !== "object") return null;
+      const value = trim(f.value).toLowerCase(), choices = choicesOf(f).map((c) => c.toLowerCase());
+      if (value && choices.length && !choices.includes(value)) return null;
+    }
+  }
+  const flow = args.flow && typeof args.flow === "object" && Array.isArray(args.flow.boxes) ? args.flow : null;
+  if (flow) {
+    // what the figure is laid out from: each box with a source, its own id, in a listed lane
+    const lanes = new Set((Array.isArray(flow.lanes) ? flow.lanes : []).map(trim)), ids = new Set();
+    for (const b of flow.boxes) {
+      if (!b || typeof b !== "object" || !trim(b.source) || !lanes.has(trim(b.lane)) || ids.has(trim(b.id))) return null;
+      ids.add(trim(b.id));
+    }
+  }
+  // Sources are numbered by first use, steps first and then the flow's boxes, as the server
+  // numbers them; with no page read yet, a source is its id. The release is the id's own.
+  const numbers = new Map(), sources = [];
+  const number = (id) => {
+    if (!numbers.has(id)) { numbers.set(id, numbers.size + 1); sources.push({ n: numbers.size, id, release: id.split(":")[0] }); }
+    return numbers.get(id);
+  };
+  const cardSteps = steps.map((step) => ({ name: trim(step.name), text: trim(step.text), source: number(trim(step.source)),
+    fields: (step.fields || []).map((f) => {
+      const value = trim(f.value);
+      // once a value is set, the other choices are noise, as on the server's card
+      return { label: trim(f.label), value, options: value ? [] : choicesOf(f), required: Boolean(f.required), hint: trim(f.hint) };
+    }) }));
+  const cardFlow = flow ? {
+    lanes: (Array.isArray(flow.lanes) ? flow.lanes : []).map(trim),
+    boxes: flow.boxes.map((b) => ({ id: trim(b.id), lane: trim(b.lane), field: trim(b.field), value: trim(b.value), source: number(trim(b.source)) })),
+    arrows: (Array.isArray(flow.arrows) ? flow.arrows : []).filter((a) => a && typeof a === "object").map((a) => ({ from: trim(a.from), to: trim(a.to) })),
+  } : null;
+  const where = Array.isArray(args.where) ? args.where.map(trim).filter(Boolean) : trim(args.where).split(">").map(trim).filter(Boolean);
+  return { ok: true, draft: true, title: trim(args.title), where, steps: cardSteps, flow: cardFlow, sources };
+}
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;
   const m = event.data;
@@ -1085,6 +1166,11 @@ function showSummary(result) {
   const where = (result.where || []).filter((c, i) => i || !/^all$/i.test(String(c).trim()));
   const release = NAME[result.release] || [...new Set(sources.map((s) => NAME[s.release]).filter(Boolean))].join(", ");
 
+  // What the user has open: the step and the tab, kept when the result's card takes the place
+  // of the first one. A result has the steps and tabs the first card had, Sources added last.
+  const view = { step: 0, done: 0, tab: 0, ...(state.view || {}) };
+  const keep = () => { state.view = { ...view }; };
+
   const head = el("header", { class: "task-head" }, title(result.title || ""), release ? el("span", { class: "rel", text: release }) : null);
   const ctx = [];
   if (where.length) {
@@ -1120,7 +1206,8 @@ function showSummary(result) {
   if (steps.length) {
     // One list down the card; the open step shows its body, the steps above it count as done.
     const list = el("ol", { class: "steps", "aria-label": T("steps") });
-    let at = 0, shown = 0; // the step reached (those above it are done) and the one open, -1 for none
+    // the step reached (those above it are done) and the one open, -1 for none
+    let at = Math.min(view.done, steps.length - 1), shown = Math.min(view.step, steps.length - 1);
     const cite = (n) => {
       // the page's number in Sources, at the end of the sentence; it opens the page
       const s = byN.get(n);
@@ -1167,7 +1254,11 @@ function showSummary(result) {
       return inside.length ? el("div", { class: "step-body", id: "step-" + i, role: "region", "aria-labelledby": "step-text-" + i }, el("div", { class: "step-card" }, inside)) : null;
     };
     // pressing the open step closes it, as a disclosure does; what is done stays done
-    const go = (i) => { if (i === shown) shown = -1; else shown = at = i; draw(); list.querySelector("#step-head-" + i)?.focus(); };
+    const go = (i) => {
+      if (i === shown) shown = -1; else shown = at = i;
+      view.step = shown; view.done = at; keep();
+      draw(); list.querySelector("#step-head-" + i)?.focus();
+    };
     function draw() {
       list.replaceChildren(...steps.map((step, i) => {
         const open = i === shown;
@@ -1189,7 +1280,8 @@ function showSummary(result) {
   // tab first shows and again whenever that width changes (a card turned from wide to a phone).
   // A screen reader reads the same as a list, one item an arrow, and skips the drawing.
   if (result.flow?.boxes?.length) views.push({ name: T("howItWorks"), count: "", body: flowView(result.flow, T) });
-  if (sources.length) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box" },
+  // The first card has no pages yet, only their ids: its Sources come with the result.
+  if (sources.length && !result.draft) views.push({ name: T("sources"), count: String(sources.length), body: el("ol", { class: "row-boxes" }, sources.map((s) => el("li", { class: "row-box" },
     el("span", { class: "src-slot", "aria-hidden": "true" }, el("span", { class: "src-n", text: String(s.n) })),
     el("span", { class: "row-text" }, el("span", { class: "src-title", text: s.title || s.id }),
       WEB.test(String(s.url || "")) ? el("span", { class: "src-url", title: s.url, text: String(s.url).replace(/^https?:\/\//, "") }) : null),
@@ -1197,9 +1289,8 @@ function showSummary(result) {
   if (views.length) {
     const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": result.title || T("steps") });
     const panel = el("div", { class: "tab-panel", role: "tabpanel", id: "card-panel", tabindex: "0" });
-    let shown = 0;
     const pick = (i, focus) => {
-      shown = i;
+      view.tab = i; keep();
       [...tabs.children].forEach((tab, j) => { tab.setAttribute("aria-selected", String(j === i)); tab.setAttribute("tabindex", j === i ? "0" : "-1"); });
       panel.setAttribute("aria-labelledby", "card-tab-" + i);
       panel.replaceChildren(views[i].body);
@@ -1217,7 +1308,7 @@ function showSummary(result) {
       });
       tabs.append(tab);
     });
-    pick(shown);
+    pick(Math.min(view.tab, views.length - 1));
     // fade a side where more tabs lie past it; a side with nothing past it keeps a hard edge
     const fade = () => {
       tabs.classList.toggle("fade-start", tabs.scrollLeft > 1);

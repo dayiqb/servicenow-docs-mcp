@@ -10,6 +10,13 @@
 //   { op: "show", result, args, open } -> the whole panel after a tool result, as a string;
 //                                        `open` lists the fold buttons to click first, by position;
 //                                        `press` lists [selector, position] pairs to click after
+//                                        `then_input` sends tool-input with those arguments after
+//                                        the result
+//   { op: "input", args, result, cancel, elapse, open, press }
+//                                     -> the whole panel after tool-input with `args`; `cancel` sends
+//                                        tool-cancelled, `elapse` runs the waiting timers, `open` and
+//                                        `press` click as in show, then `result` (a CallToolResult)
+//                                        comes as tool-result
 //   { op: "flow", flow, width, svg }  -> flowLayout's geometry, or with svg flowSvg's markup
 //   { op: "words" }                   -> the keys of the strings, per language
 import { readFileSync } from "node:fs";
@@ -117,13 +124,19 @@ globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
 globalThis.getComputedStyle = () => ({ fontFamily: "sans-serif" });
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+// Time stands still here: a timer waits in this queue until a case says the time has passed.
+const timers = new Map();
+let nextTimer = 0;
+globalThis.setTimeout = (fn) => { timers.set(++nextTimer, fn); return nextTimer; };
+globalThis.clearTimeout = (id) => { timers.delete(id); };
+const elapse = () => { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } };
 
 const page = readFileSync(process.argv[2], "utf8");
 const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
 const tail = /\bstart\(\);\s*\}\)\(\);\s*$/;
 if (!tail.test(script)) throw new Error("the panel's script no longer ends with start(); })();");
-(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg }; })();"));
-const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg } = globalThis.panel;
+(0, eval)(script.replace(tail, "globalThis.panel = { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost }; })();"));
+const { markdown, inline, plainText, documentBody, show, state, WORDS, useContext, flowLayout, flowSvg, fromHost } = globalThis.panel;
 
 const KEPT = ["class", "start", "href", "colspan", "rowspan", "scope", "role", "aria-label", "aria-expanded", "aria-controls", "aria-selected", "aria-labelledby", "aria-describedby", "aria-hidden", "aria-current", "style", "data-label", "d", "for", "type", "tabindex", "id", "title"];
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -140,6 +153,12 @@ function tree(node) {
   return { tag: node.localName, attrs: Object.fromEntries(node.attrs), text: node.textContent, kids: node.childNodes.map(tree) };
 }
 function holder(fragment) { const div = new Element("div"); div.append(fragment); return div; }
+// Each case is a tool call of its own, in a panel that has drawn nothing yet.
+function fresh() { timers.clear(); Object.assign(state, { args: {}, view: null, draft: false, drawn: false }); }
+const click = (c) => {
+  for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
+  for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
+};
 
 const run = {
   markdown: (c) => holder(markdown(c.text, c.anchors ? [] : undefined)).childNodes.map(html).join(""),
@@ -147,10 +166,20 @@ const run = {
   document: (c) => { const d = documentBody(c.text, c.title); return { html: html(d.body), anchors: d.anchors.map((a) => a.text) }; },
   plain: (c) => plainText(c.text),
   show: (c) => {
-    state.args = c.args || {}; show(c.result);
+    fresh(); state.args = c.args || {};
+    fromHost["ui/notifications/tool-result"]({ structuredContent: c.result });
     if (c.context) useContext(c.context); // the host says something after the card is drawn
-    for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
-    for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
+    if (c.then_input) fromHost["ui/notifications/tool-input"]({ arguments: c.then_input });
+    click(c);
+    return html(byId.app);
+  },
+  input: (c) => {
+    fresh();
+    fromHost["ui/notifications/tool-input"]({ arguments: c.args || {} });
+    if (c.cancel) fromHost["ui/notifications/tool-cancelled"]({});
+    if (c.elapse) elapse();
+    click(c);
+    if (c.result) fromHost["ui/notifications/tool-result"](c.result);
     return html(byId.app);
   },
   // a figure has no font to measure with here: every letter is 6.5px; the svg keeps every attribute

@@ -1869,3 +1869,171 @@ def test_the_card_is_set_in_the_system_font_whatever_font_the_host_sends():
     assert "--sans: ui-sans-serif, system-ui, -apple-system" in root
     assert "--mono: ui-monospace" in root
     assert "var(--font-sans" not in css and "var(--font-mono" not in css
+
+
+# ---- the first card: drawn from Claude's arguments while the server checks them ---------------
+#
+# The server reads every cited passage before it answers, and the host can take a while to pass
+# the result on (or pass on a stand-in for it). After a second the panel draws the card from the
+# arguments it already has; the result then takes its place and keeps what the user has open.
+
+
+ARGS = {
+    "title": "Create an SLA definition",
+    "where": "All > Service Level Management > SLA Definitions",
+    "steps": [
+        {"name": "Fill in", "text": "Open **SLA Definitions**, select **New** and fill in the form.", "source": "A",
+         "fields": [{"label": "Duration type", "value": "", "options": ["User specified", "Relative"],
+                     "required": False, "hint": ""}]},
+        {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": "B", "fields": []},
+    ],
+    "flow": {"lanes": ["Incident", "SLA"],
+             "boxes": [{"id": "i1", "lane": "Incident", "field": "State", "value": "New", "source": "B"},
+                       {"id": "s1", "lane": "SLA", "field": "Stage", "value": "In progress", "source": "C"}],
+             "arrows": [{"from": "i1", "to": "s1"}]},
+}  # fmt: skip
+
+RESULT = {
+    "ok": True, "message": "Showing the card 'Create an SLA definition' to the user.",
+    "title": "Create an SLA definition", "language": "en", "release": "",
+    "where": ["All", "Service Level Management", "SLA Definitions"],
+    "steps": [
+        {"name": "Fill in", "text": "Open **SLA Definitions**, select **New** and fill in the form.", "source": 1,
+         "fields": [{"label": "Duration type", "value": "", "choice": True, "options": ["User specified", "Relative"],
+                     "required": False, "hint": ""}]},
+        {"name": "Conditions", "text": "Set when the SLA starts, pauses and stops.", "source": 2, "fields": []},
+    ],
+    "flow": {"lanes": ["Incident", "SLA"],
+             "boxes": [{"id": "i1", "lane": "Incident", "field": "State", "value": "New", "source": 2},
+                       {"id": "s1", "lane": "SLA", "field": "Stage", "value": "In progress", "source": 3}],
+             "arrows": [{"from": "i1", "to": "s1"}]},
+    "sources": [
+        {"n": 1, "id": "A", "title": "Create an SLA definition", "section": "", "url": "https://www.servicenow.com/docs/a", "release": ""},
+        {"n": 2, "id": "B", "title": "SLA conditions", "section": "", "url": "https://www.servicenow.com/docs/b", "release": ""},
+        {"n": 3, "id": "C", "title": "SLA stages", "section": "", "url": "https://www.servicenow.com/docs/c", "release": ""},
+    ],
+}  # fmt: skip
+
+
+def _with_first_step(**changes) -> dict:
+    return {**ARGS, "steps": [{**ARGS["steps"][0], **changes}, ARGS["steps"][1]]}
+
+
+REFUSED = [
+    pytest.param({**ARGS, "steps": [ARGS["steps"][1]] * 13}, id="13 steps"),
+    pytest.param(_with_first_step(name="x" * 21), id="a 21-character name"),
+    pytest.param(_with_first_step(source=""), id="a step with no source"),
+    pytest.param(_with_first_step(fields=ARGS["steps"][0]["fields"] * 9), id="9 fields"),
+    pytest.param(
+        _with_first_step(fields=[{**ARGS["steps"][0]["fields"][0], "value": "Fixed"}]),
+        id="a value that is not one of the choices",
+    ),
+    pytest.param(
+        {**ARGS, "flow": {**ARGS["flow"], "lanes": ["Incident"]}}, id="a box in a lane not listed"
+    ),
+]
+
+
+def _first(args: dict, **kw) -> ET.Element:
+    (markup,) = _render({"op": "input", "args": args, **kw})
+    return _dom(markup)
+
+
+def tabs(dom: ET.Element) -> list[str]:
+    return [_text(n) for n in _by_class(dom, "tab-name")]
+
+
+def _picked_tab(dom: ET.Element) -> str:
+    (tab,) = [t for t in _by_class(dom, "tab") if t.get("aria-selected") == "true"]
+    return _text(_by_class(tab, "tab-name")[0])
+
+
+@needs_node
+def test_after_a_second_without_a_result_the_card_draws_from_the_arguments():
+    dom = _first(ARGS, elapse=True)
+    assert "Steps" in tabs(dom) and "How it works" in tabs(dom) and "Sources" not in tabs(dom)
+    cites = [c for c in dom.iter() if "cite" in (c.get("class") or "").split()]
+    # numbered by first use, as the server numbers them; no page to open yet
+    assert [c.text for c in cites] == ["1", "2"] and not any(c.tag == "a" for c in cites)
+    # an open field shows its options
+    assert "User specified" in _text(dom) and "Relative" in _text(dom)
+    assert "SLA Definitions" in _text(dom)  # where, split on ">"
+
+
+@needs_node
+def test_before_the_second_is_up_the_panel_is_still_busy():
+    dom = _first(ARGS)
+    assert not dom.findall(".//*[@role='tablist']") and "Making the card" in _text(dom)
+
+
+@needs_node
+def test_a_result_within_the_second_draws_only_the_results_card():
+    dom = _first(ARGS, result={"structuredContent": RESULT})
+    assert "Sources" in tabs(dom)
+    assert any(c.tag == "a" for c in _by_class(dom, "cite"))
+
+
+@needs_node
+@pytest.mark.parametrize("bad", REFUSED)
+def test_arguments_the_server_would_refuse_draw_no_card(bad):
+    dom = _first(bad, elapse=True)
+    assert not dom.findall(".//*[@role='tablist']")  # still the busy state
+    assert "Making the card" in _text(dom)
+
+
+@needs_node
+def test_a_stopped_call_draws_no_first_card_after_it():
+    dom = _first(ARGS, cancel=True, elapse=True)
+    assert not dom.findall(".//*[@role='tablist']") and "The card was stopped" in _text(dom)
+
+
+@needs_node
+def test_a_refusal_after_the_first_card_leaves_only_the_failure_notice():
+    refused = {"isError": True, "structuredContent": {"ok": False, "message": "No such passage."},
+               "content": [{"type": "text", "text": "No such passage."}]}  # fmt: skip
+    dom = _first(ARGS, elapse=True, result=refused)
+    assert not dom.findall(".//*[@role='tablist']") and "No such passage." in _text(dom)
+    # a refusal that carries only its text says that text
+    plain = {"isError": True, "content": [{"type": "text", "text": "Not a passage id."}]}
+    assert "Not a passage id." in _text(_first(ARGS, result=plain))
+
+
+@needs_node
+def test_a_stand_in_result_leaves_the_first_card():
+    stand_in = {"content": [{"type": "text", "text": "ctx_search(...) (6913 B)"}]}
+    dom = _first(ARGS, elapse=True, result=stand_in)
+    assert "Steps" in tabs(dom) and "failed" not in _text(dom).lower()
+    assert "wrong" not in _text(dom).lower()
+    # with no card on screen, a stand-in is all there is: the panel says it failed
+    alone = _first(ARGS, result=stand_in)
+    assert "Something went wrong" in _text(alone) and "ctx_search" not in _text(alone)
+
+
+@needs_node
+def test_the_result_keeps_the_open_step_and_tab():
+    dom = _first(
+        ARGS, elapse=True, press=[["button.step-head", 1]], result={"structuredContent": RESULT}
+    )
+    assert dom.find(".//*[@id='step-head-1']").get("aria-expanded") == "true"
+    assert "done" in dom.find(".//*[@id='step-head-0']").get("class").split()
+    assert "Sources" in tabs(dom)
+    # with the How it works tab picked before the result, that tab stays selected
+    dom = _first(ARGS, elapse=True, press=[["button.tab", 1]], result={"structuredContent": RESULT})
+    assert _picked_tab(dom) == "How it works" and "Sources" in tabs(dom)
+
+
+@needs_node
+def test_a_late_tool_input_does_not_wipe_a_drawn_result():
+    (markup,) = _render({"op": "show", "result": RESULT, "then_input": ARGS})
+    assert "Steps" in tabs(_dom(markup))
+
+
+def test_the_first_cards_limits_are_the_servers():
+    from snow_docs_mcp.server import SUMMARY_MAX_FIELDS, SUMMARY_MAX_STEPS, SUMMARY_NAME_MAX
+
+    page = PANEL.read_text(encoding="utf-8")
+    assert (
+        f"steps: {SUMMARY_MAX_STEPS}, fields: {SUMMARY_MAX_FIELDS}, name: {SUMMARY_NAME_MAX}"
+        in page
+    )
+    assert "FIRST_CARD_WAIT_MS = 1000" in page
