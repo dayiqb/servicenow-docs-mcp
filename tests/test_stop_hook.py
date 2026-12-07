@@ -345,3 +345,36 @@ def test_the_card_check_sends_back_once(tmp_path):
 def test_the_card_check_is_off_with_the_hook(tmp_path):
     entries = [prompt(HOWTO), call(READ, 1), docs_result(1), answer(STEPS)]
     assert blocked(run(tmp_path, entries, SNOW_DOCS_STOP_HOOK="off")) is None
+
+
+def test_a_list_of_questions_to_ask_is_not_an_answer(tmp_path):
+    """Asked for questions to test the docs with, Claude answers with questions, not facts:
+    nothing in it rests on the docs, so it is not sent back."""
+    ask = (
+        "La oss teste mcpen litt mer. Kom med noen mer konkrete spørsmål skrevet i mer naturlig "
+        "språk og måten mennesker faktisk spør servicenow spørsmål"
+    )
+    said = (
+        "Her er spørsmål skrevet slik folk faktisk spør.\n\n"
+        "**Oppsett (bør ende med kort)**\n"
+        "- «kunden vil at P1 incidents skal være løst innen 4 timer. hvordan setter jeg opp det?»\n"
+        "- «hvordan får jeg til at caller får mail når incidenten deres blir resolved»\n\n"
+        "**Forklaring**\n"
+        "- «hvorfor endrer ikke prioriteten seg når jeg endrer urgency på en incident?»\n"
+        "- “funker ui policies i service portal eller bare i classic?”\n"
+        '- "can you have several assignment groups on one incident?"\n\n'
+        "Hva du bør se etter:\n"
+        "- **Kortet:** får de vage spørsmålene skjema?\n"
+    )
+    assert blocked(run(tmp_path, [prompt(ask), answer(said)])) is None
+
+
+def test_an_answer_that_quotes_a_line_or_two_is_still_checked(tmp_path):
+    """A quote or two in an answer from memory does not make it a list of questions."""
+    said = (
+        "Use a UI policy:\n"
+        "- Set **Mandatory** to true on the field.\n"
+        "- «Run scripts» is not needed for this.\n"
+        "- Save the policy and reload the form.\n"
+    )
+    assert blocked(run(tmp_path, [prompt(QUESTION), answer(said)]))

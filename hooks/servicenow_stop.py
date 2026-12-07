@@ -49,6 +49,9 @@ _NUMBERED = re.compile(r"^\s*\d+[.)]\s")
 # A line headed by its term in bold explains that term: a list of things, not steps.
 _TERM_FIRST = re.compile(r"^\s*\d+[.)]\s+\*\*")
 _BOLD = re.compile(r"\*\*[^*\n]+\*\*")
+# A list item, and one that is a quote: in « », " ", “ ” or ' '.
+_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+_QUOTED_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+[«\"“‘']")
 # The text of a card the server drew; a refused card says why instead.
 _CARD_DRAWN = "Showing the card"
 
@@ -158,6 +161,14 @@ def send_back_for_card(entries: list[dict]) -> bool:
     return len(steps) >= 3 and sum(bool(_BOLD.search(line)) for line in steps) >= 2
 
 
+def _asks_rather_than_answers(text: str) -> bool:
+    """Whether the answer is a list of things to ask, each in quotes: questions to try the
+    docs with, not facts about ServiceNow. Most of its items, and at least three, are quoted."""
+    items = [line for line in text.splitlines() if _ITEM.match(line)]
+    quoted = sum(bool(_QUOTED_ITEM.match(line)) for line in items)
+    return quoted >= 3 and 2 * quoted > len(items)
+
+
 def send_back(entries: list[dict]) -> bool:
     """Whether the turn that ends now answered a ServiceNow question from memory.
 
@@ -185,6 +196,8 @@ def send_back(entries: list[dict]) -> bool:
     said = "\n".join(
         _text(_blocks(e)) for e in entries[start + 1 :] if e.get("type") == "assistant"
     )
+    if _asks_rather_than_answers(said):
+        return False
     cited = set(_CITATION.findall(said))
     seen = "\n".join(returned)
     return not (cited and all(c in seen for c in cited))
