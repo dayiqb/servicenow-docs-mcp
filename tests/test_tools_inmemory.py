@@ -57,6 +57,45 @@ def _call(name: str, args: dict | None = None):
     return result.structured_content
 
 
+def _tools():
+    async def go():
+        async with Client(mcp) as client:
+            return (await client.list_tools()).tools
+
+    return anyio.run(go)
+
+
+TITLES = {
+    "snow_docs_search": "Search docs",
+    "snow_docs_read": "Read section",
+    "snow_docs_compare": "Compare releases",
+    "snow_docs_api": "Look up API",
+    "snow_docs_check_script": "Check script",
+    "snow_docs_sdk_status": "SDK status",
+    "snow_docs_sdk_explain": "Explain SDK",
+    "snow_docs_browse": "Browse docs",
+    "snow_docs_open": "Open page",
+    "snow_docs_summary": "Show task card",
+    "snow_docs_status": "Docs status",
+}
+
+
+def test_every_tool_has_its_title() -> None:
+    assert {t.name: t.title for t in _tools()} == TITLES
+
+
+def test_only_search_is_loaded_up_front() -> None:
+    loaded = [t.name for t in _tools() if (t.meta or {}).get("anthropic/alwaysLoad") is True]
+    assert loaded == ["snow_docs_search"]
+
+
+def test_instructions_and_descriptions_fit_claude_codes_cut() -> None:
+    # Claude Code cuts server instructions and tool descriptions at 4,096 characters.
+    too_long = {t.name: len(t.description) for t in _tools() if len(t.description) > 4096}
+    assert len(ANSWER_RULES) <= 4096, len(ANSWER_RULES)
+    assert not too_long, too_long
+
+
 def test_surface_tools_annotations_prompt_and_instructions(ready) -> None:
     async def go():
         async with Client(mcp) as client:

@@ -269,6 +269,23 @@ def panel_uri(html: str) -> str:
 
 PANEL_URI = panel_uri(panel_html())
 _PANEL_META = {"ui": {"resourceUri": PANEL_URI}}
+# Short names hosts show in tool lists, in sentence case.
+TOOL_TITLES = {
+    "snow_docs_search": "Search docs",
+    "snow_docs_read": "Read section",
+    "snow_docs_compare": "Compare releases",
+    "snow_docs_api": "Look up API",
+    "snow_docs_check_script": "Check script",
+    "snow_docs_sdk_status": "SDK status",
+    "snow_docs_sdk_explain": "Explain SDK",
+    "snow_docs_browse": "Browse docs",
+    "snow_docs_open": "Open page",
+    "snow_docs_summary": "Show task card",
+    "snow_docs_status": "Docs status",
+}
+# Claude Code defers tools it may not need; search is the first call of every answer, so it
+# must be in the tool list from the start.
+_ALWAYS_LOAD_META = {"anthropic/alwaysLoad": True}
 
 
 _apps = Apps()
@@ -581,7 +598,12 @@ def _unknown_release(value: str) -> str:
 # --- tools --------------------------------------------------------------------------------
 
 
-@mcp.tool(name="snow_docs_search", annotations=READ_ONLY)
+@mcp.tool(
+    name="snow_docs_search",
+    title=TOOL_TITLES["snow_docs_search"],
+    annotations=READ_ONLY,
+    meta=_ALWAYS_LOAD_META,
+)
 def snow_docs_search(
     query: str, limit: int = 5, product: str | None = None, release: str | None = None
 ) -> SearchResult:
@@ -692,7 +714,7 @@ def snow_docs_search(
         return SearchResult(ok=False, message=f"Search failed: {e}")
 
 
-@mcp.tool(name="snow_docs_read", annotations=READ_ONLY)
+@mcp.tool(name="snow_docs_read", title=TOOL_TITLES["snow_docs_read"], annotations=READ_ONLY)
 def snow_docs_read(id: str, max_chars: int = 20000) -> ReadResult:
     """Read the full documentation section behind a snow_docs_search hit.
 
@@ -1002,7 +1024,12 @@ def _compare(q: str, page: str, product: str | None, limit: int, dbs: dict) -> C
     return result
 
 
-@mcp.tool(name="snow_docs_compare", annotations=READ_ONLY, meta=_PANEL_META)
+@mcp.tool(
+    name="snow_docs_compare",
+    title=TOOL_TITLES["snow_docs_compare"],
+    annotations=READ_ONLY,
+    meta=_PANEL_META,
+)
 def snow_docs_compare(
     query: str | None = None,
     page: str | None = None,
@@ -1085,7 +1112,7 @@ def _member_id(rel: str, m: api_table.Member) -> str:
     return make_id(rel, m.file_path, m.heading_path, m.occurrence)
 
 
-@mcp.tool(name="snow_docs_api", annotations=READ_ONLY)
+@mcp.tool(name="snow_docs_api", title=TOOL_TITLES["snow_docs_api"], annotations=READ_ONLY)
 def snow_docs_api(name: str, release: str | None = None) -> ApiResult:
     """Look up a ServiceNow scripting class or method in the API reference, exactly.
 
@@ -1226,7 +1253,11 @@ def snow_docs_api(name: str, release: str | None = None) -> ApiResult:
         return ApiResult(ok=False, message=f"API lookup failed: {e}")
 
 
-@mcp.tool(name="snow_docs_check_script", annotations=READ_ONLY)
+@mcp.tool(
+    name="snow_docs_check_script",
+    title=TOOL_TITLES["snow_docs_check_script"],
+    annotations=READ_ONLY,
+)
 def snow_docs_check_script(code: str, release: str | None = None) -> ScriptCheckResult:
     """Check ServiceNow script code against the docs: every method call on an object whose
     class can be told, and every table name it opens.
@@ -1295,7 +1326,11 @@ def snow_docs_check_script(code: str, release: str | None = None) -> ScriptCheck
 SDK_TOPICS_SHOWN = 40
 
 
-@mcp.tool(name="snow_docs_sdk_status", annotations=READ_ONLY)
+@mcp.tool(
+    name="snow_docs_sdk_status",
+    title=TOOL_TITLES["snow_docs_sdk_status"],
+    annotations=READ_ONLY,
+)
 def snow_docs_sdk_status() -> SdkStatusResult:
     """Show whether the ServiceNow SDK (now-sdk) is set up on this computer: its version and
     the instances it has credentials for (alias, address, kind of sign-in, which is default).
@@ -1366,7 +1401,11 @@ def _sdk_topic(wanted: str, known: list[sdk.Topic]) -> tuple[str, list[sdk.Topic
     return "", loose
 
 
-@mcp.tool(name="snow_docs_sdk_explain", annotations=READ_ONLY)
+@mcp.tool(
+    name="snow_docs_sdk_explain",
+    title=TOOL_TITLES["snow_docs_sdk_explain"],
+    annotations=READ_ONLY,
+)
 def snow_docs_sdk_explain(topic: str | None = None, max_chars: int = 20000) -> SdkExplainResult:
     """Read the ServiceNow SDK's own documentation (`now-sdk explain`): Fluent APIs and guides,
     for the SDK version installed on this computer.
@@ -1456,7 +1495,7 @@ def _page_titles(db) -> dict[str, str]:
     return store.per_index(_titles, db, lambda path: store.titles_by_path(path))
 
 
-@mcp.tool(name="snow_docs_browse", annotations=READ_ONLY)
+@mcp.tool(name="snow_docs_browse", title=TOOL_TITLES["snow_docs_browse"], annotations=READ_ONLY)
 def snow_docs_browse(
     product: str | None = None,
     folder: str | None = None,
@@ -1596,7 +1635,12 @@ def snow_docs_browse(
 OPEN_HEADINGS = 120
 
 
-@mcp.tool(name="snow_docs_open", annotations=READ_ONLY, meta=_PANEL_META)
+@mcp.tool(
+    name="snow_docs_open",
+    title=TOOL_TITLES["snow_docs_open"],
+    annotations=READ_ONLY,
+    meta=_PANEL_META,
+)
 def snow_docs_open(id: str) -> OpenResult:
     """Show a documentation page to the user as a readable document, in the panel.
 
@@ -1649,7 +1693,12 @@ def snow_docs_open(id: str) -> OpenResult:
 SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX = 12, 8, 20
 
 
-@mcp.tool(name="snow_docs_summary", annotations=READ_ONLY, meta=_PANEL_META)
+@mcp.tool(
+    name="snow_docs_summary",
+    title=TOOL_TITLES["snow_docs_summary"],
+    annotations=READ_ONLY,
+    meta=_PANEL_META,
+)
 async def snow_docs_summary(
     title: str,
     language: str = "en",
@@ -2003,7 +2052,7 @@ def _summary_text(card: SummaryResult, set_by_user=(), still_open=()) -> str:
     return "\n".join(lines)
 
 
-@mcp.tool(name="snow_docs_status", annotations=READ_ONLY)
+@mcp.tool(name="snow_docs_status", title=TOOL_TITLES["snow_docs_status"], annotations=READ_ONLY)
 def snow_docs_status() -> StatusResult:
     """Show whether the ServiceNow docs server is ready, setup or update progress per
     release, which docs snapshot is in use, and where its data lives. Call it when search
