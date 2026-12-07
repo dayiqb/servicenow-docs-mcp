@@ -52,18 +52,18 @@ _BOLD = re.compile(r"\*\*[^*\n]+\*\*")
 # A list item, and one that is a quote: in « », " ", “ ” or ' '.
 _ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 _QUOTED_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+[«\"“‘']")
-# The text of a card the server drew; a refused card says why instead.
-_CARD_DRAWN = "Showing the card"
 
 
 def _card_drawn(text: str) -> bool:
     """Whether a card call's result is a drawn card: Claude Code keeps the structured result
-    as its JSON ({"ok": true, ...}); a client may keep only its text."""
+    as its JSON ({"ok": true, ...}). Text that is not JSON was put there by another plugin's
+    hook (context-mode puts a stand-in in place of a large result): what the card said cannot
+    be told, and sending Claude back on a guess could draw the card twice, so it counts."""
     try:
         data = json.loads(text)
     except ValueError:
-        return text.lstrip().startswith(_CARD_DRAWN)
-    return isinstance(data, dict) and data.get("ok") is True
+        return True
+    return not isinstance(data, dict) or data.get("ok") is not False
 
 
 REASON_CARD = (

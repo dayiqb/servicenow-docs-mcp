@@ -378,3 +378,21 @@ def test_an_answer_that_quotes_a_line_or_two_is_still_checked(tmp_path):
         "- Save the policy and reload the form.\n"
     )
     assert blocked(run(tmp_path, [prompt(QUESTION), answer(said)]))
+
+
+def test_a_card_result_another_hook_rewrote_counts_as_drawn(tmp_path):
+    """Another plugin's hook (context-mode) may put a stand-in in place of a large result.
+    The hook cannot tell what the card said, so it does not send Claude back to draw it again."""
+    stand_in = (
+        'mcp__plugin_context-mode_context-mode__ctx_search({queries:["mcp__ServiceNow_Docs__'
+        'snow_docs_summary"], source:"s4"}) (6913 B); queries:[""] is in order.'
+    )
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, stand_in),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) is None
