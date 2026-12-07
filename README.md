@@ -209,6 +209,8 @@ the extension. Long text scrolls inside the panel.
   passage its box cites, so the card only shows what the docs tools returned. When the
   answer cannot tell a field's value, the card asks you for it in a short form; skip it and
   the card shows the choices instead. The form never asks for a password, token or key.
+  The card draws first from what Claude sent, so a result that is trimmed or rewritten on the
+  way back still shows it.
 - **What changed.** A comparison of Australia and Brazil. Each changed page is a row that says
   how many of its sections changed; it opens to those sections, and a section opens to the two
   releases side by side, with the words that differ marked.

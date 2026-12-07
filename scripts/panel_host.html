@@ -25,6 +25,8 @@
        ...&view=open&page=<name>                 a real docs section as the document and in the readers:
                                                  tests/fixtures/panel/<name>.json (steps-nested, table-list, ...)
        ...&fail=read                             the host refuses to read a section, to see what the panel says
+       ...&delay=<ms>                            the tool's result comes that late (250 ms by default); over a
+                                                 second, the answer card first draws from the tool's arguments
      Serve the repository root (python -m http.server) and open it in a browser. -->
 <form id="controls">
   <label>View <select name="view">
@@ -123,8 +125,16 @@ async function sample(name) {
 const fixture = async (name) => (await fetch(`/tests/fixtures/panel/${name}.json`)).json();
 const refused = (what) => ({ ok: false, message: `The stand-in host refused this call (fail=${what}).` });
 const TOOL = { summary: "snow_docs_summary", compare: "snow_docs_compare", "compare-page": "snow_docs_compare", open: "snow_docs_open", error: "snow_docs_open", loading: "snow_docs_open" };
-const ARGS = { summary: { title: "Create an SLA definition", steps: [] }, compare: { query: "AI Control Tower", limit: 5 }, "compare-page": { page: "markdown/release-notes/ai-control-tower-rn.md" },
+const ARGS = { summary: null, compare: { query: "AI Control Tower", limit: 5 }, "compare-page": { page: "markdown/release-notes/ai-control-tower-rn.md" },
   open: { id: "australia:markdown/x.md::" }, error: { id: "australia:markdown/x.md::" }, loading: { id: "australia:markdown/x.md::" } };
+// The answer card's arguments as Claude would send them: the card with each source number as its id.
+function argsOf(card) {
+  const id = (n) => (card.sources.find((s) => s.n === n) || {}).id || "";
+  return { title: card.title, where: card.where.join(" > "),
+    steps: card.steps.map((s) => ({ ...s, source: id(s.source) })),
+    flow: card.flow ? { ...card.flow, boxes: card.flow.boxes.map((b) => ({ ...b, source: id(b.source) })) } : undefined };
+}
+ARGS.summary = argsOf(BUILT_IN.summary);
 const send = (message) => frame.contentWindow.postMessage(message, "*");
 const wrap = (data) => ({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data });
 const note = (text) => { log.textContent = (text + "\n" + log.textContent).slice(0, 1500); };
@@ -145,7 +155,7 @@ window.addEventListener("message", async (event) => {
       : view === "open" && form.elements.page.value ? await fixture(form.elements.page.value).then((page) => ({ ok: true, message: "", id: page.id.replace(/::.*$/, "::"), focus: "", title: page.title,
           url: page.url, release: page.id.split(":")[0], product: page.id.split("/")[1] || "", headings: [] }))
       : await sample(view);
-    setTimeout(() => send({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: wrap(result) }), 250);
+    setTimeout(() => send({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: wrap(result) }), Number(params.get("delay")) || 250);
   } else if (m.method === "ui/notifications/size-changed") {
     frame.style.height = Math.min(Math.max(m.params.height + 2, 80), 4000) + "px";
   } else if (m.method === "tools/call") {
