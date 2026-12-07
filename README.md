@@ -216,7 +216,9 @@ the extension. Long text scrolls inside the panel.
   releases side by side, with the words that differ marked.
 
 Claude Desktop draws the panel in chat, in Cowork and in the Code tab. A client without panels,
-such as Claude Code in a terminal, gets the same results as text.
+such as Claude Code in a terminal, gets the same results as data for Claude to read. A card's
+text is one short line, which card it is and any values you set in its form: the steps are in
+the card's data, so a client that gives Claude only the text has none to show.
 
 Figures are not drawn by this panel. When a picture explains a concept better than text,
 Claude draws one where the client has a place for it: in Claude Code, the figures pane

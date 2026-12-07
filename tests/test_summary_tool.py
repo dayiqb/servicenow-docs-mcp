@@ -495,7 +495,8 @@ def test_the_card_asks_for_what_was_left_empty(docs, mode):
     assert "required" not in asked[0].requested_schema
     assert r["ok"] and _fields(r)["Duration type"]["value"] == "Relative"
     assert (
-        "Set by the user: Duration type." in r["message"] and "Open on the card" not in r["message"]
+        "Set by the user: Duration type: Relative." in r["message"]
+        and "Open on the card" not in r["message"]
     )
 
 
@@ -523,6 +524,8 @@ def test_two_fields_with_one_label_are_asked_for_apart(docs, mode):
     assert props["f1"]["description"] == "Open: The list's name."
     assert props["f2"]["description"] == "Fill in: The record's name."
     assert _fields(r, 0)["Name"]["value"] == "Mine" and _fields(r, 1)["Name"]["value"] == "Theirs"
+    # Claude in a client without the panel reads only the text: it carries the values
+    assert "Set by the user: Name: Mine, Name: Theirs." in r["message"]
 
 
 @pytest.mark.parametrize("mode", MODES)

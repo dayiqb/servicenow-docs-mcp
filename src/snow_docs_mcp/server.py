@@ -305,6 +305,7 @@ _apps.add_html_resource(
 # never waits on that round, so it accepts an answer for a day.
 FORM_ANSWER_TTL_S = 86400
 
+
 def compact(data: dict) -> str:
     """JSON with no padding: the text a model reads costs tokens for every space."""
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -1862,7 +1863,10 @@ async def snow_docs_summary(
         )
         out.message = _summary_text(
             out,
-            set_by_user=[steps[i].fields[j].label.strip() for i, j in answers],
+            # with the values: Claude in a client without the panel reads only this text
+            set_by_user=[
+                f"{steps[i].fields[j].label.strip()}: {value}" for (i, j), value in answers.items()
+            ],
             still_open=[f.label for st in out.steps for f in st.fields if not f.value],
         )
         return out
