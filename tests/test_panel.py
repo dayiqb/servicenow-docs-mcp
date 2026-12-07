@@ -1919,6 +1919,13 @@ def _with_first_step(**changes) -> dict:
     return {**ARGS, "steps": [{**ARGS["steps"][0], **changes}, ARGS["steps"][1]]}
 
 
+_BOXES = ARGS["flow"]["boxes"]
+
+
+def _with_flow(**changes) -> dict:
+    return {**ARGS, "flow": {**ARGS["flow"], **changes}}
+
+
 REFUSED = [
     pytest.param({**ARGS, "steps": [ARGS["steps"][1]] * 13}, id="13 steps"),
     pytest.param(_with_first_step(name="x" * 21), id="a 21-character name"),
@@ -1931,7 +1938,16 @@ REFUSED = [
     pytest.param(
         {**ARGS, "flow": {**ARGS["flow"], "lanes": ["Incident"]}}, id="a box in a lane not listed"
     ),
-]
+    pytest.param(_with_flow(lanes=["Incident", "SLA", "Task", "Problem"],
+                            boxes=_BOXES + [{**_BOXES[0], "id": "t1", "lane": "Task"},
+                                            {**_BOXES[0], "id": "p1", "lane": "Problem"}]), id="4 lanes"),
+    pytest.param(_with_flow(lanes=["Incident"], arrows=[],
+                            boxes=[{**_BOXES[0], "id": f"b{i}"} for i in range(13)]), id="13 boxes"),
+    pytest.param(_with_flow(lanes=["Incident", "SLA", " "]), id="an empty lane name"),
+    pytest.param(_with_flow(lanes=["Incident", "SLA", "SLA"]), id="a lane listed twice"),
+    pytest.param(_with_flow(lanes=["Incident", "SLA", "Task"]), id="a lane with no boxes"),
+    pytest.param(_with_flow(arrows=[{"from": "i1", "to": "x9"}]), id="an arrow to no box"),
+]  # fmt: skip
 
 
 def _first(args: dict, **kw) -> ET.Element:
@@ -2004,9 +2020,32 @@ def test_a_stand_in_result_leaves_the_first_card():
     dom = _first(ARGS, elapse=True, result=stand_in)
     assert "Steps" in tabs(dom) and "failed" not in _text(dom).lower()
     assert "wrong" not in _text(dom).lower()
-    # with no card on screen, a stand-in is all there is: the panel says it failed
+    # within the second, the card is drawn from the arguments in its place
     alone = _first(ARGS, result=stand_in)
-    assert "Something went wrong" in _text(alone) and "ctx_search" not in _text(alone)
+    assert "Steps" in tabs(alone) and "ctx_search" not in _text(alone)
+
+
+@needs_node
+def test_a_text_only_result_within_the_second_draws_the_card_from_the_arguments():
+    # the server's text for a card it showed is one sentence, not the card
+    said = {
+        "content": [
+            {"type": "text", "text": "Showing the card 'Create an SLA definition' to the user."}
+        ]
+    }
+    dom = _first(ARGS, result=said)
+    assert (
+        "Steps" in tabs(dom) and "How it works" in tabs(dom) and "wrong" not in _text(dom).lower()
+    )
+
+
+@needs_node
+def test_a_stand_in_with_nothing_to_draw_says_it_failed():
+    stand_in = {"content": [{"type": "text", "text": "ctx_search(...) (6913 B)"}]}
+    bad = _first({**ARGS, "steps": [ARGS["steps"][1]] * 13}, result=stand_in)
+    assert "Something went wrong" in _text(bad) and "ctx_search" not in _text(bad)
+    page = _first({"id": "australia:markdown/x.md::"}, result=stand_in)
+    assert "Something went wrong" in _text(page)
 
 
 @needs_node
@@ -2022,6 +2061,40 @@ def test_the_result_keeps_the_open_step_and_tab():
     assert _picked_tab(dom) == "How it works" and "Sources" in tabs(dom)
 
 
+def _focused(dom: ET.Element) -> str:
+    return next((n.get("id") or n.tag for n in dom.iter() if n.get("data-focus") is not None), "")
+
+
+@needs_node
+def test_the_result_keeps_the_keyboard_where_it_was():
+    for where in ("step-head-1", "card-tab-1"):
+        dom = _first(ARGS, elapse=True, focus=where, result={"structuredContent": RESULT})
+        assert _focused(dom) == where and "Sources" in tabs(dom)
+    # and the menu path the user unfolded stays unfolded
+    dom = _first(
+        ARGS, elapse=True, press=[["button.path-toggle", 0]], result={"structuredContent": RESULT}
+    )
+    (toggle,) = _by_class(dom, "path-toggle")
+    assert (
+        toggle.get("aria-expanded") == "true"
+        and dom.find(".//*[@id='menu-path']").get("hidden") is None
+    )
+
+
+@needs_node
+def test_the_first_cards_sources_are_named_by_their_section():
+    page = "australia:markdown/slm/t_CreateAnSLADefinition.md::"
+    args = {**_with_first_step(source=page + "Create an SLA definition > Procedure"), "flow": None}
+    args["steps"][1] = {**args["steps"][1], "source": page}
+    dom = _first(args, elapse=True)
+    assert [c.get("title") for c in _by_class(dom, "cite")] == [
+        "Source 1: Create an SLA definition > Procedure", "Source 2: t_CreateAnSLADefinition"]  # fmt: skip
+    again = _first(
+        {**args, "steps": [{**args["steps"][0], "source": page + "Create::2"}]}, elapse=True
+    )
+    assert [c.get("title") for c in _by_class(again, "cite")] == ["Source 1: Create"]
+
+
 @needs_node
 def test_a_late_tool_input_does_not_wipe_a_drawn_result():
     (markup,) = _render({"op": "show", "result": RESULT, "then_input": ARGS})
@@ -2029,11 +2102,12 @@ def test_a_late_tool_input_does_not_wipe_a_drawn_result():
 
 
 def test_the_first_cards_limits_are_the_servers():
+    from snow_docs_mcp.flow import MAX_BOXES, MAX_LANES
     from snow_docs_mcp.server import SUMMARY_MAX_FIELDS, SUMMARY_MAX_STEPS, SUMMARY_NAME_MAX
 
     page = PANEL.read_text(encoding="utf-8")
     assert (
-        f"steps: {SUMMARY_MAX_STEPS}, fields: {SUMMARY_MAX_FIELDS}, name: {SUMMARY_NAME_MAX}"
-        in page
+        f"steps: {SUMMARY_MAX_STEPS}, fields: {SUMMARY_MAX_FIELDS}, name: {SUMMARY_NAME_MAX}, "
+        f"lanes: {MAX_LANES}, boxes: {MAX_BOXES}" in page
     )
     assert "FIRST_CARD_WAIT_MS = 1000" in page

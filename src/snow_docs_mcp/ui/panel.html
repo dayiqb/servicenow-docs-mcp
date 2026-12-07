@@ -591,8 +591,15 @@ const fromHost = {
   "ui/notifications/tool-result": (p) => {
     clearTimeout(firstCard);
     const result = unwrap(p);
-    // a stand-in for the result says nothing new: the first card, where there is one, is the card
-    if (result === null) { if (!state.draft) message(t("failed")); return; }
+    // a stand-in for the result says nothing new: the first card, where there is one, is the card.
+    // Within the second there is none yet, and the server's text for a card it showed is one
+    // sentence, not the card: arguments that pass the server's checks are the card, drawn now.
+    if (result === null) {
+      if (state.draft) return;
+      const card = purpose() === "Summary" ? cardFromArgs(state.args) : null;
+      if (!card) return message(t("failed"));
+      showSummary(card); state.draft = true; return;
+    }
     show(result); state.drawn = true; state.draft = false;
   },
   "ui/notifications/tool-cancelled": () => { clearTimeout(firstCard); state.draft = false; message(t("stopped" + purpose())); },
@@ -600,8 +607,9 @@ const fromHost = {
 };
 
 // ---- the first card: the summary's arguments as the server would return them ----------------
-// The server's own limits (server.py's SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX).
-const CARD_LIMITS = { steps: 12, fields: 8, name: 20 };
+// The server's own limits (server.py's SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX;
+// flow.py's MAX_LANES, MAX_BOXES).
+const CARD_LIMITS = { steps: 12, fields: 8, name: 20, lanes: 3, boxes: 12 };
 const FIRST_CARD_WAIT_MS = 1000;
 function cardFromArgs(args) {
   const trim = (v) => String(v ?? "").trim();
@@ -621,18 +629,32 @@ function cardFromArgs(args) {
   }
   const flow = args.flow && typeof args.flow === "object" && Array.isArray(args.flow.boxes) ? args.flow : null;
   if (flow) {
-    // what the figure is laid out from: each box with a source, its own id, in a listed lane
-    const lanes = new Set((Array.isArray(flow.lanes) ? flow.lanes : []).map(trim)), ids = new Set();
+    // flow.py's shape rules that need no docs to check, so a first card never shows for a flow
+    // the server then refuses: 1 to 3 lanes, each named once and holding a box; at most 12 boxes,
+    // each with a source, its own id and a listed lane; arrows only between those boxes
+    const lanes = (Array.isArray(flow.lanes) ? flow.lanes : []).map(trim), ids = new Set();
+    const arrows = flow.arrows == null ? [] : flow.arrows;
+    if (!lanes.length || lanes.length > CARD_LIMITS.lanes || flow.boxes.length > CARD_LIMITS.boxes || !Array.isArray(arrows)) return null;
+    if (lanes.some((lane, i) => !lane || lanes.indexOf(lane) !== i)) return null;
     for (const b of flow.boxes) {
-      if (!b || typeof b !== "object" || !trim(b.source) || !lanes.has(trim(b.lane)) || ids.has(trim(b.id))) return null;
+      if (!b || typeof b !== "object" || !trim(b.source) || !lanes.includes(trim(b.lane)) || ids.has(trim(b.id))) return null;
       ids.add(trim(b.id));
     }
+    if (lanes.some((lane) => !flow.boxes.some((b) => trim(b.lane) === lane))) return null;
+    if (arrows.some((a) => !a || typeof a !== "object" || !ids.has(trim(a.from)) || !ids.has(trim(a.to)))) return null;
   }
   // Sources are numbered by first use, steps first and then the flow's boxes, as the server
-  // numbers them; with no page read yet, a source is its id. The release is the id's own.
+  // numbers them. With no page read yet, a source is named by the section its id names
+  // ("release:markdown/....md::Heading > Sub", "::2" for a later one of that name), or by the
+  // page's file when the id names none; the release is the id's own.
   const numbers = new Map(), sources = [];
+  const nameOf = (id) => {
+    const at = id.indexOf("::");
+    const heading = at < 0 ? "" : id.slice(at + 2).replace(/::\d+$/, "").replace(/\\(.)/g, "$1").trim();
+    return heading || (at < 0 ? id : id.slice(0, at)).split("/").pop().replace(/\.md$/i, "") || id;
+  };
   const number = (id) => {
-    if (!numbers.has(id)) { numbers.set(id, numbers.size + 1); sources.push({ n: numbers.size, id, release: id.split(":")[0] }); }
+    if (!numbers.has(id)) { numbers.set(id, numbers.size + 1); sources.push({ n: numbers.size, id, title: nameOf(id), release: id.split(":")[0] }); }
     return numbers.get(id);
   };
   const cardSteps = steps.map((step) => ({ name: trim(step.name), text: trim(step.text), source: number(trim(step.source)),
@@ -1168,8 +1190,11 @@ function showSummary(result) {
 
   // What the user has open: the step and the tab, kept when the result's card takes the place
   // of the first one. A result has the steps and tabs the first card had, Sources added last.
-  const view = { step: 0, done: 0, tab: 0, ...(state.view || {}) };
+  const view = { step: 0, done: 0, tab: 0, menu: false, ...(state.view || {}) };
   const keep = () => { state.view = { ...view }; };
+  // and the keyboard: on the control with the same id in the new card, where there is one
+  const active = document.activeElement;
+  const refocus = active && active !== document.body && app.contains(active) ? active.id : "";
 
   const head = el("header", { class: "task-head" }, title(result.title || ""), release ? el("span", { class: "rel", text: release }) : null);
   const ctx = [];
@@ -1184,14 +1209,15 @@ function showSummary(result) {
           return el("li", { class: "node", style: "--i: " + (i + 1), "aria-current": last ? "location" : null }, nodeIcon(last ? "page" : "folder"), el("span", { text: c })); }));
       const name = el("span", { text: leaf });
       const mark = nodeIcon("page");
-      const toggle = el("button", { class: "path-toggle node", type: "button", "aria-expanded": "false", "aria-controls": "menu-path" },
+      const toggle = el("button", { class: "path-toggle node", id: "path-toggle", type: "button", "aria-expanded": "false", "aria-controls": "menu-path" },
         el("span", { class: "chev" }, icon("right")), mark, name);
-      toggle.addEventListener("click", () => {
-        const open = toggle.getAttribute("aria-expanded") !== "true";
+      const unfold = (open) => {
         toggle.setAttribute("aria-expanded", String(open)); tree.hidden = !open;
         const kind = open ? "folder" : "page"; mark.className = "node-icon is-" + kind; mark.replaceChildren(icon(kind));
         name.textContent = open ? where[0] : leaf;
-      });
+      };
+      toggle.addEventListener("click", () => { view.menu = toggle.getAttribute("aria-expanded") !== "true"; keep(); unfold(view.menu); });
+      if (view.menu) unfold(true);
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, toggle, tree));
     } else {
       ctx.push(el("dt", { text: T("menu") }), el("dd", {}, el("span", { class: "node" }, nodeIcon("page"), el("span", { text: leaf }))));
@@ -1320,6 +1346,7 @@ function showSummary(result) {
     parts.push(tabs, panel);
   }
   app.replaceChildren(...parts);
+  if (refocus) document.getElementById(refocus)?.focus();
   say(result.title || T("sources"));
 }
 

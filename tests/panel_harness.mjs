@@ -12,11 +12,13 @@
 //                                        `press` lists [selector, position] pairs to click after
 //                                        `then_input` sends tool-input with those arguments after
 //                                        the result
-//   { op: "input", args, result, cancel, elapse, open, press }
+//   { op: "input", args, result, cancel, elapse, open, press, focus }
 //                                     -> the whole panel after tool-input with `args`; `cancel` sends
 //                                        tool-cancelled, `elapse` runs the waiting timers, `open` and
-//                                        `press` click as in show, then `result` (a CallToolResult)
-//                                        comes as tool-result
+//                                        `press` click as in show, `focus` puts the keyboard on the
+//                                        element with that id, then `result` (a CallToolResult)
+//                                        comes as tool-result. The focused element is marked
+//                                        data-focus in every op's markup.
 //   { op: "flow", flow, width, svg }  -> flowLayout's geometry, or with svg flowSvg's markup
 //   { op: "words" }                   -> the keys of the strings, per language
 import { readFileSync } from "node:fs";
@@ -104,7 +106,9 @@ class Element {
   get clientWidth() { return 0; }
   get scrollWidth() { return 0; }
   scrollIntoView() {}
-  focus() {}
+  // where the keyboard is: one element at a time, as document.activeElement says
+  focus() { globalThis.document.activeElement = this; }
+  contains(node) { for (let n = node; n; n = n.parentNode) if (n === this) return true; return false; }
 }
 
 const byId = { app: new Element("main"), live: new Element("div") };
@@ -115,8 +119,8 @@ globalThis.document = {
   createElementNS: (_, tag) => new Element(tag),
   createDocumentFragment: () => new Element("#fragment", true),
   createTextNode: (text) => new Text(text),
-  getElementById: (id) => byId[id] || null,
-  documentElement, body, head: new Element("head"),
+  getElementById: (id) => byId[id] || [...byId.app.walk()].find((n) => n.id === id) || null,
+  documentElement, body, head: new Element("head"), activeElement: body,
 };
 globalThis.window = { addEventListener() {}, postMessage() {}, innerWidth: 720 };
 globalThis.window.parent = globalThis.window;
@@ -145,7 +149,7 @@ function html(node) {
   const inner = node.childNodes.map(html).join("");
   if (node.nodeType === 11) return inner;
   const attrs = KEPT.filter((k) => node.attrs.has(k)).map((k) => ` ${k}="${escape(node.attrs.get(k))}"`).join("")
-    + (node.hidden ? ' hidden=""' : "");
+    + (node.hidden ? ' hidden=""' : "") + (node === document.activeElement ? ' data-focus=""' : "");
   return `<${node.localName}${attrs}>${inner}</${node.localName}>`;
 }
 function tree(node) {
@@ -154,7 +158,7 @@ function tree(node) {
 }
 function holder(fragment) { const div = new Element("div"); div.append(fragment); return div; }
 // Each case is a tool call of its own, in a panel that has drawn nothing yet.
-function fresh() { timers.clear(); Object.assign(state, { args: {}, view: null, draft: false, drawn: false }); }
+function fresh() { timers.clear(); document.activeElement = body; Object.assign(state, { args: {}, view: null, draft: false, drawn: false }); }
 const click = (c) => {
   for (const at of c.open || []) byId.app.querySelectorAll("button.fold")[at].click();
   for (const [selector, at] of c.press || []) byId.app.querySelectorAll(selector)[at].click();
@@ -179,6 +183,7 @@ const run = {
     if (c.cancel) fromHost["ui/notifications/tool-cancelled"]({});
     if (c.elapse) elapse();
     click(c);
+    if (c.focus) document.getElementById(c.focus).focus();
     if (c.result) fromHost["ui/notifications/tool-result"](c.result);
     return html(byId.app);
   },
