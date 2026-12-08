@@ -656,3 +656,55 @@ def test_an_answer_to_the_form_counts_for_a_day():
     middleware = mcp._lowlevel_server.middleware
     (boundary,) = [m for m in middleware if isinstance(m, RequestStateBoundary)]
     assert vars(boundary)["_security"].ttl == server.FORM_ANSWER_TTL_S == 86400
+
+
+# --- A flow in a shape the tool does not take (2.54.2) ---
+
+# what Claude sent on 2026-12-08: lanes holding their boxes, labels and columns, arrows as pairs
+GUESSED_FLOW = {
+    "lanes": [{"name": "Trigger", "boxes": [{"label": "Trigger conditions met", "column": 1}]}],
+    "arrows": [[0, 1]],
+}
+
+
+def test_a_flow_in_a_guessed_shape_is_refused_with_the_shape_to_send(docs):
+    """A raw validation error made Claude drop the flow and send the card without it; the
+    refusal now shows the shape, so the flow is fixed and sent again."""
+    result = anyio.run(_call, {**CARD, "flow": GUESSED_FLOW})
+    r = check_mark("snow_docs_summary", result)
+    assert not r["ok"]
+    text = result.content[0].text
+    assert text == r["message"]
+    assert "flow.lanes.0" in text and "flow.boxes" in text
+    assert '"lanes":["' in text and '"field":"' in text and '{"from":"' in text
+    assert "send the card again" in text and "without the flow" not in text
+    assert "pydantic" not in text
+
+
+def test_the_flow_has_its_own_description_and_an_example(docs):
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    said = tool.input_schema["properties"]["flow"].get("description", "")
+    assert "one lane per actor" in said
+    assert '"lanes": ["' in tool.description and '{"from": "' in tool.description
+    # a flow is drawn whenever the task sets up something that runs, with the boxes the docs give
+    assert "do not give every box" not in tool.description
+    assert "only the boxes the docs" in tool.description
+
+
+def test_the_answer_rules_ask_for_the_flow_of_what_runs():
+    from snow_docs_mcp.server import ANSWER_RULES
+
+    rule = ANSWER_RULES.split("12. ", 1)[1]
+    assert "flow" in rule and "SLA" in rule and "playbook" in rule
+
+
+def test_the_shape_the_refusal_shows_is_a_flow_the_tool_takes():
+    from snow_docs_mcp.results import FlowIn
+    from snow_docs_mcp.server import FLOW_EXAMPLE, flow_shape_problem
+
+    assert flow_shape_problem(FLOW_EXAMPLE) == ""
+    assert FlowIn.model_validate(FLOW_EXAMPLE).arrows[0].from_ == "a1"

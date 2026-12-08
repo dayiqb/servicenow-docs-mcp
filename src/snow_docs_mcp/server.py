@@ -58,7 +58,7 @@ import sys
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import anyio
 from mcp import types
@@ -67,6 +67,7 @@ from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context
 from mcp.server.request_state import RequestStateSecurity
 from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnnotations
+from pydantic import Field, ValidationError
 
 from snow_docs_mcp import (
     api_table,
@@ -168,8 +169,8 @@ When answering a ServiceNow question with them:
    itself short; the figure adds to it and does not repeat it.
 12. End an answer that tells how to set something up or do something in the instance with
    snow_docs_summary: once, after the answer, with the steps, the form fields they fill and,
-   when it sets up something that runs, how it runs, as the docs write them, and the id of
-   each one's passage. Fill each field with the value for the user's task, from what you
+   when it sets up something that runs (an SLA, a flow, a playbook, an approval), a flow of
+   how it runs, as the docs write them, and the id of each one's passage. Fill each field with the value for the user's task, from what you
    know of them and their request; leave a value empty where you cannot tell, and do not
    ask in the chat: the card asks the user for it. Then keep the answer short and do not repeat the
    steps: the card holds them. Not after a search or a read."""
@@ -321,6 +322,14 @@ class DocsServer(MCPServer):
     async def call_tool(
         self, name: str, arguments: dict[str, Any], context: Context | None = None
     ) -> CallToolResult | InputRequiredResult:
+        flow = arguments.get("flow") if name == "snow_docs_summary" else None
+        if flow is not None and (wrong := flow_shape_problem(flow)):
+            refusal = SummaryResult(ok=False, message=wrong).model_dump(by_alias=True)
+            return CallToolResult(
+                content=[TextContent(type="text", text=wrong)],
+                structured_content=refusal,
+                is_error=True,
+            )
         result = await super().call_tool(name, arguments, context)
         structured = getattr(result, "structured_content", None)
         # A form for the user, or an error the SDK raised (no model): leave them as they are.
@@ -1724,6 +1733,48 @@ def snow_docs_open(id: str) -> OpenResult:
 
 SUMMARY_MAX_STEPS, SUMMARY_MAX_FIELDS, SUMMARY_NAME_MAX = 12, 8, 20
 
+# The flow's own description in the schema: a client that shows a parameter's description
+# shows this one, and the tool's description carries the rest.
+FLOW_SAID = (
+    "How what was set up then runs: one lane per actor, boxes of a field and its value, "
+    "arrows for what sets off what. The shape is in the tool's description."
+)
+# The shape a flow takes, for a refusal to show when a flow came in another shape: Claude
+# guessed lanes holding their boxes and arrows as pairs, got a raw validation error and sent
+# the card without the flow (2026-12-08).
+FLOW_EXAMPLE = {
+    "lanes": ["Assigned to", "SLA"],
+    "boxes": [
+        {
+            "id": "a1",
+            "lane": "Assigned to",
+            "field": "State",
+            "value": "On Hold",
+            "source": "<passage id>",
+        },
+        {"id": "s1", "lane": "SLA", "field": "Stage", "value": "Paused", "source": "<passage id>"},
+    ],
+    "arrows": [{"from": "a1", "to": "s1"}],
+}
+
+
+def flow_shape_problem(flow: Any) -> str:
+    """Why a flow does not fit the shape the tool takes, as a message to act on; empty when it
+    fits. Checked before the SDK validates the call, whose own error names no fix."""
+    try:
+        FlowIn.model_validate(flow)
+    except ValidationError as e:
+        wrong = "; ".join(
+            ".".join(["flow", *map(str, err["loc"])]) + ": " + err["msg"]
+            for err in e.errors(include_url=False)[:5]
+        )
+        return (
+            f"The card was not shown: the flow is not in the shape the tool takes ({wrong}). "
+            f"A flow is {compact(FLOW_EXAMPLE)}, with each source the id of a passage. "
+            "Put the flow in that shape and send the card again."
+        )
+    return ""
+
 
 @mcp.tool(
     name="snow_docs_summary",
@@ -1736,7 +1787,7 @@ async def snow_docs_summary(
     language: str = "en",
     where: str = "",
     steps: list[SummaryStepIn] | None = None,
-    flow: FlowIn | None = None,
+    flow: Annotated[FlowIn | None, Field(description=FLOW_SAID)] = None,
     ctx: Context | None = None,
 ) -> SummaryResult | InputRequiredResult:
     """Show the user one card for a task the answer explains: call it once, at the end of an answer from the docs that tells how to set something up or do something in the instance.
@@ -1772,9 +1823,16 @@ async def snow_docs_summary(
             says so; arrows for what sets off what,
             following the conditions the steps set (a Pause condition of State is On Hold is
             what makes On Hold set off Paused).
-            No other text. Leave it out when the task sets up nothing that runs, or when the docs
-            you read do not give every box.
-            At most 3 lanes, 12 boxes and 8 columns.
+            No other text. Give it whenever the task sets up something that runs (an SLA, a
+            flow, a playbook, an approval), with only the boxes the docs you read give; leave it
+            out when the task sets up nothing that runs.
+            At most 3 lanes, 12 boxes and 8 columns. The shape:
+            {"lanes": ["Assigned to", "SLA"],
+             "boxes": [{"id": "a1", "lane": "Assigned to", "field": "State",
+                        "value": "On Hold", "source": "<passage id>"},
+                       {"id": "s1", "lane": "SLA", "field": "Stage", "value": "Paused",
+                        "source": "<passage id>"}],
+             "arrows": [{"from": "a1", "to": "s1"}]}
     """
     try:
         steps = list(steps or [])
