@@ -42,7 +42,7 @@
   --br-wash: light-dark(#e0f4e7, #15331f);
   --radius: var(--border-radius-md, 8px);
   --radius-sm: var(--border-radius-sm, 6px);
-  --meta: 0.75rem; --secondary: 0.875rem; --body: 1rem; --title: 1.25rem;
+  --note: 0.625rem; --meta: 0.75rem; --secondary: 0.875rem; --body: 1rem; --title: 1.25rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px; --s8: 32px;
   --prose: 68ch;
 }
@@ -369,7 +369,8 @@ ins { background: var(--br-wash); color: var(--br); text-decoration: underline; 
    on hover and to a screen reader. Line height 0, so the raised digit adds no height to the
    line. An inline target in a sentence is exempt from the 24px target size (WCAG 2.2, 2.5.8);
    it gets 8px of unseen target round it all the same. */
-.cite { position: relative; margin-left: 0.15em; padding: 0 var(--s1); border: 1px solid var(--rail); border-radius: 3px; color: var(--ink-2); font: 500 var(--meta)/0 var(--sans); font-variant-numeric: tabular-nums; vertical-align: super; text-decoration: none; }
+/* a footnote mark: smaller than any other text on the card, 2px of air, about as wide as tall */
+.cite { position: relative; margin-left: 0.15em; padding: 0 2px; border: 1px solid var(--rail); border-radius: 2px; color: var(--ink-2); font: 500 var(--note)/0 var(--sans); font-variant-numeric: tabular-nums; vertical-align: super; text-decoration: none; }
 a.cite::after { content: ""; position: absolute; inset: calc(var(--s2) * -1); }
 a.cite:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 a.cite:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }

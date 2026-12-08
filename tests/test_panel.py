@@ -451,16 +451,16 @@ def test_every_string_exists_in_english_and_norwegian():
 
 def test_type_sizes_and_spacing_stay_on_the_scale():
     css = _style()
-    # sizes come from the four variables; nothing sets a size of its own
-    assert set(re.findall(r"--(?:meta|secondary|body|title): ([\d.]+rem)", css)) == {
-        "0.75rem", "0.875rem", "1rem", "1.25rem",
+    # sizes come from the five variables; nothing sets a size of its own (note: footnote marks only)
+    assert set(re.findall(r"--(?:note|meta|secondary|body|title): ([\d.]+rem)", css)) == {
+        "0.625rem", "0.75rem", "0.875rem", "1rem", "1.25rem",
     }  # fmt: skip
-    assert re.findall(r"font-size:\s*(?!\s|var\(--(?:meta|secondary|body|title)\))[^;]+;", css) == [
+    assert re.findall(r"font-size:\s*(?!\s|var\(--(?:note|meta|secondary|body|title)\))[^;]+;", css) == [
         "font-size: 16px;"
     ]
     for shorthand in re.findall(r"font:\s*([^;]+);", css):
         assert re.match(
-            r"(?:inherit|(?:200|300|400|500|600) var\(--(?:meta|secondary|body|title)\))", shorthand
+            r"(?:inherit|(?:200|300|400|500|600) var\(--(?:note|meta|secondary|body|title)\))", shorthand
         ), shorthand
     assert set(re.findall(r"font-weight:\s*(\d+)", css)) <= {"300", "400", "500", "600"}
     # light as a weight of its own only for a field's value
@@ -471,7 +471,8 @@ def test_type_sizes_and_spacing_stay_on_the_scale():
     # and the hint under a field's value lighter still, 200: a note on the value
     lightest = re.findall(r"([^{}]+)\{[^}]*font:\s*200 ", css)
     assert [b.strip().splitlines()[-1].strip() for b in lightest] == [".field .hint"], lightest
-    for name, value in re.findall(r"(?<![\w-])(padding|margin|gap)(?:-[a-z]+)?:\s*([^;]+);", css):
+    marks = _rule(css, ".cite")  # the footnote mark keeps an optical 2px, tested with it
+    for name, value in re.findall(r"(?<![\w-])(padding|margin|gap)(?:-[a-z]+)?:\s*([^;]+);", css.replace(marks, "")):
         for size in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?)px", value):
             assert float(size) % 4 == 0, (name, value)
 
@@ -902,10 +903,14 @@ def test_a_step_cites_its_page_by_number_as_the_sources_list_it():
     assert [_text(n) for n in _by_class(pages, "src-n")] == ["1", "2"]
     css = _style()
     cite_css = _rule(css, ".cite")
-    assert "vertical-align: super" in cite_css and "font: 500 var(--meta)/0 var(--sans)" in cite_css
+    # smaller than any other text on the card, as a footnote mark is: 10px, under the 12px meta
+    assert "vertical-align: super" in cite_css and "font: 500 var(--note)/0 var(--sans)" in cite_css
+    assert re.search(r"--note:\s*0\.625rem", css)
+    # 2px each side, an optical size for a mark (exempt from the 4px grid): about as wide as tall
+    assert "padding: 0 2px" in cite_css and "border-radius: 2px" in cite_css
     assert "color: var(--ink-2)" in cite_css and "text-decoration: none" in cite_css
     # a tiny box: a hairline edge, no fill, so it is no pill
-    assert "border: 1px solid var(--rail)" in cite_css and "border-radius: 3px" in cite_css
+    assert "border: 1px solid var(--rail)" in cite_css
     assert "background" not in cite_css
     hover = _rule(css, "a.cite:hover")
     assert "text-decoration: underline" in hover and "color: var(--ink)" in hover
