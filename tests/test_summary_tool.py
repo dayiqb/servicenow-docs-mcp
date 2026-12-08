@@ -708,3 +708,18 @@ def test_the_shape_the_refusal_shows_is_a_flow_the_tool_takes():
 
     assert flow_shape_problem(FLOW_EXAMPLE) == ""
     assert FlowIn.model_validate(FLOW_EXAMPLE).arrows[0].from_ == "a1"
+
+
+def test_the_tool_says_how_the_boxes_fall_into_columns(docs):
+    """Claude put two boxes of one lane in one column twice before its flow passed (2026-12-08):
+    the rule that places them was only in the code."""
+
+    async def go():
+        async with Client(mcp) as client:
+            return await client.list_tools()
+
+    tool = next(t for t in anyio.run(go).tools if t.name == "snow_docs_summary")
+    said = " ".join(tool.description.split())
+    assert "an arrow between two lanes puts its two boxes in one column" in said
+    assert "an arrow within a lane steps one column to the right" in said
+    assert "chain each lane's boxes with arrows" in said

@@ -1826,6 +1826,10 @@ async def snow_docs_summary(
             No other text. Give it whenever the task sets up something that runs (an SLA, a
             flow, a playbook, an approval), with only the boxes the docs you read give; leave it
             out when the task sets up nothing that runs.
+            The boxes fall into columns: an arrow between two lanes puts its two boxes in one
+            column, and an arrow within a lane steps one column to the right. So chain each
+            lane's boxes with arrows in the order they happen, and keep one box per lane in a
+            column.
             At most 3 lanes, 12 boxes and 8 columns. The shape:
             {"lanes": ["Assigned to", "SLA"],
              "boxes": [{"id": "a1", "lane": "Assigned to", "field": "State",
