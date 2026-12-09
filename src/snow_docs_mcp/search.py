@@ -125,7 +125,9 @@ def snippet(content: str, context_chars: int | None = None, max_chars: int = 600
     """Readable preview: context line removed, links reduced to their text, whitespace
     collapsed, cut on a word boundary. A page's opening passage starts with its metadata
     header: shown as "title: description" followed by the text, instead of the raw header."""
-    text = sections.unlink(strip_blurb(content, context_chars).lstrip())
+    text = sections.drop_raw_addresses(
+        sections.unlink(strip_blurb(content, context_chars).lstrip())
+    )
     if text.startswith("---"):
         text = _readable_header(text)
     text = _WS.sub(" ", text).strip()

@@ -547,12 +547,27 @@ def _product_problem(product: str, folder: str, rel: str, db, known: list[str]) 
     )
 
 
-def _gaps_note(rel: str, folder: str | None = None) -> str:
-    """Which docs areas this release's snapshot lacks (only `folder`'s, for a filtered
-    search), if latest.json lists any."""
+# words that name no area of their own: every area's title or folder could have them
+_AREA_WORDS_SKIP = frozenset({"and", "the", "for", "management", "service", "services", "reference"})
+
+
+def _names_area(query: str, gap: config.CoverageGap) -> bool:
+    """Whether the query names a missing area by a word of its title or folder."""
+    words = {w for w in re.findall(r"[a-z0-9]+", f"{gap.title} {gap.product}".lower())}
+    words = {w for w in words if len(w) >= 3 and w not in _AREA_WORDS_SKIP}
+    return bool(words & set(re.findall(r"[a-z0-9]+", query.lower())))
+
+
+def _gaps_note(rel: str, folder: str | None = None, query: str = "", unsure: bool = True) -> str:
+    """Which docs areas this release's snapshot lacks, if latest.json lists any: for a
+    filtered search, the searched area's; else the areas the query names, or every one when
+    the result is `unsure` (weak matches, or a name the passages don't have), since the
+    answer may be in what is missing. A note on every search goes unread."""
     gaps, other = setup.coverage_gaps(rel)
     if folder is not None:
         gaps = tuple(g for g in gaps if g.product == folder)
+    elif not unsure:
+        gaps = tuple(g for g in gaps if _names_area(query, g))
     if not gaps or not other:
         return ""
     parts = [
@@ -578,11 +593,13 @@ def _words(content: str, context_chars: int | None) -> frozenset[str]:
 
 def _distinct_hits(db, rel: str, hits: list, limit: int) -> list[Hit]:
     """The best `limit` hits, one per section. Parts of one long section share an id, and
-    ServiceNow publishes some pages under two product folders (same file name and headings,
-    nearly the same text: the header's breadcrumb and link targets differ)."""
+    ServiceNow publishes some pages twice: under two product folders, or in one folder with
+    the copy's file name ending in -1. A copy has the same headings and nearly the same text
+    (the header's breadcrumb and link targets differ), so heading and text decide, not the
+    file name."""
     pages: dict[str, str] = {}
     seen_ids: set[str] = set()
-    kept_words: dict[tuple[str, str], list[frozenset[str]]] = {}
+    kept_words: dict[str, list[frozenset[str]]] = {}
     out: list[Hit] = []
     for h in hits:
         if len(out) >= limit:
@@ -598,7 +615,7 @@ def _distinct_hits(db, rel: str, hits: list, limit: int) -> list[Hit]:
         )
         if hit_id in seen_ids:
             continue
-        same_place = (h.file_path.rsplit("/", 1)[-1], h.heading_path)
+        same_place = h.heading_path
         words = _words(h.content, h.context_chars)
         if any(
             len(words & w) >= SAME_TEXT * max(1, len(words | w))
@@ -719,7 +736,10 @@ def snow_docs_search(
                 )
                 hits = identifiers.prefer_exact(q, hits)
                 out = _distinct_hits(db, rel, hits, lim)
-                gaps = _gaps_note(rel, folder)
+                unsure = bool(out) and (
+                    max(h.score for h in out) < WEAK_SCORE or bool(_missing_names(q, hits))
+                )
+                gaps = _gaps_note(rel, folder, q, unsure or not out)
                 names_note = _names_message(rel, db, q, hits, bool(gaps)) if out else ""
                 break
             except FileNotFoundError:

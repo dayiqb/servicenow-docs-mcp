@@ -392,6 +392,31 @@ def test_duplicate_passages_are_collapsed_and_the_limit_still_filled(
     assert "weak" not in res["message"]
 
 
+def test_a_copy_under_a_numbered_file_name_is_shown_once(ready, fixture_db, tmp_path) -> None:
+    """ServiceNow publishes some pages twice in one folder, the copy's file name ending in -1
+    (create-article-feedback-agent.md and create-article-feedback-agent-1.md took four of eight
+    places, 2026-12-09): the same heading and text count as one page whatever the file name."""
+    from conftest import CHUNKS, one_hot
+
+    db = tmp_path / "numbered.db"
+    db.write_bytes(fixture_db.read_bytes())
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "INSERT INTO chunks (file_path, heading_path, content, byte_offset, embedding) "
+        "VALUES (?, ?, ?, 0, ?)",
+        ("markdown/itsm/change-1.md", CHUNKS[5][1],
+         f"{CHUNKS[5][2]}\n\n{CHUNKS[5][1]}\n\n{CHUNKS[5][3]}", one_hot(7).tobytes()),
+    )
+    conn.commit()
+    conn.close()
+    install_index(db, config.BUILTIN_ENTRIES["australia"])
+    ready.query_vectors["change approval"] = {5: 1.0, 7: 0.99, 0: 0.1, 1: 0.1}
+    res = _call("snow_docs_search", {"query": "change approval", "limit": 3})
+    approvals = [h["id"] for h in res["hits"] if h["id"].endswith("::Change > Approval")]
+    assert len(approvals) == 1, approvals
+    assert len(res["hits"]) == 3
+
+
 def test_weak_matches_suggest_searching_in_english(ready) -> None:
     ready.rerank_scores[""] = -5.0  # nothing relevant, as for "katalogvariabel"
     res = _call("snow_docs_search", {"query": "katalogvariabel"})

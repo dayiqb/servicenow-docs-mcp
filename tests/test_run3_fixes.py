@@ -31,6 +31,28 @@ def test_front_matter_quotes_are_removed_only_as_a_pair() -> None:
     assert sections.plain_value(r"GlideForm \(g\_form\)") == "GlideForm (g_form)"
 
 
+def test_snippet_drops_links_cut_in_half_and_bare_raw_addresses() -> None:
+    """A passage can start inside a link, or give a bare address to the upstream markdown;
+    4,005 of 87,737 snippets still showed one (2026-12-09). A link's tail goes, a bare
+    address becomes the page's name, as a read shows it."""
+    md = f"{RAW}/australia/markdown/"
+    ctx = "context line\n\n"
+    half = f"{ctx}Create an engagement > Procedure\n\ncase]({md}australia/csm/c_Case.md). Then save."
+    assert snippet(half) == "Create an engagement > Procedure case. Then save."
+    bare = f"{ctx}For more information, see {md}australia/api/c_GlideRecordAPI.md#section"
+    assert snippet(bare) == "For more information, see c_GlideRecordAPI"
+    paren = f"{ctx}Client API reference ({md}api-reference/client-api.md)"
+    assert snippet(paren) == "Client API reference (client-api)"
+    cut = f"{ctx}Ends with an address cut short {md}api-ref"
+    assert snippet(cut) == "Ends with an address cut short"
+    assert "githubusercontent" not in snippet(f"{ctx}**{md}x/y.md** and more")
+    # the passage starts inside the address itself
+    mid = f"{ctx}Browse APIs tps://{md[8:]}api/x.md) Workflow Studio"
+    assert snippet(mid) == "Browse APIs Workflow Studio"
+    nohead = f"{ctx}Configure raw.githubusercontent.com/ServiceNow/ServiceNowDocs/b/x.md)** You can"
+    assert snippet(nohead) == "Configure ** You can"
+
+
 def test_snippet_header_is_unescaped_and_links_become_text() -> None:
     chunk = (
         "---\ntitle: GlideForm \\(g\\_form\\) - Client\ndescription: 'Crawl' stage\n---\n"
@@ -253,13 +275,35 @@ def test_coverage_gaps_apply_only_to_the_snapshot_they_describe(ready) -> None: 
 
 def test_search_names_missing_areas_and_where_to_look(ready, monkeypatch) -> None:  # noqa: F811
     monkeypatch.setattr(setup, "coverage_gaps", lambda rel: ((API_GAP,), "brazil"))
-    res = _call("snow_docs_search", {"query": "incident priority"})
+    res = _call("snow_docs_search", {"query": "GlideRecord API for incident priority"})
     assert "lacks API Reference; for those, search release 'brazil'" in res["message"]
     res = _call("snow_docs_search", {"query": "addEncodedQuery", "product": "api"})
     assert res["ok"] is False
     assert "has no API Reference pages (1,227 in brazil)" in res["message"]
     filtered = _call("snow_docs_search", {"query": "priority", "product": "itsm"})
     assert "lacks" not in filtered["message"]  # itsm isn't one of the gaps
+
+
+def test_the_gaps_note_stays_out_of_a_search_it_does_not_concern(ready, monkeypatch) -> None:  # noqa: F811
+    """The note came with every brazil search (2026-12-09): it is said when the query names
+    the missing area or the matches are weak, so it is read when it matters."""
+    monkeypatch.setattr(setup, "coverage_gaps", lambda rel: ((API_GAP,), "brazil"))
+    assert "lacks" not in _call("snow_docs_search", {"query": "incident priority"})["message"]
+    ready.rerank_scores[""] = -5.0  # nothing here answers it: it may be in the missing area
+    weak = _call("snow_docs_search", {"query": "incident priority"})["message"]
+    assert "look weak" in weak and "lacks API Reference" in weak
+
+
+def test_a_query_names_an_area_by_a_word_of_its_title() -> None:
+    from snow_docs_mcp.server import _names_area
+
+    finance = CoverageGap("finance", "Finance and Supply Chain", 0, 900)
+    assert _names_area("supply chain purchase order", finance)
+    assert _names_area("Finance approvals", finance)
+    assert not _names_area("and the incident", finance)  # small words are not the area
+    assert not _names_area("financial", finance)  # whole words only
+    itsm = CoverageGap("itsm", "IT Service Management", 2, 500)
+    assert not _names_area("service catalog management", itsm)  # words every area has
 
 
 def test_filtered_search_on_a_partial_gap_says_so(ready, monkeypatch) -> None:  # noqa: F811

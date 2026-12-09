@@ -283,6 +283,29 @@ _RAW_LINK = re.compile(
 )
 
 
+_RAW_TAIL = re.compile(
+    r"\]\(https://raw\.githubusercontent\.com/ServiceNow/ServiceNowDocs/[^)\s]*\)?"
+)
+# what is left of an address after the named ones: cut short at the end of the passage, or
+# begun before its start ("tps://raw.github..."), with the parenthesis that closed its link
+_RAW_ANY = re.compile(r"\S*githubusercontent\.com/[^\s)]*\)?")
+
+
+def drop_raw_addresses(text: str) -> str:
+    """What `unlink` leaves of the upstream repo's addresses, for a snippet: the tail of a link
+    whose start fell before the passage (`text](url)`) goes; a bare address becomes the
+    page's name, as a read without a resolvable page shows it; a cut-off address goes."""
+    if "githubusercontent.com/" not in text:
+        return text
+    text = _RAW_TAIL.sub("", text)
+
+    def name(m: re.Match) -> str:
+        path = m.group("path")
+        return path.rsplit("/", 1)[-1][: -len(".md")] if path else m.group(0)
+
+    return _RAW_ANY.sub("", _RAW_URL.sub(name, text))
+
+
 def rewrite_doc_links(text: str, resolve) -> str:
     """Point links to other docs pages at those pages' real addresses.
 
