@@ -97,14 +97,33 @@ def pairs_in(text: str) -> list[tuple[str, str]]:
             continue
         # a longer or shorter form of one name ("ACE Load Balancer by SSH" for "ACE Load
         # Balancer", "Entra ID" for "Microsoft Entra ID") is not a rename
-        if _has(old, new) or _has(new, old):
+        if _whole(old, new) or _whole(new, old):
             continue
         out.append((old, new))
     return out
 
 
-def _has(phrase: str, text: str) -> bool:
+def _whole(phrase: str, text: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text, re.IGNORECASE) is not None
+
+
+def _stem(name: str) -> str:
+    """A name without the plural -s on its last word: 'Business locations' and 'External
+    Business Location' are one name in two forms. An all-capitals word ('AWS') keeps its s."""
+    last = name.rsplit(None, 1)[-1]
+    if len(last) > 3 and last[-1] in "sS" and last[-2:].lower() != "ss" and not last.isupper():
+        return name[:-1]
+    return name
+
+
+def _key(name: str) -> str:
+    return _stem(name).casefold()
+
+
+def _has(name: str, text: str) -> bool:
+    """`text` uses `name` as whole words, in any case, singular or plural."""
+    stem = re.escape(_stem(name))
+    return re.search(rf"(?<!\w){stem}s?(?!\w)", text, re.IGNORECASE) is not None
 
 
 def named_in(query: str, found: Sequence[Rename], limit: int = 2) -> list[Rename]:
@@ -117,7 +136,7 @@ def named_in(query: str, found: Sequence[Rename], limit: int = 2) -> list[Rename
         if not _has(r.old, query) or any(_has(r.old, longer) for longer in used):
             continue
         used.append(r.old)
-        if _has(r.new, query):
+        if _has(r.new, query) and not _has(r.new, r.old):
             continue
         out.append(r)
         if len(out) == limit:
@@ -148,8 +167,9 @@ def _load(db: str | Path) -> tuple[Rename, ...]:
         for file_path, heading_path, byte_offset, content, context_chars in rows:
             # the machine-written context line is not the docs' own words
             for old, new in pairs_in(strip_blurb(content, context_chars)):
-                key = (old.casefold(), new)
-                counts.setdefault(key[0], Counter())[new] += 1
+                # one key for a name's singular and plural, the old name's and the new one's
+                key = (_key(old), _key(new))
+                counts.setdefault(key[0], Counter())[key[1]] += 1
                 # cite the shortest passage that states it, so a read shows the rename
                 if key not in cited or len(content) < cited[key][0]:
                     cited[key] = (
@@ -159,14 +179,14 @@ def _load(db: str | Path) -> tuple[Rename, ...]:
         found = [cited[(key, new)][1] for key, new in _winners(counts)]
         # a name renamed again later ("Software Allocations (formerly Software Entitlements)")
         # is not what the older name is called now
-        news = {r.new.casefold() for r in found}
+        news = {_key(r.new) for r in found}
         out = []
         for r in found:
-            if r.old.casefold() in news:
+            if _key(r.old) in news:
                 continue
             # passages that use the old name without stating the rename, against the new name's
-            old_n = _passages(conn, f"{_phrase(r.old)} NOT ({_RENAME_WORDS})")
-            new_n = _passages(conn, _phrase(r.new))
+            old_n = _passages(conn, f"({_forms(r.old)}) NOT ({_RENAME_WORDS})")
+            new_n = _passages(conn, _forms(r.new))
             if old_n >= new_n:
                 continue  # the docs still call it by the old name; a note would mislead
             out.append(replace(r, both_used=2 * old_n >= new_n))
@@ -191,6 +211,12 @@ def _winners(counts: dict[str, Counter[str]]) -> list[tuple[str, str]]:
 
 def _phrase(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
+
+
+def _forms(name: str) -> str:
+    """A full-text match for the name in the singular or the plural."""
+    stem = _stem(name)
+    return f"{_phrase(stem)} OR {_phrase(stem + 's')}"
 
 
 def _passages(conn, match: str) -> int:

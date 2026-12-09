@@ -237,3 +237,62 @@ def test_an_index_without_its_full_text_table_has_no_renames(fixture_db, tmp_pat
     conn.close()
     store.forget(db)
     assert renames(db) == ()
+
+
+def test_a_query_uses_an_old_name_in_singular_or_plural():
+    """'Business locations' from the australia index: a query for 'business location' had
+    no note, since only the plural is stated."""
+    found = [_r("Business locations", "Business Organizations")]
+    assert [r.old for r in named_in("business location form", found)] == ["Business locations"]
+    assert named_in("business locationsx", found) == []
+    assert named_in("business location or business organization", found) == []
+    found = [_r("External business location", "External Organization")]
+    assert len(named_in("External Business Locations table", found)) == 1
+    # a new name inside the old one ('Actual' in 'Actuals to date') is not the query using it
+    assert len(named_in("actuals to date report", [_r("Actuals to date", "Actual")])) == 1
+
+
+def test_singular_and_plural_old_names_are_one_rename(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "External Organization (formerly External business location) holds.",
+            3: "External Organizations (formerly External Business Locations) hold.",
+            4: "External Organizations list.",
+        },
+    )
+    (r,) = renames(db)
+    assert r.old.casefold().startswith("external business location")
+    # both forms of the old name count against both forms of the new
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "External Organization (formerly External business location) holds.",
+            3: "An External Business Locations list.",
+            4: "External Business Locations forms.",
+            5: "External Organizations list.",
+            6: "External Organizations set.",
+        },
+    )
+    (r,) = renames(db)
+    assert r.both_used  # 2 passages use the old name in the plural, 3 the new one
+
+
+def test_a_name_renamed_again_in_another_form_is_not_noted(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "Software Entitlement (formerly Software Licenses) count.",
+            3: "Software Allocations (formerly Software Entitlements) count.",
+            4: "Software Allocations here.",
+            5: "Software Allocations there.",
+        },
+    )
+    assert [r.old for r in renames(db)] == ["Software Licenses"]

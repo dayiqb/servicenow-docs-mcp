@@ -760,7 +760,8 @@ def snow_docs_search(
                 )
                 gaps = _gaps_note(rel, folder, q, unsure or not out)
                 names_note = _names_message(rel, db, q, hits, bool(gaps)) if out else ""
-                renamed_note = _renamed_message(rel, db, q) if out else ""
+                # an old name is most worth naming when nothing matched it
+                renamed_note = _renamed_message(rel, db, q)
                 break
             except FileNotFoundError:
                 newer = setup.active_index(rel)

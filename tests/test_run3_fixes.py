@@ -400,6 +400,28 @@ def test_a_note_says_when_the_docs_still_use_both_names(ready) -> None:  # noqa:
     assert "search with 'Operational Sustainability Management'" not in msg
 
 
+def test_a_search_with_no_passages_still_says_what_an_old_name_is_called(
+    ready,  # noqa: F811
+    monkeypatch,
+) -> None:
+    from snow_docs_mcp import server
+
+    db = setup.active_index("australia")
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "UPDATE chunks SET content = content || ' Service Exchange (formerly Service Bridge).' "
+        "WHERE file_path = 'markdown/itsm/change.md'"
+    )
+    conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
+    conn.commit()
+    conn.close()
+    store.forget(db)
+    monkeypatch.setattr(server, "run_search", lambda *a, **k: [])
+    msg = _call("snow_docs_search", {"query": "service bridge setup"})["message"]
+    assert msg.startswith("No passages matched.")
+    assert "'Service Bridge' is called 'Service Exchange' in the australia docs [" in msg
+
+
 def test_did_you_mean_falls_back_to_heading_names() -> None:
     passages = [SimpleNamespace(content="Client script order and design.")]
     assert _did_you_mean(["setMandatroy"], passages) == {}
