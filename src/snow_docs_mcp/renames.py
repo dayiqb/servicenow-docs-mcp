@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import html
 import re
+import sqlite3
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from snow_docs_mcp import sections, store
@@ -48,6 +49,8 @@ class Rename:
     file_path: str
     heading_path: str
     byte_offset: int
+    # the docs still use the old name at least half as often as the new one
+    both_used: bool = False
 
 
 def _name_before(text: str) -> str:
@@ -125,30 +128,75 @@ def named_in(query: str, found: Sequence[Rename], limit: int = 2) -> list[Rename
 _CACHE: dict[str, tuple[Rename, ...]] = {}
 
 
+_RENAME_WORDS = "formerly OR previously"
+
+
 def _load(db: str | Path) -> tuple[Rename, ...]:
-    # the full-text table finds the few passages that say "formerly" in 0.02 s; a LIKE scan
-    # of every passage takes 1.8 s
+    # the full-text table finds the few passages that say "formerly"; with the counts below
+    # the whole read takes about 0.5 s the first time per index, a LIKE scan 1.8 s for the
+    # first step alone. An index without that table states no renames: the search still runs
     context = ", context_chars" if store._context_column(db) else ", NULL"
     conn = store._connect(db)
     try:
         rows = conn.execute(
             f"SELECT file_path, heading_path, byte_offset, content{context} FROM chunks "
             "WHERE rowid IN (SELECT rowid FROM chunks_fts "
-            "WHERE chunks_fts MATCH 'formerly OR previously') ORDER BY rowid"
+            f"WHERE chunks_fts MATCH '{_RENAME_WORDS}') ORDER BY rowid"
         ).fetchall()
+        counts: dict[str, Counter[str]] = {}
+        cited: dict[tuple[str, str], tuple[int, Rename]] = {}
+        for file_path, heading_path, byte_offset, content, context_chars in rows:
+            # the machine-written context line is not the docs' own words
+            for old, new in pairs_in(strip_blurb(content, context_chars)):
+                key = (old.casefold(), new)
+                counts.setdefault(key[0], Counter())[new] += 1
+                # cite the shortest passage that states it, so a read shows the rename
+                if key not in cited or len(content) < cited[key][0]:
+                    cited[key] = (
+                        len(content),
+                        Rename(old, new, file_path, heading_path, byte_offset),
+                    )
+        found = [cited[(key, new)][1] for key, new in _winners(counts)]
+        # a name renamed again later ("Software Allocations (formerly Software Entitlements)")
+        # is not what the older name is called now
+        news = {r.new.casefold() for r in found}
+        out = []
+        for r in found:
+            if r.old.casefold() in news:
+                continue
+            # passages that use the old name without stating the rename, against the new name's
+            old_n = _passages(conn, f"{_phrase(r.old)} NOT ({_RENAME_WORDS})")
+            new_n = _passages(conn, _phrase(r.new))
+            if old_n >= new_n:
+                continue  # the docs still call it by the old name; a note would mislead
+            out.append(replace(r, both_used=2 * old_n >= new_n))
+        return tuple(out)
+    except sqlite3.OperationalError:
+        return ()
     finally:
         conn.close()
-    counts: dict[str, Counter[str]] = {}
-    first: dict[tuple[str, str], Rename] = {}
-    for file_path, heading_path, byte_offset, content, context_chars in rows:
-        # the machine-written context line is not the docs' own words
-        for old, new in pairs_in(strip_blurb(content, context_chars)):
-            counts.setdefault(old.casefold(), Counter())[new] += 1
-            first.setdefault(
-                (old.casefold(), new), Rename(old, new, file_path, heading_path, byte_offset)
-            )
-    # per old name the most frequent new name wins; Counter keeps first-seen order on ties
-    return tuple(first[(key, c.most_common(1)[0][0])] for key, c in counts.items())
+
+
+def _winners(counts: dict[str, Counter[str]]) -> list[tuple[str, str]]:
+    """Per old name the new name the docs give most often; none when two tie, since the docs
+    then do not say which it is."""
+    out = []
+    for key, c in counts.items():
+        top = c.most_common(2)
+        if len(top) == 2 and top[0][1] == top[1][1]:
+            continue
+        out.append((key, top[0][0]))
+    return out
+
+
+def _phrase(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _passages(conn, match: str) -> int:
+    return conn.execute(
+        "SELECT count(*) FROM chunks_fts WHERE chunks_fts MATCH ?", (match,)
+    ).fetchone()[0]
 
 
 def renames(db: str | Path) -> tuple[Rename, ...]:

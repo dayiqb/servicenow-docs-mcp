@@ -120,3 +120,120 @@ def test_renames_are_read_from_the_index_once_per_old_name(fixture_db, tmp_path)
         "markdown/itsm/change.md",
     )
     assert renames(fixture_db) == ()  # the fixture as shipped states no rename
+
+
+def _index(fixture_db, tmp_path, added):
+    """A copy of the fixture index with text added to passages, by rowid."""
+    from snow_docs_mcp import store
+
+    db = tmp_path / "r.db"
+    db.write_bytes(fixture_db.read_bytes())
+    conn = sqlite3.connect(db)
+    for rowid, text in added.items():
+        conn.execute(
+            "UPDATE chunks SET content = content || ? WHERE rowid = ?", (" " + text, rowid)
+        )
+    conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
+    conn.commit()
+    conn.close()
+    store.forget(db)
+    return db
+
+
+def test_an_old_name_the_docs_give_two_new_names_for_is_left_out(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "Buyer Organization (formerly Service Organization) buys.",
+            3: "Organization Core (formerly Service Organization) holds.",
+        },
+    )
+    assert renames(db) == ()
+
+
+def test_a_name_that_was_renamed_again_is_not_noted_with_its_older_name(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "Software Entitlements (formerly Software Licenses) count.",
+            3: "Software Allocations (formerly Software Entitlements) count.",
+            4: "Software Allocations here.",
+            5: "Software Allocations there.",
+        },
+    )
+    assert [r.old for r in renames(db)] == ["Software Licenses"]
+
+
+def test_an_old_name_the_docs_still_use_as_much_is_left_out(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: "Service Instance (formerly Application Service) runs.",
+            3: "An Application Service maps.",
+            4: "Each Application Service has a CI.",
+        },
+    )
+    assert renames(db) == ()
+
+
+def test_an_old_name_still_in_wide_use_is_marked(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    pair = "Operational Sustainability Management (formerly ESG Management) helps."
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: pair,
+            2: "ESG Management reports.",
+            3: "ESG Management goals.",
+            4: "Operational Sustainability Management tracks.",
+            5: "Operational Sustainability Management plans.",
+        },
+    )
+    (r,) = renames(db)
+    assert r.both_used  # 2 passages use the old name, 3 the new one
+    db = _index(
+        fixture_db,
+        tmp_path,
+        {
+            1: pair,
+            2: "ESG Management reports.",
+            4: "Operational Sustainability Management tracks.",
+            5: "Operational Sustainability Management plans.",
+        },
+    )
+    (r,) = renames(db)
+    assert not r.both_used  # 1 passage uses the old name, 3 the new one
+
+
+def test_the_rename_is_cited_from_the_shortest_passage_that_states_it(fixture_db, tmp_path):
+    from snow_docs_mcp.renames import renames
+
+    pair = "Service Exchange (formerly Service Bridge) links."
+    db = _index(fixture_db, tmp_path, {1: pair, 5: pair})
+    (r,) = renames(db)
+    assert (r.file_path, r.heading_path) == ("markdown/hr/case.md", "HR case > Close")
+
+
+def test_an_index_without_its_full_text_table_has_no_renames(fixture_db, tmp_path):
+    from snow_docs_mcp import store
+    from snow_docs_mcp.renames import renames
+
+    db = tmp_path / "old.db"
+    db.write_bytes(fixture_db.read_bytes())
+    conn = sqlite3.connect(db)
+    conn.execute("DROP TABLE chunks_fts")
+    conn.commit()
+    conn.close()
+    store.forget(db)
+    assert renames(db) == ()

@@ -378,6 +378,28 @@ def test_search_says_what_an_old_name_is_called_now(ready) -> None:  # noqa: F81
     assert "is called" not in _call("snow_docs_search", {"query": "incident priority"})["message"]
 
 
+def test_a_note_says_when_the_docs_still_use_both_names(ready) -> None:  # noqa: F811
+    db = setup.active_index("australia")
+    conn = sqlite3.connect(db)
+    for path, text in [
+        ("markdown/itsm/change.md", "Operational Sustainability Management (formerly ESG)."),
+        ("markdown/itsm/incident.md", "ESG goals."),  # 2 passages use the old name
+        ("markdown/itsm/problem.md", "Operational Sustainability Management plans."),
+        ("markdown/hr/case.md", "Operational Sustainability Management tracks."),  # 4 the new
+    ]:
+        conn.execute(
+            "UPDATE chunks SET content = content || ? WHERE file_path = ?", (" " + text, path)
+        )
+    conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
+    conn.commit()
+    conn.close()
+    store.forget(db)
+    msg = _call("snow_docs_search", {"query": "ESG reporting"})["message"]
+    assert "'ESG' is called 'Operational Sustainability Management' in the australia docs [" in msg
+    assert "], which still use both names." in msg
+    assert "search with 'Operational Sustainability Management'" not in msg
+
+
 def test_did_you_mean_falls_back_to_heading_names() -> None:
     passages = [SimpleNamespace(content="Client script order and design.")]
     assert _did_you_mean(["setMandatroy"], passages) == {}

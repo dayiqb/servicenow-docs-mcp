@@ -527,9 +527,9 @@ def _renamed_message(rel: str, db, query: str) -> str:
             r.heading_path,
             sections.occurrence_of(page, r.heading_path, r.byte_offset),
         )
-        said.append(
-            f"'{r.old}' is called '{r.new}' in the {rel} docs [{where}]; search with '{r.new}'."
-        )
+        # a name the docs still use about as often finds its passages as it is
+        then = ", which still use both names." if r.both_used else f"; search with '{r.new}'."
+        said.append(f"'{r.old}' is called '{r.new}' in the {rel} docs [{where}]{then}")
     return " ".join(said)
 
 
