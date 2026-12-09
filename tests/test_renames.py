@@ -41,6 +41,48 @@ def test_combined_from_a_release_note_title_is_dropped():
     assert pairs_in("Combined Service Bridge (formerly Service Bridge)") == []
 
 
+def test_texts_from_the_real_index_give_the_whole_name():
+    """Each from the australia index, 2026-12-09: a link's bracket, a lowercase joining word
+    or a sentence's opening word had cut or padded the new name."""
+    assert pairs_in(
+        "- **[Impact Delivery Instance \\(formerly Impact Digital Experience\\)](https://x)"
+    ) == [("Impact Digital Experience", "Impact Delivery Instance")]
+    assert pairs_in("see [AI Admin Center (formerly Now Assist Center)](https://x)") == [
+        ("Now Assist Center", "AI Admin Center")
+    ]
+    assert pairs_in(
+        "Parent Topic:[Integrating Operational Sustainability Management "
+        "(formerly ESG) with SAP Concur"
+    ) == [("ESG", "Operational Sustainability Management")]
+    assert pairs_in(
+        "Agent Client Collector. While Kubernetes Visibility Agent (formerly known as CNO-V) is"
+    ) == [("CNO-V", "Kubernetes Visibility Agent")]
+    assert pairs_in(
+        "the Register Member at External Organization (formerly Register Member "
+        "at External Business Location) page"
+    ) == [
+        (
+            "Register Member at External Business Location",
+            "Register Member at External Organization",
+        )
+    ]
+
+
+def test_a_longer_or_shorter_form_of_the_same_name_is_not_a_rename():
+    assert pairs_in("|ACE Load Balancer by SSH (formerly ACE Load Balancer)|") == []
+    assert pairs_in("<td> Network Interface Card (formerly Interface Card) [cmdb_ci]") == []
+    assert pairs_in("Entra ID (formerly Microsoft Entra ID) spoke") == []
+    affinity = (
+        "Insert Discovery Affinity &amp; Cred Aliases (previously named Insert Discovery Affinity)"
+    )
+    assert pairs_in(f"A business rule called {affinity}") == []
+
+
+def test_to_between_two_names_is_not_part_of_either():
+    text = "Use the new process for migration from Edge Encryption to Field Encryption (formerly Column Level Encryption)"
+    assert pairs_in(text) == [("Column Level Encryption", "Field Encryption")]
+
+
 def _r(old, new):
     return Rename(old, new, "markdown/x.md", "X", 0)
 

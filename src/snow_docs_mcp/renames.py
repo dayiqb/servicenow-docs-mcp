@@ -7,6 +7,7 @@ passage that states the rename.
 
 from __future__ import annotations
 
+import html
 import re
 from collections import Counter
 from collections.abc import Sequence
@@ -24,30 +25,18 @@ _FORMERLY = re.compile(
     r"\(\s*(?:formerly|previously)(?:\s+(?:known\s+as|called|named))?\s+([^()]+?)\s*[()]",
     re.IGNORECASE,
 )
-_JOINING = frozenset({"and", "of", "for", "&"})
-# words that open a sentence, not a name: "Use Service Exchange (formerly ...)"
+# small words inside a name: "Register Member at External Organization", "ACE Load Balancer
+# by SSH"; at the start of a run they are dropped. Not "to": it sits between two names, as in
+# "migration from Edge Encryption to Field Encryption (formerly ...)"
+_JOINING = frozenset({"and", "of", "for", "&", "at", "by", "on", "in", "with"})
+# words that open a sentence or a heading, not a name: "Use Service Exchange (formerly ...)",
+# "Integrating Operational Sustainability Management (formerly ESG) with ...". A whole-word
+# list, kept short: a name may itself start with a word ending in -ing ("Billing").
 _OPENERS = frozenset(
-    [
-        "use",
-        "create",
-        "configure",
-        "set",
-        "add",
-        "open",
-        "select",
-        "navigate",
-        "see",
-        "you",
-        "the",
-        "a",
-        "an",
-        "this",
-        "in",
-        "to",
-        "for",
-        "with",
-        "combined",
-    ]
+    {"use", "create", "configure", "set", "add", "open", "select", "navigate", "see", "you"}
+    | {"the", "a", "an", "this", "in", "to", "for", "with", "while", "when", "if", "after"}
+    | {"before", "from", "versus", "about", "combined", "integrating", "configuring"}
+    | {"using", "installing", "upgrading", "migrating", "activating", "creating"}
 )
 _STOP_END = ".,;:!?)(]["
 
@@ -69,8 +58,15 @@ def _name_before(text: str) -> str:
         word = token.strip("'\"")
         if not word or word[-1] in _STOP_END:
             break
-        if word[0].isupper() or word[0].isdigit() or word.lower() in _JOINING:
-            run.append(word)
+        # an opening mark inside the word starts the name: "[AI Admin Center (formerly ...)",
+        # "Topic:[Integrating ...", a table cell's "|ACE Load Balancer" or "<td>Network"
+        opened = re.split(r"[\[(|>*]", word)[-1]
+        if not opened:
+            break
+        if opened[0].isupper() or opened[0].isdigit() or opened.lower() in _JOINING:
+            run.append(opened)
+            if opened != word:
+                break
             continue
         break
     run.reverse()
@@ -86,7 +82,8 @@ def _clean_old(text: str) -> str:
 
 def pairs_in(text: str) -> list[tuple[str, str]]:
     """The (old, new) name pairs a passage states as "New (formerly Old)"."""
-    text = sections.unescape_markdown(text).replace("**", "")
+    # table cells keep HTML entities: "Insert Discovery Affinity &amp; Cred Aliases"
+    text = html.unescape(sections.unescape_markdown(text)).replace("**", "")
     out: list[tuple[str, str]] = []
     for m in _FORMERLY.finditer(text):
         new = _name_before(text[: m.start()])
@@ -95,7 +92,9 @@ def pairs_in(text: str) -> list[tuple[str, str]]:
             continue
         if not (1 <= len(new.split()) <= MAX_WORDS and 1 <= len(old.split()) <= MAX_WORDS):
             continue
-        if new.casefold() == old.casefold():
+        # a longer or shorter form of one name ("ACE Load Balancer by SSH" for "ACE Load
+        # Balancer", "Entra ID" for "Microsoft Entra ID") is not a rename
+        if _has(old, new) or _has(new, old):
             continue
         out.append((old, new))
     return out

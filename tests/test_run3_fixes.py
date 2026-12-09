@@ -353,6 +353,31 @@ def test_search_says_whether_a_missing_name_exists_elsewhere(ready) -> None:  # 
     assert "setWorkflowSkip" not in right["message"]
 
 
+def test_search_says_what_an_old_name_is_called_now(ready) -> None:  # noqa: F811
+    db = setup.active_index("australia")
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "UPDATE chunks SET content = content || ' Operational Sustainability Management "
+        "(formerly ESG Management) tracks goals.' WHERE file_path = 'markdown/itsm/change.md'"
+    )
+    conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
+    conn.commit()
+    conn.close()
+    store.forget(db)
+    msg = _call("snow_docs_search", {"query": "esg management reporting"})["message"]
+    said = (
+        "'ESG Management' is called 'Operational Sustainability Management' in the "
+        "australia docs [australia:markdown/itsm/change.md::"
+    )
+    assert said in msg
+    assert "]; search with 'Operational Sustainability Management'." in msg
+    both = _call(
+        "snow_docs_search", {"query": "ESG Management Operational Sustainability Management"}
+    )
+    assert "is called" not in both["message"]
+    assert "is called" not in _call("snow_docs_search", {"query": "incident priority"})["message"]
+
+
 def test_did_you_mean_falls_back_to_heading_names() -> None:
     passages = [SimpleNamespace(content="Client script order and design.")]
     assert _did_you_mean(["setMandatroy"], passages) == {}

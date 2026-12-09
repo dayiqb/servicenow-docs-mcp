@@ -134,6 +134,8 @@ Portal, ...); an unknown area name gets back suggestions and the list of valid o
 When a question names a method or other code name (`addEncodedQuery`, `g_form.setMandatory`),
 the section with exactly that name comes first. A misspelt name gets a note, with the closest
 name the docs have (*"did you mean 'setMandatory'?"*).
+A name the docs say was renamed gets a note with the name they use now (*"'ESG Management' is
+called 'Operational Sustainability Management' …"*).
 
 **Docs first, automatically.** The plugin includes a small hook: when a message is clearly
 about ServiceNow, Claude is reminded to search the docs and cite them before answering. One

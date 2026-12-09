@@ -89,6 +89,7 @@ from snow_docs_mcp.notes import RELEASE_NOTES_PREFIX
 from snow_docs_mcp.notes import by_name as notes_by_name
 from snow_docs_mcp.read import READ_MAX_CHARS, not_an_id, page_url, read_section
 from snow_docs_mcp.read import ReadResult as _ReadResult
+from snow_docs_mcp.renames import named_in, renames
 from snow_docs_mcp.results import (
     ApiClass,
     ApiEndpoint,
@@ -514,6 +515,24 @@ def _names_message(rel: str, db, query: str, candidates: list, gap_note: bool) -
     return msg
 
 
+def _renamed_message(rel: str, db, query: str) -> str:
+    """A sentence per name in the query that the release's docs say was renamed: what they
+    call it now, the passage that says so, and to search with that name."""
+    said = []
+    for r in named_in(query, renames(db)):
+        page = store.get_document(db, r.file_path) or ""
+        where = make_id(
+            rel,
+            r.file_path,
+            r.heading_path,
+            sections.occurrence_of(page, r.heading_path, r.byte_offset),
+        )
+        said.append(
+            f"'{r.old}' is called '{r.new}' in the {rel} docs [{where}]; search with '{r.new}'."
+        )
+    return " ".join(said)
+
+
 def _product_problem(product: str, folder: str, rel: str, db, known: list[str]) -> str:
     """Why a `product` value can't be searched in this release, and what to do instead."""
     gaps, other = setup.coverage_gaps(rel)
@@ -741,6 +760,7 @@ def snow_docs_search(
                 )
                 gaps = _gaps_note(rel, folder, q, unsure or not out)
                 names_note = _names_message(rel, db, q, hits, bool(gaps)) if out else ""
+                renamed_note = _renamed_message(rel, db, q) if out else ""
                 break
             except FileNotFoundError:
                 newer = setup.active_index(rel)
@@ -763,6 +783,8 @@ def snow_docs_search(
                 "search again with English ServiceNow terms; otherwise try other wording."
             )
         msg += names_note
+        if renamed_note:
+            msg += " " + renamed_note
         if gaps:
             notes.append(gaps)
         if notes:
