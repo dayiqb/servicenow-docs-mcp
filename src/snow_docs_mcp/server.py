@@ -65,7 +65,6 @@ from mcp import types
 from mcp.server import MCPServer
 from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context
-from mcp.server.request_state import RequestStateSecurity
 from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnnotations
 from pydantic import Field, ValidationError
 
@@ -302,12 +301,6 @@ _apps.add_html_resource(
     prefers_border=False,
 )
 
-# On the 2026-07-28 protocol the card's form is a round trip whose state the SDK seals for 10
-# minutes by default; an answer after that would fail the call and draw no card. The server
-# never waits on that round, so it accepts an answer for a day.
-FORM_ANSWER_TTL_S = 86400
-
-
 def compact(data: dict) -> str:
     """JSON with no padding: the text a model reads costs tokens for every space."""
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -327,7 +320,7 @@ class DocsServer(MCPServer):
         if flow is not None and (wrong := flow_shape_problem(flow)):
             refusal = SummaryResult(ok=False, message=wrong).model_dump(by_alias=True)
             return CallToolResult(
-                content=[TextContent(type="text", text=wrong)],
+                content=[TextContent(type="text", text=_card_refusal(wrong))],
                 structured_content=refusal,
                 is_error=True,
             )
@@ -340,9 +333,21 @@ class DocsServer(MCPServer):
         # the card is on the user's screen; Claude reads the short message, not the card
         short = refused or (name == "snow_docs_summary" and structured.get("ok") is True)
         text = structured.get("message", "") if short else compact(structured)
+        if refused and name == "snow_docs_summary":
+            text = _card_refusal(text)
         return result.model_copy(
             update={"is_error": refused, "content": [TextContent(type="text", text=text)]}
         )
+
+
+# How the text of a refused card starts, and of a drawn one: the stop hook tells them apart by
+# it where the result's error mark is lost on the way (hooks/servicenow_stop.py).
+CARD_REFUSED = "The card was not shown"
+CARD_DRAWN = "Showing the card"
+
+
+def _card_refusal(message: str) -> str:
+    return message if message.startswith(CARD_REFUSED) else f"{CARD_REFUSED}: {message}"
 
 
 mcp = DocsServer(
@@ -352,7 +357,6 @@ mcp = DocsServer(
     instructions=ANSWER_RULES,
     lifespan=_lifespan,
     extensions=[_apps],
-    request_state_security=RequestStateSecurity.ephemeral(ttl=FORM_ANSWER_TTL_S),
 )
 
 
@@ -2016,13 +2020,23 @@ def _summary_flow(flow: FlowIn, numbers: dict[str, int]) -> Flow:
 # How long the card waits for the user's form: long enough to look something up, and shorter
 # than Claude Code's MCP tool timeout, so a form left open never fails the call.
 ELICIT_TIMEOUT_S = 600
-_FORM_SENT = "card-form-sent"  # the request state of the round that sent the form
 # A field the form never asks for: the docs plugin is read-only and never handles a credential.
-# Letters on neither side, so API_KEY and client_secret count; "s" for the plural.
+# Letters on neither side, so API_KEY and client_secret count; "s" for the plural. A key or a
+# token is a secret when the label says which kind, or is the word alone: "Primary key" and
+# "Token expiry" hold none. PIN in capitals, or a PIN code: "Pin to dashboard" is a setting.
 SECRET_LABEL = re.compile(
-    r"(?<![a-z])(password|passphrase|secret|token|key|credential|pin)s?(?![a-z])",
+    r"(?<![a-z])(?:password|passphrase|passcode|secret|credential)s?(?![a-z])"
+    r"|(?<![a-z])(?:api|access|refresh|bearer|auth|authentication|oauth|session|private|client"
+    r"|license|encryption|signing|ssh|shared|security)[\s_-]*(?:key|token)s?(?![a-z])"
+    r"|^\s*(?:key|token)s?\s*$"
+    r"|(?<![a-z])pin[\s_-]*(?:code|number)s?(?![a-z])",
     re.IGNORECASE,
 )
+_PIN = re.compile(r"(?<![A-Za-z])PINs?(?![A-Za-z])")
+
+
+def _secret(label: str) -> bool:
+    return bool(SECRET_LABEL.search(label) or _PIN.search(label))
 
 
 def _field_options(f: SummaryFieldIn) -> list[str]:
@@ -2040,7 +2054,7 @@ def _value_form(
         (i, j)
         for i, s in enumerate(steps)
         for j, f in enumerate(s.fields)
-        if not f.value.strip() and not SECRET_LABEL.search(f.label)
+        if not f.value.strip() and not _secret(f.label)
     ]
     labels = [steps[i].fields[j].label.strip().lower() for i, j in at]
     properties = {}
@@ -2071,15 +2085,18 @@ async def _ask_for_values(
     """The values the user set in the form, by (step, field), or the form to send first.
 
     A client on the 2026-07-28 protocol gets the form as an `InputRequiredResult` and calls
-    again with the answer; an older one is asked over its back-channel, for at most
-    ELICIT_TIMEOUT_S. Nothing comes back when there is nothing to ask, the client shows no
+    again with the answer. The form carries no request state: the SDK seals state under a key
+    only this process holds, for 10 minutes, so an answer after a restart or a long look-up
+    would fail the call. The answer itself (`input_responses`, empty when there is none) marks
+    the second round, and holds only the user's own values for this card. An older client is
+    asked over its back-channel, for at most ELICIT_TIMEOUT_S. Nothing comes back when there is nothing to ask, the client shows no
     forms, or the user declines, cancels or does not answer: the card shows those fields open.
     """
     message, schema, at = _value_form(title, steps)
     try:
         if not at or not _shows_forms(ctx):
             return {}
-        if ctx.request_state == _FORM_SENT:  # the second round: the answer, or none
+        if ctx.input_responses is not None:  # the second round: the answer, or none
             reply = (ctx.input_responses or {}).get("values")
             result = types.ElicitResult.model_validate(reply) if reply is not None else None
         elif ctx.session.can_send_request:
@@ -2089,10 +2106,7 @@ async def _ask_for_values(
                 )
         else:
             form = types.ElicitRequestFormParams(message=message, requested_schema=schema)
-            return InputRequiredResult(
-                input_requests={"values": types.ElicitRequest(params=form)},
-                request_state=_FORM_SENT,
-            )
+            return InputRequiredResult(input_requests={"values": types.ElicitRequest(params=form)})
     except Exception:
         logger.info("snow_docs_summary: the form got no answer", exc_info=True)
         return {}
@@ -2154,7 +2168,7 @@ def _summary_source(doc_id: str, n: int) -> SummarySource | str:
 
 def _summary_text(card: SummaryResult, set_by_user=(), still_open=()) -> str:
     """What Claude reads about the card: it is on the user's screen, so only what happened."""
-    lines = [f"Showing the card '{card.title}' to the user."]
+    lines = [f"{CARD_DRAWN} '{card.title}' to the user."]
     if set_by_user:
         lines.append(f"Set by the user: {', '.join(set_by_user)}.")
     if still_open:

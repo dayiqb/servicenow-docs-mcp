@@ -2013,6 +2013,21 @@ def _picked_tab(dom: ET.Element) -> str:
 
 
 @needs_node
+def test_a_card_with_every_value_set_waits_for_the_servers_answer():
+    """Only a card with a value left open is held while the user fills in the form, after the
+    server's checks have passed. One with every value set comes straight back: a first card
+    drawn before the server's word could show a flow the docs do not back, then vanish."""
+    filled = _with_first_step(fields=[{**ARGS["steps"][0]["fields"][0], "value": "Relative"}])
+    dom = _first(filled, elapse=True)
+    assert not dom.findall(".//*[@role='tablist']")
+    # a stand-in for its result still draws it from the arguments
+    stand_in = {"content": [{"type": "text", "text": "ctx_search(...) (6913 B)"}]}
+    assert "Steps" in tabs(_first(filled, elapse=True, result=stand_in))
+    # and the result itself draws it
+    assert "Sources" in tabs(_first(filled, elapse=True, result={"structuredContent": RESULT}))
+
+
+@needs_node
 def test_after_a_second_without_a_result_the_card_draws_from_the_arguments():
     dom = _first(ARGS, elapse=True)
     assert "Steps" in tabs(dom) and "How it works" in tabs(dom) and "Sources" not in tabs(dom)

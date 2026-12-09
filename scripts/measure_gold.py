@@ -14,8 +14,8 @@ every question's hits and grades, so two runs can be compared question by questi
 is worth keeping when it wins clearly more questions than it loses, not on the mean alone:
 with about 60 questions a few points either way is noise.
 
-Measured 2026-12-09 on australia (snapshot 2026-11-06): nDCG@5 0.423, nDCG@10 0.422, MRR
-0.680 over 62 questions.
+Measured 2026-12-09 on australia (snapshot 2026-11-06): nDCG@5 0.423, nDCG@10 0.423, MRR
+0.683 over 62 questions (a later section of a repeated heading counted since 2.55.2).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ GOOD = 2  # the grade from which a hit answers the question
 
 def doc_key(hit_id: str) -> str:
     """A hit id as the gold set writes it: no release in front, no occurrence at the end."""
-    return re.sub(r"#\d+$", "", hit_id.split(":", 1)[1])
+    return re.sub(r"::\d+$", "", hit_id.split(":", 1)[1])
 
 
 def english(question: dict) -> str:

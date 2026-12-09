@@ -396,6 +396,17 @@ def test_a_key_the_flow_does_not_have_is_refused_by_name(docs):
     assert "flow.arrows.0.label" in text and "not permitted" in text
 
 
+def test_a_refused_card_says_so_first_in_its_text(docs):
+    """The stop hook reads the text of a card's result: a refusal must be one it can tell from a
+    card that was drawn, even where the error mark is lost on the way."""
+    result = anyio.run(_call, {**CARD, "steps": []})
+    assert result.is_error
+    assert result.content[0].text.startswith("The card was not shown: Nothing to summarize")
+    assert result.structured_content["message"].startswith("Nothing to summarize")
+    flow = anyio.run(_call, {**CARD, "flow": {"lanes": "x"}})
+    assert flow.content[0].text.count("The card was not shown") == 1
+
+
 def test_a_flow_on_a_release_still_being_set_up_says_so(docs):
     """A box citing a release whose index is not ready gets the reason, as a step does, not
     "names no passage"."""
@@ -616,18 +627,29 @@ def test_a_second_round_without_an_answer_draws_the_card_open():
     ]
     first = anyio.run(server._ask_for_values, _ctx(), "T", steps)
     assert isinstance(first, server.InputRequiredResult)
-    assert (
-        anyio.run(server._ask_for_values, _ctx(state=first.request_state, responses={}), "T", steps)
-        == {}
-    )
+    assert anyio.run(server._ask_for_values, _ctx(responses={}), "T", steps) == {}
     accepted = {"values": {"action": "accept", "content": {"f1": "Relative"}}}
-    assert anyio.run(
-        server._ask_for_values, _ctx(state=first.request_state, responses=accepted), "T", steps
-    ) == {(0, 0): "Relative"}
+    assert anyio.run(server._ask_for_values, _ctx(responses=accepted), "T", steps) == {
+        (0, 0): "Relative"
+    }
 
 
 @pytest.mark.parametrize(
-    "label", ["API_KEY", "client_secret", "Passwords", "Tokens", "Access keys", "PIN code"]
+    "label",
+    [
+        "API_KEY",
+        "client_secret",
+        "Passwords",
+        "Tokens",
+        "Access keys",
+        "PIN code",
+        "PIN",
+        "Key",
+        "Refresh token",
+        "OAuth token",
+        "Private key",
+        "Credentials",
+    ],
 )
 def test_no_spelling_of_a_secret_reaches_the_form(label):
     steps = [
@@ -638,7 +660,21 @@ def test_no_spelling_of_a_secret_reaches_the_form(label):
     assert server._value_form("T", steps)[2] == []
 
 
-@pytest.mark.parametrize("label", ["Keyboard shortcut", "Monkey", "Spinner", "Tokenizer type"])
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Keyboard shortcut",
+        "Monkey",
+        "Spinner",
+        "Tokenizer type",
+        # a word a secret shares with a field that holds none
+        "Primary key",
+        "Key field",
+        "Foreign key",
+        "Pin to dashboard",
+        "Token expiry",
+    ],
+)
 def test_a_word_that_only_holds_a_secret_word_is_asked_for(label):
     steps = [
         server.SummaryStepIn(
@@ -648,14 +684,20 @@ def test_a_word_that_only_holds_a_secret_word_is_asked_for(label):
     assert server._value_form("T", steps)[2] == [(0, 0)]
 
 
-def test_an_answer_to_the_form_counts_for_a_day():
-    """On 2026-07-28 the form's round is sealed in the request state: the SDK's 10 minutes would
-    turn a slow answer into an error and no card. The server never waits on it, so a day."""
-    from mcp.server.request_state import RequestStateBoundary
-
-    middleware = mcp._lowlevel_server.middleware
-    (boundary,) = [m for m in middleware if isinstance(m, RequestStateBoundary)]
-    assert vars(boundary)["_security"].ttl == server.FORM_ANSWER_TTL_S == 86400
+def test_an_answer_to_the_form_needs_nothing_the_server_kept():
+    """On 2026-07-28 state sent with the form is sealed under a key only that server process
+    holds, for 10 minutes: an answer after a restart or a long look-up failed the call and drew
+    no card. The form carries no state; the answer itself says it is the second round."""
+    steps = [
+        server.SummaryStepIn(name="Fill in", text="Fill it in.", source=INCIDENT, fields=[DUR])
+    ]
+    first = anyio.run(server._ask_for_values, _ctx(), "T", steps)
+    assert isinstance(first, server.InputRequiredResult) and first.request_state is None
+    accepted = {"values": {"action": "accept", "content": {"f1": "Relative"}}}
+    # a server started since the form was sent: no state, only the answer
+    assert anyio.run(server._ask_for_values, _ctx(responses=accepted), "T", steps) == {
+        (0, 0): "Relative"
+    }
 
 
 # --- A flow in a shape the tool does not take (2.54.2) ---

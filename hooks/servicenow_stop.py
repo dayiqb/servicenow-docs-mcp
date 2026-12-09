@@ -54,18 +54,25 @@ _ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 _QUOTED_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+[«\"“‘']")
 
 
+# How the server starts the text of a refused card (server.py's CARD_REFUSED).
+_CARD_REFUSED = "The card was not shown"
+
+
 def _card_drawn(block: dict) -> bool:
     """Whether a card call's result block is a drawn card. A refused call comes back as an
     error result, and Claude Code writes `is_error: true` on its block (seen in real
-    transcripts): that is not drawn. Otherwise the text decides: an ok result is JSON
-    ({"ok": true, ...}) and `ok: false` in it still counts as refused. Text that is not JSON
-    was put there by another plugin's hook (context-mode puts a stand-in in place of a large
-    result): what the card said cannot be told, and sending Claude back on a guess could draw
-    the card twice, so it counts."""
+    transcripts): that is not drawn. Otherwise the text decides. The server's text for a
+    refused card starts "The card was not shown", for a drawn one "Showing the card"; an older
+    server sent JSON, where `ok: false` is refused. Any other text was put there by another
+    plugin's hook (context-mode puts a stand-in in place of a large result): what the card said
+    cannot be told, and sending Claude back on a guess could draw the card twice, so it counts."""
     if block.get("is_error") is True:
         return False
+    text = _result_text(block)
+    if text.lstrip().startswith(_CARD_REFUSED):
+        return False
     try:
-        data = json.loads(_result_text(block))
+        data = json.loads(text)
     except ValueError:
         return True
     return not isinstance(data, dict) or data.get("ok") is not False

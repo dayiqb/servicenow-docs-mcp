@@ -412,6 +412,19 @@ def test_a_refused_card_marked_as_an_error_is_not_drawn(tmp_path):
     assert blocked(run(tmp_path, entries)) == card_reason()
 
 
+def test_a_refused_card_without_its_error_mark_is_not_drawn(tmp_path):
+    """The server's text for a refused card says so first; for a drawn one, 'Showing the card'."""
+    entries = [
+        prompt(HOWTO),
+        call(READ, 1),
+        docs_result(1),
+        call(SUMMARY, 2),
+        result(2, "The card was not shown: A step shows at most 8 fields."),
+        answer(STEPS),
+    ]
+    assert blocked(run(tmp_path, entries)) == card_reason()
+
+
 def test_a_card_result_marked_is_error_false_counts_as_drawn(tmp_path):
     entries = [
         prompt(HOWTO),

@@ -26,10 +26,15 @@ def test_the_first_good_hit_counts_from_grade_two():
 
 
 def test_a_hit_id_is_compared_without_its_release_and_occurrence():
-    assert measure_gold.doc_key("australia:markdown/x/y.md::Page > Part#2") == (
+    # a later section of the same heading, as search.make_id writes it
+    assert measure_gold.doc_key("australia:markdown/x/y.md::Page > Part::2") == (
+        "markdown/x/y.md::Page > Part"
+    )
+    assert measure_gold.doc_key("australia:markdown/x/y.md::Page > Part") == (
         "markdown/x/y.md::Page > Part"
     )
     assert measure_gold.doc_key("brazil:markdown/x/y.md::") == "markdown/x/y.md::"
+    assert measure_gold.doc_key("brazil:markdown/x/y.md::::3") == "markdown/x/y.md::"
 
 
 def test_a_question_in_another_language_is_searched_in_its_english_gloss():

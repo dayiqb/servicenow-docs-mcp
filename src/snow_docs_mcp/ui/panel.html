@@ -570,9 +570,9 @@ const state = { args: {}, tool: "", turn: 0, view: null, draft: false, drawn: fa
 // What the tool call is for: it picks the words for "busy" and "stopped".
 const purpose = () => (state.tool === "snow_docs_summary" || "steps" in state.args || "tech" in state.args ? "Summary"
   : state.tool === "snow_docs_compare" || "page" in state.args ? "Compare" : "Open");
-// The server reads every passage a card cites before it answers, and a host can take its time
-// to pass the result on. A second after the arguments came with no result, the card is drawn
-// from them; the result then takes its place.
+// The server holds a card with a value left open while the user fills in the form. A second
+// after such a card's arguments came with no result, the card is drawn from them; the result
+// then takes its place.
 let firstCard = 0;
 // Arguments as a value: the same keys and values, in any order.
 const canon = (v) => (Array.isArray(v) ? v.map(canon)
@@ -588,7 +588,10 @@ const fromHost = {
     clearTimeout(firstCard);
     state.args = (p && p.arguments) || {}; state.view = null; state.draft = false;
     busy();
-    if (purpose() !== "Summary") return;
+    // Only a card with a value left open is held, while the user fills in the form; the server
+    // asks only once its checks have passed. Any other card comes straight back, and one drawn
+    // before the server's word could show a flow the docs do not back, then vanish.
+    if (purpose() !== "Summary" || !leavesValueOpen(state.args)) return;
     firstCard = setTimeout(() => {
       // arguments the server would refuse draw nothing: a card that then vanished would mislead
       const card = cardFromArgs(state.args);
@@ -622,6 +625,10 @@ const FIRST_CARD_WAIT_MS = 1000;
 // A passage id as search.py's ID_PATTERN reads it: "release:markdown/....md::Heading", the release
 // optional and "::2" for a later section of that name. A URL or a page title is not one.
 const ID_PATTERN = /^(?:(?<release>[a-z]+):)?(?<file>markdown\/[^\n]*?\.md)::(?<rest>.*?)(?:::(?<n>\d+))?$/s;
+function leavesValueOpen(args) {
+  const steps = Array.isArray(args && args.steps) ? args.steps : [];
+  return steps.some((s) => s && Array.isArray(s.fields) && s.fields.some((f) => f && !String(f.value ?? "").trim()));
+}
 function cardFromArgs(args) {
   const trim = (v) => String(v ?? "").trim();
   const steps = Array.isArray(args && args.steps) ? args.steps : [];
