@@ -111,9 +111,10 @@ copy of the server uses under 100 MB of memory until its first search, then abou
   yourself, set the environment variable `SNOW_DOCS_RELEASE=brazil`. A release the server does not have falls back to Australia, and
   `snow_docs_status` says so.
 - Only releases you actually use are downloaded.
-- The Brazil docs don't yet cover every area: the current snapshot has no API reference and no
-  Finance and Supply Chain pages, and only part of Employee Service Management. Brazil search
-  results say so, and Claude searches the Australia docs for questions in those areas.
+- Both releases cover the same product areas in the current snapshot (2026-11-06). Neither has
+  the Finance and Supply Chain pages, only release notes that mention them. When a later
+  snapshot of one release lacks an area the other has, search results for questions in that
+  area say so and name the release that has it.
 - **Updates are automatic.** The server checks for a newer docs snapshot when it starts and once
   a day, downloads it in the background, verifies it, and switches over. Searches keep working
   on the current snapshot meanwhile. Older snapshots are deleted.
