@@ -43,7 +43,11 @@ plugin's hooks run with it.
 - **Windows** (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 - **macOS / Linux**: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
-Then quit and reopen Claude so it picks up uv.
+Then quit Claude and open it again, so it picks up uv. Closing the window is not enough:
+
+- **Mac**: **Claude → Quit Claude** in the menu bar, or ⌘Q.
+- **Windows**: closing the window leaves Claude running in the notification area. Right-click
+  the Claude icon there (by the clock; it may be under the ^ arrow) and choose **Quit**.
 
 **Windows only:** the search models need the Microsoft Visual C++ Redistributable (x64), which
 most PCs already have. If not, install it from https://aka.ms/vs/17/release/vc_redist.x64.exe.
@@ -53,26 +57,43 @@ most PCs already have. If not, install it from https://aka.ms/vs/17/release/vc_r
 Download
 [servicenow-docs.mcpb](https://github.com/dayiqb/servicenow-docs-mcp/releases/latest/download/servicenow-docs.mcpb)
 (always the newest; what changed is in the
-[latest release](https://github.com/dayiqb/servicenow-docs-mcp/releases/latest)) and
-double-click it (or **Settings → Extensions → Advanced settings → Install Extension…**). It is unsigned, so
-Claude Desktop shows a warning. Extensions run on your computer, and Claude Desktop makes them
-available in chat, in Cowork and in the Code tab.
+[latest release](https://github.com/dayiqb/servicenow-docs-mcp/releases/latest)), then:
+
+- **Mac**: double-click the file.
+- **Windows**: double-clicking it does not open Claude. In Claude Desktop, open **Settings →
+  Extensions → Advanced settings → Install Extension…** and choose the file. (This works on a
+  Mac too.)
+
+It is unsigned, so Claude Desktop shows a warning. Extensions run on your computer, and Claude
+Desktop makes them available in chat, in Cowork and in the Code tab.
+
+A new version is not installed for you: install the new file the same way. From 2.56.0 Claude
+tells you once when a newer version is out.
 
 The very first start takes a little longer (uv sets up Python, about 200 MB). If Claude says
 the server failed to start the first time, restart Claude once.
 
 ### 3. The plugin: panes, hooks and commands in Claude Code
 
-In Claude Code (the Code tab of Claude Desktop, a terminal or an IDE):
+Install and start the extension first: the plugin uses its docs tools, and its check of script
+code runs with the extension's Python environment. Then pick one way:
 
-```
-/plugin marketplace add dayiqb/servicenow-docs-mcp
-/plugin install servicenow-docs@servicenow-docs-mcp
-```
+- **Upload the file (no terminal; Windows and Mac).** Download
+  [servicenow-docs-plugin.zip](https://github.com/dayiqb/servicenow-docs-mcp/releases/latest/download/servicenow-docs-plugin.zip).
+  In Claude Desktop, open **Plugins → Add → Upload plugin** and choose the zip, without
+  unpacking it. An uploaded plugin is not updated for you: upload the new zip with each release.
+- **Add the marketplace (updates with one command).** In Claude Code (the Code tab, a terminal
+  or an IDE), type:
 
-It adds what [In Claude Code](#in-claude-code) describes. Install and start the extension
-first: the plugin's check of script code runs with the extension's Python environment, and
-stays silent until that is there.
+  ```
+  /plugin marketplace add dayiqb/servicenow-docs-mcp
+  /plugin install servicenow-docs@servicenow-docs-mcp
+  ```
+
+  Later versions come with `/plugin marketplace update servicenow-docs-mcp`.
+
+It adds what [In Claude Code](#in-claude-code) describes. The ServiceNow SDK panel also needs
+the ServiceNow SDK: `npm install -g @servicenow/sdk@latest`.
 
 ### Claude Code without Claude Desktop
 
@@ -412,6 +433,7 @@ once the release is published.
 uv sync
 uv run pytest -q             # fast tests; no downloads
 scripts/build_mcpb.sh        # builds dist/servicenow-docs.mcpb
+scripts/build_plugin_zip.sh  # builds dist/servicenow-docs-plugin.zip from HEAD (for releases)
 claude plugin test .         # the panes (hooks/, panes/); needs Claude Code
 tsc -p .                     # strict type check of the panes; see below
 ```
