@@ -26,7 +26,9 @@ Configuration (env vars; --host and --port override the first two):
     SNOW_DOCS_ALLOWED_HOSTS     Host header values to accept, comma-separated, e.g.
                                 "docs.example.com". Empty: only localhost names when bound to
                                 a loopback address; every name otherwise.
-    SNOW_DOCS_RATE_LIMIT        Requests per minute per client address. Default 60.
+    SNOW_DOCS_RATE_LIMIT        Requests per minute per client address. Default 120. Users of
+                                claude.ai, Desktop and mobile arrive from Anthropic's servers,
+                                so they share a few addresses and this limit.
     SNOW_DOCS_TRUSTED_PROXIES   Addresses or networks whose X-Forwarded-For is believed,
                                 comma-separated, e.g. "127.0.0.1". Default none: the client is
                                 the address that connected.
@@ -71,7 +73,10 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     allowed_hosts: tuple[str, ...] = ()
-    rate_per_minute: int = 60
+    # Per address, and claude.ai, Claude Desktop and mobile reach a connector from Anthropic's
+    # servers: their users share a few addresses. 120 is above what the reranker can answer
+    # (about 25 searches a minute on 4 cores), so it stops one address hammering, not users.
+    rate_per_minute: int = 120
     trusted_proxies: tuple[Network, ...] = ()
     max_body_bytes: int = 1024 * 1024
     rerank_wait_seconds: float = 30.0

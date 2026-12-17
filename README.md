@@ -110,6 +110,14 @@ claude plugin marketplace add /path/to/servicenow-docs-mcp
 claude plugin install servicenow-docs@servicenow-docs-mcp
 ```
 
+### One server for a whole team (hosted connector)
+
+`snow-docs-mcp --http` serves the same tools over Streamable HTTP, so one server can be a
+custom connector in claude.ai, Claude Desktop and mobile for everyone, with nothing to
+install or update on their computers. It leaves out the two SDK tools, which read the user's
+own computer. [docs/hosting.md](docs/hosting.md) sets it up on a small Linux VPS with
+systemd and Caddy, and shows how users add the connector.
+
 ## First run
 
 The first time a release is used, the server downloads its docs index (about 600-660 MB, from

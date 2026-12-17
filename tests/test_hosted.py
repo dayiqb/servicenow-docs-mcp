@@ -66,7 +66,7 @@ def test_an_unknown_transport_is_refused(monkeypatch) -> None:
 def test_settings_defaults() -> None:
     s = hosted.Settings.from_env({})
     assert (s.host, s.port) == ("127.0.0.1", 8000)
-    assert s.rate_per_minute == 60
+    assert s.rate_per_minute == 120  # claude.ai users share Anthropic's few addresses
     assert s.trusted_proxies == ()
     assert s.max_body_bytes == 1024 * 1024
     assert s.allowed_hosts == ()
@@ -462,3 +462,17 @@ def test_a_busy_reranker_is_a_clear_refusal(ready, monkeypatch) -> None:
     result = server.snow_docs_search("incident priority")
     # said as it is, not as "Search failed: ..." with a stack trace in the log for every one
     assert result.ok is False and result.message == str(models.Busy())
+
+
+def test_warm_up_runs_one_search_once_the_docs_are_there(ready, monkeypatch) -> None:
+    monkeypatch.setattr(hosted, "_warm", threading.Event())
+    hosted._warm_up()
+    assert hosted._warm.is_set() and ready.reranked_docs
+    assert hosted._health_body()["warm"] is True
+
+
+def test_warm_up_gives_up_when_the_docs_never_come(monkeypatch, fake_models) -> None:
+    monkeypatch.setattr(hosted, "_warm", threading.Event())
+    monkeypatch.setattr(setup, "search_ready", lambda release: False)
+    hosted._warm_up(deadline_s=0.0)
+    assert not hosted._warm.is_set()
