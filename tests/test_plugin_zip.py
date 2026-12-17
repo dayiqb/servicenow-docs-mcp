@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -21,8 +22,15 @@ SCRIPT = ROOT / "scripts" / "build_plugin_zip.sh"
 def built(tmp_path_factory) -> zipfile.ZipFile:
     if shutil.which("git") is None or not (ROOT / ".git").exists():
         pytest.skip("needs a git checkout")
+    if sys.platform == "win32":
+        # "bash" from Python on Windows starts System32's WSL launcher before Git Bash, and
+        # the release zip is built on a Mac or Linux anyway.
+        pytest.skip("the zip is built with bash on macOS or Linux")
     out = tmp_path_factory.mktemp("zip") / "plugin.zip"
-    subprocess.run(["bash", str(SCRIPT), str(out)], check=True, cwd=ROOT, capture_output=True)
+    run = subprocess.run(
+        ["bash", str(SCRIPT), str(out)], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stderr or run.stdout
     return zipfile.ZipFile(out)
 
 
