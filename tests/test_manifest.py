@@ -64,7 +64,7 @@ def test_the_release_is_a_setting_of_the_extension() -> None:
     assert "australia" in option["description"] and "brazil" in option["description"]
     assert MANIFEST["server"]["mcp_config"]["env"]["SNOW_DOCS_RELEASE"] == "${user_config.release}"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Settings → Extensions → ServiceNow Docs → Release" in readme
+    assert "Settings (search for **extensions**) → ServiceNow Docs → Configure → Release" in readme
 
 
 def test_the_rules_leave_the_release_to_the_setting() -> None:

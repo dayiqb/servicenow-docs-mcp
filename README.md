@@ -59,16 +59,18 @@ Download
 (always the newest; what changed is in the
 [latest release](https://github.com/dayiqb/servicenow-docs-mcp/releases/latest)), then:
 
-- **Mac**: double-click the file.
-- **Windows**: double-clicking it does not open Claude. In Claude Desktop, open **Settings →
-  Extensions → Advanced settings → Install Extension…** and choose the file. (This works on a
-  Mac too.)
+In Claude Desktop, open **Settings**, type **extensions** in its search box and open
+**Extensions**. Drag the file onto that page, or use **Advanced settings → Install extension**
+there. (Claude Desktop's menus move between versions; the search box finds the page wherever it
+is.) On a Mac, double-clicking the file also works; on Windows it does not open Claude.
 
 It is unsigned, so Claude Desktop shows a warning. Extensions run on your computer, and Claude
 Desktop makes them available in chat, in Cowork and in the Code tab.
 
-A new version is not installed for you: install the new file the same way. From 2.56.0 Claude
-tells you once when a newer version is out.
+A new version is not installed for you: install the new file the same way. Claude Desktop's
+**Enable auto-updates for extensions** covers only extensions from its own directory, and this
+one is installed from a file (it shows as **Custom**). From 2.56.0 Claude tells you once when a
+newer version is out.
 
 The very first start takes a little longer (uv sets up Python, about 200 MB). If Claude says
 the server failed to start the first time, restart Claude once.
@@ -128,7 +130,7 @@ copy of the server uses under 100 MB of memory until its first search, then abou
 
 - **Australia** is the default. For **Brazil**, just say so ("check the Brazil docs") and Claude
   passes `release: "brazil"`. To make Brazil the default, in Claude Desktop write `brazil` in
-  Settings → Extensions → ServiceNow Docs → Release; for a server you added to Claude Code
+  Settings (search for **extensions**) → ServiceNow Docs → Configure → Release; for a server you added to Claude Code
   yourself, set the environment variable `SNOW_DOCS_RELEASE=brazil`. A release the server does not have falls back to Australia, and
   `snow_docs_status` says so.
 - Only releases you actually use are downloaded.
@@ -400,7 +402,7 @@ method = api.lookup("GlideRecord.addEncodedQuery")
 | Problem | Fix |
 |---|---|
 | The server fails to start | Check uv is installed (`uv --version` in a terminal), then quit and reopen Claude. |
-| Searches are slow (6+ seconds, e.g. a 2-CPU computer or container) | Settings → Extensions → ServiceNow Docs → turn on "Faster search on slow computers". For a server you added to Claude Code yourself: set the environment variable `SNOW_DOCS_RERANK=fast`. The ranking step then reads less of each candidate: about 45% less work per search, slightly different results, same measured quality (nDCG@10 −.007, not significant). |
+| Searches are slow (6+ seconds, e.g. a 2-CPU computer or container) | In Settings, search for **extensions**, then ServiceNow Docs → Configure → turn on "Faster search on slow computers". For a server you added to Claude Code yourself: set the environment variable `SNOW_DOCS_RERANK=fast`. The ranking step then reads less of each candidate: about 45% less work per search, slightly different results, same measured quality (nDCG@10 −.007, not significant). |
 | "HTTP 404" | The docs index release isn't published yet, or the link moved. Tell the maintainer. |
 | "not enough free disk space" | Free about 3 GB, or set `SNOW_DOCS_HOME` to a folder on a bigger disk. |
 | "DLL load failed" (Windows) | Install the Visual C++ Redistributable (link above), then restart Claude. |
