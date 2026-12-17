@@ -55,6 +55,7 @@ import logging
 import os
 import re
 import sys
+import threading
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
@@ -794,12 +795,44 @@ def snow_docs_search(
             notes.append(gaps)
         if notes:
             msg += " Note: " + "; ".join(notes) + "."
+        msg += _newer_version_once()
         return SearchResult(ok=True, message=msg, release=rel, snapshot=_snapshot_of(rel), hits=out)
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_search failed")
         if not setup.models_on_disk():
             setup.request(config.default_release())
         return SearchResult(ok=False, message=f"Search failed: {e}")
+
+
+RELEASE_PAGE = f"https://github.com/{config.REPO}/releases/latest"
+# Whether a search in this process has named the newer version: once is enough, since Claude
+# would otherwise repeat it in every answer.
+_newer_version_told = False
+_newer_version_lock = threading.Lock()
+
+
+def _newer_version_note() -> str:
+    """Where to get the newer version latest.json names, or "" when this is the newest."""
+    newer = setup.newer_version()
+    if not newer:
+        return ""
+    return (
+        f"ServiceNow Docs for Claude {newer} is out (this is {config.VERSION}): download "
+        f"servicenow-docs.mcpb from {RELEASE_PAGE} and open it to update"
+    )
+
+
+def _newer_version_once() -> str:
+    """The newer-version note for the first search of this process that has one, else ""."""
+    global _newer_version_told
+    note = _newer_version_note()
+    if not note:
+        return ""
+    with _newer_version_lock:
+        if _newer_version_told:
+            return ""
+        _newer_version_told = True
+    return f" {note}; tell the user once."
 
 
 @mcp.tool(name="snow_docs_read", title=TOOL_TITLES["snow_docs_read"], annotations=READ_ONLY)
@@ -2216,7 +2249,7 @@ def snow_docs_status() -> StatusResult:
     models_state = (
         "ready" if setup.models_on_disk() else (setup.models_status().message or "missing")
     )
-    notes = [config.release_setting_note(), setup.update_note()]
+    notes = [_newer_version_note(), config.release_setting_note(), setup.update_note()]
     legacy = setup.legacy_files()
     if legacy:
         notes.append(

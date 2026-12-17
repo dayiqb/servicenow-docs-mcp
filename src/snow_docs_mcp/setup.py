@@ -109,6 +109,7 @@ _latest: dict[str, IndexEntry] = {}
 _latest_checked_at: float | None = None
 _latest_ok = False
 _update_note = ""
+_newer_version = ""  # a newer server version latest.json names, else ""
 _last_error_at: dict[str, float] = {}
 _bad_memory: dict[tuple[str, str, str], float] = {}  # in case the .bad file can't be written
 # The saved latest.json this process last read or wrote, as text: compared by content, since
@@ -144,6 +145,21 @@ def status(release: str) -> SetupStatus:
 def models_status() -> SetupStatus:
     with _state_lock:
         return _models
+
+
+def newer_version() -> str:
+    """The server version latest.json names when it is newer than this one, else ""."""
+    with _state_lock:
+        return _newer_version
+
+
+def _newer_server(field: object) -> str:
+    """latest.json's "server": {"version": "X.Y.Z"} when X.Y.Z is newer than this server."""
+    version = field.get("version") if isinstance(field, dict) else None
+    if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        return ""
+    newer = config.version_tuple(version) > config.version_tuple(config.VERSION)
+    return version if newer else ""
 
 
 def update_note() -> str:
@@ -285,7 +301,7 @@ def target_entry(release: str) -> IndexEntry | None:
 
 def _apply_latest(doc: object) -> None:
     """Make a parsed latest.json this process's view. Raises ValueError if unusable."""
-    global _update_note
+    global _update_note, _newer_version
     if not isinstance(doc, dict) or doc.get("schema") != 1:
         raise ValueError("unsupported latest.json schema")
     entries: dict[str, IndexEntry] = {}
@@ -308,6 +324,7 @@ def _apply_latest(doc: object) -> None:
         _latest.clear()
         _latest.update(entries)
         _update_note = "; ".join(notes)
+        _newer_version = _newer_server(doc.get("server"))
 
 
 def _save_latest(url: str, doc: dict) -> None:
@@ -984,7 +1001,7 @@ def _update_loop() -> None:
 
 def _reset_for_tests() -> None:
     global _worker, _updater, _latest_checked_at, _latest_ok, _update_note, _queue, _models
-    global _cache_seen
+    global _cache_seen, _newer_version
     with _state_lock:
         _status.clear()
         _models = SetupStatus("idle", "")
@@ -992,6 +1009,7 @@ def _reset_for_tests() -> None:
         _latest_checked_at = None
         _latest_ok = False
         _update_note = ""
+        _newer_version = ""
         _cache_seen = None
         _last_error_at.clear()
         _bad_memory.clear()

@@ -118,6 +118,9 @@ copy of the server uses under 100 MB of memory until its first search, then abou
 - **Updates are automatic.** The server checks for a newer docs snapshot when it starts and once
   a day, downloads it in the background, verifies it, and switches over. Searches keep working
   on the current snapshot meanwhile. Older snapshots are deleted.
+- **A new version of the extension is not installed for you.** Claude Desktop doesn't update an
+  extension installed from a file. When a newer version is out, `snow_docs_status` says so with
+  the download link, and Claude mentions it once per session in an answer.
 
 ## Using it
 
@@ -399,7 +402,9 @@ compared on 67 real ServiceNow questions:
 - **Reranking**: a cross-encoder (`BAAI/bge-reranker-base`) reorders the top 25 candidates.
 
 Every docs index is verified by SHA-256 on download. The list of current indexes is
-[`index/latest.json`](index/latest.json).
+[`index/latest.json`](index/latest.json). Its `server.version` names the newest release: a
+version bump changes it too (a test checks), and servers read it from `main`, so push `main`
+once the release is published.
 
 ## Development
 
