@@ -24,6 +24,8 @@ Configuration (env vars):
     SNOW_DOCS_INDEX_SHA256  ... and expect this sha256 of the gzipped download.
     SNOW_DOCS_INDEX_DB_SHA256
                             ... and (optionally) this sha256 of the unpacked index.
+    SNOW_DOCS_TRANSPORT     "stdio" (default: what Claude apps launch) or "http": serve many
+                            users over Streamable HTTP as a hosted connector (see hosted.py).
     SNOW_DOCS_RERANK        "standard" (default) or "fast" (also "true"; the Desktop extension's
                             "Faster search" option sets it): for slow computers (e.g. 2 CPUs);
                             the reranker scores 20 candidates on their first 500 characters
@@ -214,6 +216,25 @@ def normalize_release(value: str | None) -> str | None:
         return default_release()
     v = str(value).strip().lower()
     return v if v in RELEASES else None
+
+
+TRANSPORTS = {"stdio": "stdio", "http": "http", "streamable-http": "http"}
+
+
+def transport() -> str:
+    """SNOW_DOCS_TRANSPORT as "stdio" or "http"; ValueError for anything else."""
+    raw = os.environ.get("SNOW_DOCS_TRANSPORT", "").strip().lower() or "stdio"
+    if raw not in TRANSPORTS:
+        raise ValueError(f"SNOW_DOCS_TRANSPORT={raw!r} is not one of: {', '.join(TRANSPORTS)}")
+    return TRANSPORTS[raw]
+
+
+def hosted() -> bool:
+    """Whether this process serves many users over HTTP rather than one Claude app."""
+    try:
+        return transport() == "http"
+    except ValueError:
+        return False
 
 
 RERANK_PROFILES = {"standard": (25, 800), "fast": (20, 500)}  # (candidates, chars read)

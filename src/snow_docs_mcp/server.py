@@ -23,6 +23,9 @@ rules it should follow are sent as server instructions (ANSWER_RULES).
 
 Console script `snow-docs-mcp`:
     snow-docs-mcp                       serve MCP over stdio (what Claude apps launch)
+    snow-docs-mcp --http [--host H] [--port P]
+                                        serve many users over Streamable HTTP, as a hosted
+                                        connector (also SNOW_DOCS_TRANSPORT=http; see hosted.py)
     snow-docs-mcp setup [RELEASE|all]   download docs index(es) and models now, with progress
     snow-docs-mcp search "QUERY" | read ID | compare [QUERY] | api NAME | check-script FILE |
                   browse [PRODUCT] | status | sdk-status | sdk-explain [TOPIC]
@@ -240,6 +243,44 @@ the docs. Use only the ServiceNow docs tools; do not fill gaps from memory.
    that are already done.
 Answer in the user's language; keep navigation paths, field names and role names as the docs
 write them."""
+
+# What changes in the rules when one hosted server serves everyone: the default release is the
+# server's, and there is no computer of the user's to read an SDK from.
+_RELEASE_SETTING = (
+    "leave it out to search the release the user\nchose in the Release setting (australia when "
+    "none is chosen)"
+)
+_SDK_RULE = ANSWER_RULES[ANSWER_RULES.index("10. ") : ANSWER_RULES.index("11. ")]
+_HOSTED_SDK_RULE = """\
+10. This is a hosted server: it cannot read the user's computer and has no ServiceNow SDK
+   documentation of the version they installed. For code written with the SDK or Fluent, say
+   which details are unverified, and suggest `now-sdk explain <topic>` for the installed
+   version and `now-sdk build`, which type-checks a Fluent file, on the user's own computer.
+"""
+
+
+def answer_rules(hosted: bool) -> str:
+    """The server instructions: ANSWER_RULES, or their hosted form."""
+    if not hosted:
+        return ANSWER_RULES
+    release = f"leave it out to search the server's default release\n({config.default_release()})"
+    return ANSWER_RULES.replace(_RELEASE_SETTING, release).replace(_SDK_RULE, _HOSTED_SDK_RULE)
+
+
+HOSTED_NO_SDK = (
+    "This is a hosted ServiceNow Docs server: it cannot see your own computer, so it has no "
+    "ServiceNow SDK to look at. Run {command} on your own computer instead."
+)
+SDK_TOOLS = ("snow_docs_sdk_status", "snow_docs_sdk_explain")
+
+
+def use_hosted_surface() -> None:
+    """Tools and instructions for a hosted server: no tool that reads the local computer."""
+    for name in SDK_TOOLS:
+        if mcp._tool_manager.get_tool(name) is not None:
+            mcp.remove_tool(name)
+    mcp._lowlevel_server.instructions = answer_rules(hosted=True)
+
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
 
@@ -797,6 +838,8 @@ def snow_docs_search(
             msg += " Note: " + "; ".join(notes) + "."
         msg += _newer_version_once()
         return SearchResult(ok=True, message=msg, release=rel, snapshot=_snapshot_of(rel), hits=out)
+    except models.Busy as e:  # a hosted server with more searches waiting than it allows
+        return SearchResult(ok=False, message=str(e))
     except Exception as e:  # tools report errors, never raise
         logger.exception("snow_docs_search failed")
         if not setup.models_on_disk():
@@ -812,7 +855,10 @@ _newer_version_lock = threading.Lock()
 
 
 def _newer_version_note() -> str:
-    """Where to get the newer version latest.json names, or "" when this is the newest."""
+    """Where to get the newer version latest.json names, or "" when this is the newest.
+    A hosted server says nothing: its host updates it, not the user who reads the note."""
+    if config.hosted():
+        return ""
     newer = setup.newer_version()
     if not newer:
         return ""
@@ -1461,6 +1507,10 @@ def snow_docs_sdk_status() -> SdkStatusResult:
     instance alias to name. Adding or removing an instance is done by the user in a terminal
     (`now-sdk auth --add <instance> --type oauth`), never through this tool.
     """
+    if config.hosted():
+        return SdkStatusResult(
+            ok=False, message=HOSTED_NO_SDK.format(command="`now-sdk auth --list`")
+        )
     try:
         found = sdk.status()
         if not found.installed:
@@ -1541,6 +1591,9 @@ def snow_docs_sdk_explain(topic: str | None = None, max_chars: int = 20000) -> S
         topic: A topic name, a Fluent API name or a keyword. Omit to list all topics.
         max_chars: Maximum characters of documentation to return (500-100000, default 20000).
     """
+    if config.hosted():
+        command = f"`now-sdk explain {topic}`" if topic and topic.strip() else "`now-sdk explain`"
+        return SdkExplainResult(ok=False, message=HOSTED_NO_SDK.format(command=command))
     try:
         if not sdk.installed():
             return SdkExplainResult(ok=False, message=sdk.NOT_INSTALLED)
@@ -2250,7 +2303,8 @@ def snow_docs_status() -> StatusResult:
         "ready" if setup.models_on_disk() else (setup.models_status().message or "missing")
     )
     notes = [_newer_version_note(), config.release_setting_note(), setup.update_note()]
-    legacy = setup.legacy_files()
+    hosted = config.hosted()  # the server's folders are nothing its users can act on
+    legacy = [] if hosted else setup.legacy_files()
     if legacy:
         notes.append(
             "the first version's docs index is still in the data folder ("
@@ -2264,14 +2318,14 @@ def snow_docs_status() -> StatusResult:
         releases=releases,
         models=models_state,
         update_note="; ".join(n for n in notes if n),
-        data_folder=str(config.data_home()),
+        data_folder="" if hosted else str(config.data_home()),
     )
 
 
 @mcp.prompt(name="answer", title="Answer from the ServiceNow docs")
 def answer(question: str) -> str:
     """Answer a ServiceNow question from the official docs, with citations."""
-    return f"{ANSWER_RULES}\n\nQuestion: {question}"
+    return f"{answer_rules(config.hosted())}\n\nQuestion: {question}"
 
 
 @mcp.prompt(name="upgrade_review", title="Upgrade review: Australia to Brazil")
@@ -2308,6 +2362,23 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(health.run_cli(args[1:]))
     if args[:1] in (["-h"], ["--help"]):
         print(__doc__, file=sys.stderr)
+        return
+    try:
+        http = args[:1] == ["--http"] or config.transport() == "http"
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        sys.exit(2)
+    if http:
+        from snow_docs_mcp import hosted
+
+        os.environ["SNOW_DOCS_TRANSPORT"] = "http"  # what config.hosted() reads, everywhere
+        try:
+            flags = args[1:] if args[:1] == ["--http"] else args
+            settings = hosted.Settings.from_env(os.environ, flags)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            sys.exit(2)
+        hosted.serve(settings)
         return
     if args:
         print(f"unknown arguments {args!r}; run `snow-docs-mcp --help`", file=sys.stderr)
