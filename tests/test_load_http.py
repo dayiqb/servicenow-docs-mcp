@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import sys
 
 import pytest
 
@@ -31,6 +32,9 @@ def test_summary_counts_failures_and_reports_rate() -> None:
     assert summary["searches_per_hour"] == pytest.approx(3 / 2.0 * 3600)
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="the load script reads memory with ps (macOS, Linux)"
+)
 def test_rss_of_this_process_is_read() -> None:
     import os
 
