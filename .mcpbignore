@@ -22,3 +22,4 @@ types/
 tsconfig.json
 .claude/
 .superpowers/
+docs/
