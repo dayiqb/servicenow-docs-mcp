@@ -424,7 +424,7 @@ method = api.lookup("GlideRecord.addEncodedQuery")
 ## What's inside
 
 The search is the configuration that measured best when seven retrieval techniques were
-compared on 67 real ServiceNow questions:
+compared on 67 ServiceNow questions, some real and some generated:
 
 - **Contextual retrieval**: each passage is indexed together with a one-sentence context line
   written ahead of time by a language model (+.081 nDCG@10 over plain hybrid search).
