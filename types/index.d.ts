@@ -126,6 +126,8 @@ export type PanelData = {
     frameworkName?: string
     frameworkInstalled?: string
     manager?: 'npm' | 'pnpm'
+    /** The other packages package.json sets to "latest". */
+    followsLatest?: string[]
     scope: string
     checks: PanelCheck[]
     pages: string[]

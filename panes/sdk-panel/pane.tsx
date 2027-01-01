@@ -31,7 +31,7 @@ import {
 import { evaluateSetup } from './core/setup.js'
 import { expandHome, extensionFolders, homeFolder } from './core/extensions.js'
 import { chooseProject, findProjects } from './core/projects.js'
-import { SDK_PACKAGE, isPackageName, isUpdateAvailable, latestCommand, updateCommand } from './core/updates.js'
+import { explainFailure, SDK_PACKAGE, isPackageName, isUpdateAvailable, latestCommand, updateCommand } from './core/updates.js'
 import type { PanelData, PanelField, PanelHit, PanelProject, PanelScreen, PanelView } from '../../types'
 
 type Engine = EngineInterface
@@ -235,7 +235,7 @@ async function sdkRead($: Engine, argv: string[]): Promise<{ ok: true; stdout: s
 }
 
 /** The pane's own version; a test holds it to package.json. */
-const PANEL_VERSION = '1.0.0'
+const PANEL_VERSION = '1.0.1'
 /** The tools whose versions Setup lists beside the ones it checks, by the name shown. */
 const VERSION_TOOLS: readonly (readonly [string, string])[] = [
   ['npm', 'npm'],
@@ -465,6 +465,7 @@ async function load($: Engine): Promise<void> {
       frameworkName: project.framework?.name ?? '',
       frameworkInstalled: project.framework?.installed ?? '',
       manager,
+      followsLatest: project.followsLatest,
       scope: project.fluent.scope ?? '',
       checks: project.checks,
       pages: project.pages.map(page => page.route),
@@ -510,12 +511,27 @@ async function loadTopic($: Engine, name: string): Promise<void> {
 }
 
 /**
+ * The answer to a question in the host's own dialog: a label, or what the
+ * person typed. Empty when the dialog was dismissed or could not be shown,
+ * which the host does not tell apart.
+ */
+async function answerTo($: Engine, question: string, options: string[]): Promise<string> {
+  try {
+    return (await $.ui.ask(question, { header: 'Confirm', options })).trim()
+  } catch {
+    return ''
+  }
+}
+
+/**
  * Asks in the host's own dialog, then runs. Review: one press. Named: the
- * alias is typed under "Other". Nothing runs when the dialog is dismissed.
+ * alias is typed as the person's own answer, and only the alias runs it. The
+ * field for it has a name of its own on each surface ("Other" in a terminal,
+ * "Something else" in the desktop app), so the question does not name it.
  */
 async function confirmAndRun(
   $: Engine,
-  request: { id: string; label: string; program: string; argv: string[]; effects: readonly string[]; confirmation: string; cwd?: string; alias?: string },
+  request: { id: string; label: string; program: string; argv: string[]; effects: readonly string[]; confirmation: string; cwd?: string; alias?: string; note?: string },
 ): Promise<void> {
   const line = [request.program, ...toCommandLine(request.argv).split(' ').slice(1)].join(' ')
   const alias = request.alias ?? ''
@@ -525,33 +541,21 @@ async function confirmAndRun(
   const where = touchesInstance && instance ? ` on ${instance.alias} (${instance.host})` : ''
   const touches = request.effects.map(effect => EFFECTS[effect as keyof typeof EFFECTS].label).join(', ')
 
-  let answer: string
-  try {
-    if (request.confirmation === 'named') {
-      if (!instance) {
-        $.ui.toast('Choose an instance first')
-        return
-      }
-      answer = await $.ui.ask(
-        `${request.label}${where}? It runs: ${line}. ${touches}. To run it, choose Other and type the alias ${instance.alias}.`,
-        { header: 'Confirm', options: ['Cancel', 'Copy command'] },
-      )
-      if (answer.trim() === instance.alias) answer = 'Run'
-    } else {
-      answer = await $.ui.ask(`${request.label}${where}? It runs: ${line}. ${touches}.`, {
-        header: 'Confirm',
-        options: ['Run', 'Copy command', 'Cancel'],
-      })
-    }
-  } catch {
+  const isNamed = request.confirmation === 'named'
+  if (isNamed && !instance) {
+    $.ui.toast('Choose an instance first')
     return
   }
+  const question = `${request.label}${where}? It runs: ${line}. ${touches}.${request.note ? ` ${request.note}` : ''}`
+  const answer = isNamed
+    ? await answerTo($, `${question} To run it, type ${alias} as your own answer.`, ['Cancel', 'Copy command'])
+    : await answerTo($, question, ['Run', 'Copy command', 'Cancel'])
   if (answer === 'Copy command') {
     await $.ui.copy({ text: line })
     $.ui.toast('Command copied')
     return
   }
-  if (answer !== 'Run') {
+  if (answer !== (isNamed ? alias : 'Run')) {
     $.ui.toast('Nothing was run')
     return
   }
@@ -822,11 +826,12 @@ export const register: Register = on => {
     const output = (run: NonNullable<PanelData['run']>) => {
       const lines = run.output.replace(/\n+$/, '').split('\n')
       const shown = v.isShowingAllOutput ? lines : lines.slice(-OUTPUT_LINES)
+      const reason = run.isRunning || run.exitCode === 0 ? undefined : explainFailure(run.output)
       return (
         <Box flexDirection="column" gap="sm">
           {between(
             <Text weight="medium">{run.isRunning ? 'Running…' : run.exitCode === 0 ? 'Finished' : `Ended with code ${run.exitCode ?? 'unknown'}`}</Text>,
-            run.output
+            run.output || !run.isRunning
               ? row(
                   lines.length > OUTPUT_LINES ? (
                     <Button
@@ -836,18 +841,25 @@ export const register: Register = on => {
                       onPress={set(value => ({ ...value, isShowingAllOutput: !value.isShowingAllOutput }))}
                     />
                   ) : null,
-                  <Button
-                    key="output-copy"
-                    plain
-                    label="Copy output"
-                    onPress={async () => {
-                      await $.ui.copy({ text: run.output })
-                      $.ui.toast('Output copied')
-                    }}
-                  />,
+                  run.output ? (
+                    <Button
+                      key="output-copy"
+                      plain
+                      label="Copy output"
+                      onPress={async () => {
+                        await $.ui.copy({ text: run.output })
+                        $.ui.toast('Output copied')
+                      }}
+                    />
+                  ) : null,
+                  // Not while it runs: closing would hide it, not stop it.
+                  run.isRunning ? null : (
+                    <Button key="output-close" plain label="Close" onPress={() => void update($, data, value => ({ ...value, run: null }))} />
+                  ),
                 )
               : null,
           )}
+          {reason ? <Text color="warning">{reason}</Text> : null}
           {run.output ? (
             <Box flexDirection="column" paddingX="md" paddingY="sm" borderStyle="round" borderDimColor>
               <Text mono size="footnote">
@@ -985,6 +997,8 @@ export const register: Register = on => {
                   name === 'AIUX'
                     ? updateCommand({ kind: 'project', name: d.aiux?.frameworkName ?? '', manager: d.aiux?.manager ?? 'npm' })
                     : updateCommand({ kind: 'sdk' })
+                // pnpm also moves every other package set to "latest"; npm leaves them.
+                const along = name === 'AIUX' && d.aiux?.manager === 'pnpm' ? (d.aiux.followsLatest ?? []) : []
                 void confirmAndRun($, {
                   id,
                   label: `Update ${name} to ${latest}`,
@@ -993,6 +1007,7 @@ export const register: Register = on => {
                   effects: ['changes-local'],
                   confirmation: 'review',
                   cwd: name === 'AIUX' ? d.cwd : undefined,
+                  note: along.length > 0 ? `It can also update these, which package.json sets to latest: ${along.join(', ')}.` : undefined,
                 })
               }}
             />
@@ -1107,21 +1122,18 @@ export const register: Register = on => {
       const removeInstance = async (instance: (typeof instances)[number]) => {
         const remove = removeInstanceArgv(instance.alias, instances as never)
         if (!('argv' in remove)) return
-        let typed = ''
-        try {
-          typed = await $.ui.ask(
-            `Remove ${instance.alias} (${instance.host})? It runs: ${toCommandLine(remove.argv)}. Changes local: the stored credentials are deleted; the instance is not changed. To remove it, choose Other and type the alias ${instance.alias}.`,
-            { header: 'Confirm', options: ['Cancel', 'Copy command'] },
-          )
-        } catch {
-          return
-        }
-        if (typed === 'Copy command') {
+        // One press: it changes only what is stored on this computer.
+        const answer = await answerTo(
+          $,
+          `Remove ${instance.alias} (${instance.host})? It runs: ${toCommandLine(remove.argv)}. Changes local: the stored credentials are deleted; the instance is not changed. To use it again, you sign in again.`,
+          ['Remove', 'Copy command', 'Cancel'],
+        )
+        if (answer === 'Copy command') {
           await $.ui.copy({ text: toCommandLine(remove.argv) })
           $.ui.toast('Command copied')
           return
         }
-        if (typed.trim() !== instance.alias) {
+        if (answer !== 'Remove') {
           $.ui.toast('Nothing was removed')
           return
         }

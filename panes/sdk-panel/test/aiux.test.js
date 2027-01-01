@@ -131,3 +131,14 @@ test('the application version and the AIUX package it depends on are read from p
   assert.equal(bare.version, '');
   assert.equal(bare.framework, undefined);
 });
+
+test('the other packages that package.json sets to latest are named, since pnpm updates them too', async () => {
+  const tree = { ...sampleProject };
+  tree['/app/package.json'] = JSON.stringify({
+    dependencies: { '@servicenow/aiux': 'latest', lit: '^3.0.0' },
+    devDependencies: { '@servicenow/agent-pack-aiux': 'latest', eslint: '9.0.0', typescript: 'latest' },
+  });
+  const project = await detectAiux(memoryFiles(tree), '/app');
+  assert.deepEqual(project.followsLatest, ['@servicenow/agent-pack-aiux', 'typescript']);
+  assert.deepEqual((await detectAiux(memoryFiles(sampleProject), '/app')).followsLatest, []);
+});

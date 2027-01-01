@@ -460,3 +460,258 @@ test('the probe draws on a desktop and in a terminal', { options: { sdk_panel: t
     await ui.unmount()
   }
 })
+
+// ---- the answers of the confirmation dialog
+
+const TWO_INSTANCES = {
+  isLoading: false,
+  cwd: '/ws/app',
+  workspace: '/ws/app',
+  projects: [{ folder: '/ws/app', path: '', isAiux: false, isFluent: true }],
+  projectChoice: 'one',
+  nodeVersion: 'v26.8.1',
+  sdkVersion: '4.15.0',
+  sdkError: null,
+  telemetry: true,
+  topics: [],
+  topicText: {},
+  instances: [
+    { alias: 'main', host: 'https://main.example.com', signIn: 'oauth', isDefault: true },
+    { alias: 'spare', host: 'https://spare.example.com', signIn: 'oauth', isDefault: false },
+  ],
+  instancesError: null,
+  helps: {},
+  aiux: null,
+  run: null,
+  docs: null,
+  docsFolder: '',
+  docsHits: {},
+  latest: undefined,
+}
+
+/**
+ * Stands for the SDK and the host's dialog: no real command runs. `reply` is
+ * what the person answers; null is a dismissed dialog.
+ */
+function standIns(on: any) {
+  const seen = {
+    reply: null as string | null,
+    asked: [] as { question: string; labels: string[] }[],
+    ran: [] as string[],
+    toasts: [] as string[],
+    /** The panel's data as it was, both instances in it, with `change` on top. */
+    reset: (change: Record<string, unknown> = {}) => {
+      data = { shape: 'data-2', value: { ...TWO_INSTANCES, ...change } }
+      version += 1
+    },
+  }
+  let data: unknown = { shape: 'data-2', value: TWO_INSTANCES }
+  let version = 1
+  on('state.get', (_: unknown, e: any, next: any) => (e.key === 'data' ? { value: { value: data, version } } : next(e)))
+  on('state.set', (_: unknown, e: any, next: any) => {
+    if (e.key !== 'data') return next(e)
+    data = e.value
+    version += 1
+    return { value: { isSet: true, version } }
+  })
+  on('ui.copy', () => ({ value: { isCopied: true } }))
+  // After a removal the panel reads the setup again, from a computer with nothing on it.
+  on('session.cwd', () => ({ value: '/ws/app' }))
+  on('env.get', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('tool.call', { tool: 'AskUserQuestion' }, (_: unknown, e: any) => {
+    const [question] = e.questions
+    seen.asked.push({ question: question.question, labels: question.options.map((one: any) => one.label) })
+    if (seen.reply === null) return { deny: 'dismissed' }
+    return { result: { questions: e.questions, answers: { [question.question]: seen.reply } } }
+  })
+  on('process.run', (_: unknown, e: any) => {
+    seen.ran.push(e.argv.join(' '))
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('process.spawn', async function* (_: unknown, e: any) {
+    seen.ran.push(e.argv.join(' '))
+    return { value: { code: 0, signal: null } }
+  })
+  on('ui.toast', (_: unknown, e: any) => {
+    seen.toasts.push(e.text)
+    return { value: undefined }
+  })
+  return seen
+}
+
+test('Remove has a button that removes, and no other answer does', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const removed = () => seen.ran.filter(line => line.includes('--delete'))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    seen.reset()
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'tab-instances' })
+
+    for (const reply of ['Cancel', 'Copy command', 'yes', null]) {
+      seen.ran.length = 0
+      seen.toasts.length = 0
+      seen.reply = reply
+      await ui.press({ key: 'remove-spare' })
+      expect(removed()).toEqual([])
+      // Whatever the answer was, the person is told what came of it.
+      expect(seen.toasts).toEqual([reply === 'Copy command' ? 'Command copied' : 'Nothing was removed'])
+    }
+
+    seen.ran.length = 0
+    seen.reply = 'Remove'
+    await ui.press({ key: 'remove-spare' })
+    expect(removed()).toEqual(['now-sdk auth --delete spare'])
+
+    const last = seen.asked[seen.asked.length - 1]!
+    expect(last.labels).toEqual(['Remove', 'Copy command', 'Cancel'])
+    expect(last.question).toContain('now-sdk auth --delete spare')
+    expect(last.question).not.toContain('Other')
+    await ui.press({ key: 'tab-setup' })
+    await ui.unmount()
+  }
+})
+
+test('Install runs only when the alias is typed, and the dialog says so without naming a field', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const installed = () => seen.ran.filter(line => line.startsWith('now-sdk install') && !line.includes('--help'))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-commands' })
+  await ui.press({ key: 'cmd-install' })
+
+  // "Run" typed in the free text is not the alias.
+  for (const reply of ['Cancel', 'Copy command', 'spare', 'Run', null]) {
+    seen.ran.length = 0
+    seen.toasts.length = 0
+    seen.reply = reply
+    await ui.press({ key: 'run' })
+    expect(installed()).toEqual([])
+    expect(seen.toasts).toEqual([reply === 'Copy command' ? 'Command copied' : 'Nothing was run'])
+  }
+
+  seen.ran.length = 0
+  seen.reply = ' main '
+  await ui.press({ key: 'run' })
+  expect(installed()).toHaveLength(1)
+
+  const last = seen.asked[seen.asked.length - 1]!
+  expect(last.labels).toEqual(['Cancel', 'Copy command'])
+  expect(last.question).toContain('main (https://main.example.com)')
+  expect(last.question).toContain('type main as your own answer')
+  expect(last.question).not.toContain('Other')
+  await ui.press({ key: 'back-commands' })
+  await ui.press({ key: 'tab-setup' })
+  await ui.unmount()
+})
+
+test('Run script runs only when the alias is typed', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const executed = () => seen.ran.filter(line => line.startsWith('now-sdk exec') && !line.includes('--help'))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-commands' })
+  await ui.press({ key: 'cmd-exec' })
+  for (const reply of ['Cancel', 'spare', 'Run', null]) {
+    seen.reply = reply
+    await ui.press({ key: 'run' })
+    expect(executed()).toEqual([])
+  }
+  seen.reply = 'main'
+  await ui.press({ key: 'run' })
+  expect(executed()).toHaveLength(1)
+  await ui.press({ key: 'back-commands' })
+  await ui.press({ key: 'tab-setup' })
+  await ui.unmount()
+})
+
+// ---- the output of a run
+
+const AIUX_PROJECT = {
+  isAiux: true,
+  name: 'Sample',
+  srcDir: '.',
+  pattern: 'production',
+  version: '1.0.0',
+  framework: '@servicenow/aiux 22.0.0',
+  frameworkName: '@servicenow/aiux',
+  frameworkInstalled: '22.0.0',
+  manager: 'pnpm',
+  followsLatest: ['@servicenow/agent-pack-aiux', 'typescript'],
+  scope: 'x_sample',
+  checks: [],
+  pages: [],
+  widgets: [],
+  components: [],
+  scripts: ['build'],
+}
+
+test('the output of a run is closed on every screen that shows it, once the run has ended', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const places = [
+    { commandId: 'update-sdk', open: ['tab-setup'], back: [] },
+    { commandId: 'build', open: ['tab-commands', 'cmd-build'], back: ['back-commands'] },
+    { commandId: 'script-build', open: ['tab-aiux'], back: [] },
+  ]
+  for (const surface of ['terminal', 'desktop'] as const) {
+    for (const { commandId, open, back } of places) {
+      const run = { commandId, line: 'x', output: 'one line', exitCode: null as number | null, isRunning: true }
+      const aiux = AIUX_PROJECT
+      seen.reset({ run, aiux })
+      // Wide enough that every screen is a tab.
+      const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 90 }, surface })
+      for (const key of open) await ui.press({ key })
+      expect(await ui.find({ type: 'Text', text: 'Running\u2026' })).toBeTruthy()
+      expect(await ui.find({ key: 'output-close' })).toBeFalsy()
+      await ui.unmount()
+
+      // Ended, with nothing printed: there is nothing to copy, but it can be closed.
+      seen.reset({ run: { ...run, output: '', exitCode: 0, isRunning: false }, aiux })
+      const ended = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 90 }, surface })
+      expect(await ended.find({ type: 'Text', text: 'Finished' })).toBeTruthy()
+      expect(await ended.find({ key: 'output-copy' })).toBeFalsy()
+      await ended.press({ key: 'output-close' })
+      await ended.unmount()
+
+      // The stand-in for the state redraws nothing by itself, so the pane is drawn anew.
+      const closed = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 90 }, surface })
+      expect(await closed.find({ type: 'Text', text: 'Finished' })).toBeFalsy()
+      expect(await closed.find({ key: 'output-close' })).toBeFalsy()
+      for (const key of back) if (await closed.find({ key })) await closed.press({ key })
+      await closed.press({ key: 'tab-setup' })
+      await closed.unmount()
+    }
+  }
+})
+
+test('an update that pnpm ended over build scripts says the packages are in and what to run', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const output = 'Error: ERR_PNPM_IGNORED_BUILDS\n\n  Ignored build scripts: core-js-pure@3.52.0\n'
+  const said = /^The packages are installed, but pnpm skipped the build scripts of core-js-pure@3\.52\.0/
+  seen.reset({ run: { commandId: 'update-aiux', line: 'x', output, exitCode: 1, isRunning: false }, aiux: AIUX_PROJECT })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: said })).toBeTruthy()
+  await ui.unmount()
+
+  // The same words in the output of a run that went well are not a failure.
+  seen.reset({ run: { commandId: 'update-aiux', line: 'x', output, exitCode: 0, isRunning: false }, aiux: AIUX_PROJECT })
+  const fine = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await fine.find({ type: 'Text', text: said })).toBeFalsy()
+  await fine.unmount()
+})
+
+test('Update AIUX names the other packages pnpm takes along; npm takes none', { options: { sdk_panel: true } }, async ($, on) => {
+  const seen = standIns(on)
+  const question = async (manager: string, followsLatest: string[]) => {
+    seen.reset({ latest: { AIUX: '23.0.0' }, aiux: { ...AIUX_PROJECT, manager, followsLatest } })
+    seen.reply = 'Cancel'
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    await ui.press({ key: 'update-aiux' })
+    await ui.unmount()
+    return seen.asked[seen.asked.length - 1]!.question
+  }
+  expect(await question('pnpm', AIUX_PROJECT.followsLatest)).toContain(
+    'It can also update these, which package.json sets to latest: @servicenow/agent-pack-aiux, typescript.',
+  )
+  expect(await question('pnpm', [])).not.toContain('It can also update')
+  expect(await question('npm', AIUX_PROJECT.followsLatest)).not.toContain('It can also update')
+  expect(seen.ran).toEqual([])
+})

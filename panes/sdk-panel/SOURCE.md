@@ -5,7 +5,7 @@ The files here are taken from it by `scripts/import_sdk_panel.py`, which says wh
 changes and why. Change the panel there and run the script again; do not edit these
 files here.
 
-Taken from commit `1691f54bfbb2970cb7de5b75fd0673a656538e2f` (AIUX: the project's facts are named rows, not one run-on line).
+Taken from commit `7f98e60a3d71cbe6d54d599204420ec92627964f` (1.0.1: the confirmation dialog and the output of a run).
 
 | Here | There |
 | --- | --- |

@@ -49,6 +49,7 @@
  * @property {'simple' | 'production' | undefined} pattern
  * @property {string} version            The application's own version in package.json; "" when unset.
  * @property {{ name: string, version: string, installed?: string } | undefined} framework  The AIUX package the project depends on: the version package.json asks for, and the one installed in node_modules when it is there.
+ * @property {string[]} followsLatest     The other packages package.json sets to "latest": pnpm updates them along with any one package.
  * @property {{ route: string, file: string, isDynamic: boolean }[]} pages
  * @property {{ name: string, file: string, hasServerScript: boolean }[]} widgets
  * @property {string[]} components
@@ -76,6 +77,19 @@ function aiuxDependency(packageJson) {
   }
   const best = found.find(([name]) => name === '@servicenow/aiux') ?? found[0];
   return best ? { name: best[0], version: best[1] } : undefined;
+}
+
+/**
+ * The packages package.json asks for as "latest", without `except`.
+ *
+ * @param {Record<string, unknown>} packageJson
+ * @param {string | undefined} except
+ */
+function latestDependencies(packageJson, except) {
+  return ['dependencies', 'devDependencies'].flatMap((key) => {
+    const group = packageJson[key];
+    return isRecord(group) ? Object.keys(group).filter((name) => group[name] === 'latest' && name !== except) : [];
+  });
 }
 
 const PAGE_FILES = new Set(['page.js', 'page.ts']);
@@ -110,6 +124,7 @@ export async function detectAiux(files, root) {
     pattern: undefined,
     version: '',
     framework: undefined,
+    followsLatest: [],
     pages: [],
     widgets: [],
     components: [],
@@ -120,6 +135,7 @@ export async function detectAiux(files, root) {
   if (isRecord(packageJson.value)) {
     if (typeof packageJson.value.version === 'string') project.version = packageJson.value.version;
     project.framework = aiuxDependency(packageJson.value);
+    project.followsLatest = latestDependencies(packageJson.value, project.framework?.name);
     if (project.framework) {
       // What is installed, which is what runs: the package's own package.json in node_modules.
       const installed = await readJson(files, joinPath(root, 'node_modules', project.framework.name, 'package.json'));

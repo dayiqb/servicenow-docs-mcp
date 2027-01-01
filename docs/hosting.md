@@ -85,7 +85,7 @@ The code, at a release tag (the newest is on the
 ```bash
 sudo -u snowdocs git clone https://github.com/dayiqb/servicenow-docs-mcp.git /opt/snow-docs/app
 cd /opt/snow-docs/app
-sudo -u snowdocs git checkout v2.57.0
+sudo -u snowdocs git checkout v2.57.1
 sudo -u snowdocs uv sync --frozen --no-dev
 ```
 
@@ -161,7 +161,7 @@ The log says `serving Streamable HTTP at http://127.0.0.1:8000/mcp`, then
 curl -s http://127.0.0.1:8000/health
 ```
 
-`{"status": "ok", "version": "2.57.0", "release": "australia", "ready": true, "warm": true}`.
+`{"status": "ok", "version": "2.57.1", "release": "australia", "ready": true, "warm": true}`.
 `ready` means the docs are on disk; `warm` means they are loaded and a search has run.
 
 ## 4. Caddy in front, for HTTPS

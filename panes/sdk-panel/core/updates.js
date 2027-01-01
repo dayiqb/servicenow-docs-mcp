@@ -58,3 +58,21 @@ export function updateCommand(what) {
     ? { program: 'pnpm', argv: ['update', what.name, '--latest'] }
     : { program: 'npm', argv: ['install', `${what.name}@latest`] };
 }
+
+/**
+ * Why a run failed and what to do, for a failure whose own words do not say
+ * what came of it. Undefined for any other.
+ *
+ * pnpm installs the packages first and then ends with an error when one of
+ * them has a build script nobody has allowed or denied. So the update is in,
+ * and the project's own install scripts have not run.
+ *
+ * @param {string} output
+ * @returns {string | undefined}
+ */
+export function explainFailure(output) {
+  if (!output.includes('ERR_PNPM_IGNORED_BUILDS')) return undefined;
+  const listed = /Ignored build scripts:([\s\S]*?)(?:\. |\.?\n\s*(?:help:|\n)|$)/.exec(output)?.[1] ?? '';
+  const names = listed.split(/[\s,]+/).filter((word) => /^(@[\w.-]+\/)?[\w.-]+@\d[\w.+-]*$/.test(word));
+  return `The packages are installed, but pnpm skipped the build scripts of ${names.join(', ') || 'some packages'} and stopped there. In the project's folder, run pnpm approve-builds to allow or deny them, then pnpm install.`;
+}
